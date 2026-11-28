@@ -100,7 +100,12 @@ def covered(element,direction,elements):
 
 removed=culled=changed=considered=skipped=0
 details={}
+# V23: preserve original authored models; an empty faces map invalidates
+# the whole baked model in Minecraft 26.1. Do not prune these terminals.
+V23_TEMPLATE_MODELS={"template_creator","template_creator_connected",
+                     "template_manager","template_manager_connected"}
 for path in sorted((R/"models/block").glob("*.json")):
+ if path.stem in V23_TEMPLATE_MODELS:continue
  d=json.loads(path.read_text(encoding="utf-8"))
  elements=d.get("elements",[])
  if not elements:continue
