@@ -7,8 +7,16 @@ J=Path(os.environ["V1_SOURCE_ROOT"])/"dev/obsidiannetwork"
 A=Path(os.environ["V1_RESOURCE_ROOT"])/"assets/obsidiannetwork"
 def edit(rel,old,new):
  p=J/rel;s=p.read_text("utf-8")
- assert s.count(old)==1,("V24_SOURCE_DRIFT",rel,old[:100],s.count(old))
- p.write_text(s.replace(old,new,1),"utf-8")
+ # Generated Java differs in indentation across earlier injectors. Match
+ # exact non-whitespace text and require a unique anchor, never a fuzzy edit.
+ if s.count(old)==1:
+  s=s.replace(old,new,1)
+ else:
+  pattern=re.compile(r"\s+".join(re.escape(part) for part in re.split(r"\s+",old.strip())))
+  matches=list(pattern.finditer(s))
+  assert len(matches)==1,("V24_SOURCE_DRIFT",rel,old[:100],len(matches))
+  m=matches[0];s=s[:m.start()]+new+s[m.end():]
+ p.write_text(s,"utf-8")
 
 # NativeImage writes and GPU uploads only when the exact displayed pixels
 # differ. All positional, claim, zoom and revision metadata still advances.
