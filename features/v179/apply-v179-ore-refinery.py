@@ -102,7 +102,7 @@ public final class V179RefineryMaterials {
  private static final TagKey<Item> INGOTS=tag("c:ingots"),DUSTS=tag("c:dusts");
  public record Material(String name,Supplier<Item> dust,TagKey<Item> raw,TagKey<Item> ingots){
   Material(String name,Supplier<Item> dust){
-   this(name,dust,tag("obsidiannetwork:refinery/raw/"+name),tag("c:ingots/"+name));
+   this(name,dust,tag("obsidiannetwork:refinery/raw/"+name),tag("obsidiannetwork:refinery/ingots/"+name));
   }
   public boolean acceptsResult(ItemStack result){
    return !result.isEmpty()&&result.getCount()==1&&(
@@ -362,7 +362,7 @@ public final class V179OreRefineryBE extends BlockEntity implements Container {
  private void reset(){if(active!=-1||progress!=0){active=-1;activeMaterial=null;progress=0;setChanged();}}
  public static void tick(Level level,BlockPos p,BlockState state,V179OreRefineryBE be){
   if(!(level instanceof ServerLevel world)||be.energy<ENERGY_COST||!be.enabled(world,p))return;
-  if(be.active>=0&&(be.active>=9||V179RefineryMaterials.raw(be.stacks[be.active])!=be.activeMaterial))be.reset();
+  if(be.active>=0&&(be.active>=9||be.activeMaterial==null||!be.stacks[be.active].is(be.activeMaterial.raw())))be.reset();
   if(be.active<0){
    // A bounded idle poll, not 24 material tag scans per empty slot every tick.
    if(world.getGameTime()%5L!=0L)return;
@@ -382,7 +382,7 @@ public final class V179OreRefineryBE extends BlockEntity implements Container {
   // Retry a full output only every 5 ticks. Validate the result again after
   // datapack reload and before any mutation. Never create unusable dust.
   if(world.getGameTime()%5L!=0L)return;
-  if(!hasSmeltingResult(world,be.activeMaterial)){be.reset();return;}
+  if(V179RefineryMaterials.raw(be.stacks[be.active])!=be.activeMaterial||!hasSmeltingResult(world,be.activeMaterial)){be.reset();return;}
   ItemResource raw=ItemResource.of(be.stacks[be.active]);
   ItemResource dust=ItemResource.of(new ItemStack(be.activeMaterial.dust().get()));
   try(Transaction tx=Transaction.openRoot()){
@@ -462,6 +462,11 @@ for m,(en,de,rgb) in METALS.items():
     if m=="aluminum":aliases.append({"id":"#c:raw_materials/aluminium","required":False})
     if m=="tungsten":aliases.append({"id":"#c:raw_materials/wolfram","required":False})
     asset("data/obsidiannetwork/tags/item/refinery/raw/"+m+".json",{"replace":False,"values":aliases})
+    ingot_aliases=[{"id":"#c:ingots/"+m,"required":False}]
+    if m in CORE:ingot_aliases.append(CORE[m])
+    if m=="aluminum":ingot_aliases.append({"id":"#c:ingots/aluminium","required":False})
+    if m=="tungsten":ingot_aliases.append({"id":"#c:ingots/wolfram","required":False})
+    asset("data/obsidiannetwork/tags/item/refinery/ingots/"+m+".json",{"replace":False,"values":ingot_aliases})
     asset("assets/obsidiannetwork/models/item/"+dust(m)+".json",
           {"parent":"minecraft:item/generated","textures":{"layer0":"obsidiannetwork:item/"+dust(m)}})
     asset("assets/obsidiannetwork/items/"+dust(m)+".json",
@@ -470,9 +475,9 @@ for m,(en,de,rgb) in METALS.items():
             "result":CORE.get(m),"experience":0.7,"cookingtime":200}
     if m not in CORE:
         recipe={"type":"obsidiannetwork:tag_smelting","ingredient":ident,
-                "result_tag":"#c:ingots/"+m,"cookingtime":200,
+                "result_tag":"#obsidiannetwork:refinery/ingots/"+m,"cookingtime":200,
                 "neoforge:conditions":[{"type":"neoforge:not","value":{
-                  "type":"neoforge:tag_empty","registry":"minecraft:item","tag":"c:ingots/"+m}}]}
+                  "type":"neoforge:tag_empty","registry":"minecraft:item","tag":"obsidiannetwork:refinery/ingots/"+m}}]}
     asset("data/obsidiannetwork/recipe/refinery/"+dust(m)+"_smelting.json",recipe)
     if m in CORE:
         asset("data/obsidiannetwork/recipe/refinery/"+dust(m)+"_blasting.json",
