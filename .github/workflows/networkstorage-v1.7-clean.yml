@@ -4609,6 +4609,12 @@ jobs:
               python3 features/v179/apply-v179-refinery-phase2.py
               python3 -m unittest discover -s tests -p 'test_v179_refinery_phase2.py' -v
               python3 features/v179/apply-v179-refinery-menu.py
+              python3 features/v179/apply-v179-refinery-phase3.py
+              python3 -m unittest discover -s tests -p 'test_v179_refinery_phase3.py' -v
+              python3 features/v179/inject-v179-refinery-gametest.py
+              python3 features/v179/apply-v179-refinery-phase2.py
+              python3 -m unittest discover -s tests -p 'test_v179_refinery_phase2.py' -v
+              python3 features/v179/apply-v179-refinery-menu.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -4817,6 +4823,11 @@ jobs:
           fi
           grep -Eq 'All [0-9]+ required tests passed' /tmp/build103-curios-installed-gametest.log
           grep -Fq 'WIRELESS_CURIOS_INSTALLED_LINKAGE_V1 PASS' /tmp/build103-curios-installed-gametest.log
+          if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
+            for log in /tmp/build103-postpatch-gametest.log /tmp/build103-curios-installed-gametest.log; do
+              grep -Fq 'V179_REAL_REFINERY_ATOMIC_FE_BLOCKED_RESUME_PASS' "$log"
+            done
+          fi
           if [ "$GITHUB_REF_NAME" = "v1.7.6" ] || [ "$GITHUB_REF_NAME" = "1.7.6-powerbank" ] || [ "$GITHUB_REF_NAME" = "1.7.7" ] || [ "$GITHUB_REF_NAME" = "1.7.8" ] || [ "$GITHUB_REF_NAME" = "1.7.9" ] || [ "$GITHUB_REF_NAME" = "fix/v176-energy-accounting-conservation-after-b1292" ]; then
             grep -Fq 'V176_B1040_REAL_BUFFER_AUTOTICK_CABLE_DRIVE_PASS' /tmp/build103-curios-installed-gametest.log
             grep -Fq 'XSXLABS_B1045_PRISTINE_STORAGE_AND_EQUIPMENT_CELL_CANONICAL_AUTO_MOVE_PASS' /tmp/build103-curios-installed-gametest.log
@@ -4995,6 +5006,7 @@ jobs:
             python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.9-v1.jar
             python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v1.jar
             python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v1.jar
+            python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v1.jar
           elif [ "$GITHUB_REF_NAME" = "1.7.8" ]; then
             cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v25.jar
             python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.8-v25.jar

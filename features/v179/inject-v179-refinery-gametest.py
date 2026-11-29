@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Real loaded-server refinery conservation, output blocking and wake-up."""
+import os
+from pathlib import Path
+p=Path(os.environ["V1_SOURCE_ROOT"])/"dev/obsidiannetwork/build103/V179RefineryGameTests.java"
+p.parent.mkdir(parents=True,exist_ok=True)
+assert not p.exists()
+p.write_text(r'''package dev.obsidiannetwork.build103;
+import dev.obsidiannetwork.ObsidianNetwork;
+import dev.obsidiannetwork.refinery.V179OreRefineryBE;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Rotation;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+
+@EventBusSubscriber(modid="obsidiannetwork")
+public final class V179RefineryGameTests {
+ @SubscribeEvent public static void register(RegisterGameTestsEvent e){
+  var env=e.registerEnvironment(Identifier.parse("obsidiannetwork:v179_refinery_env"),
+    new TestEnvironmentDefinition.AllOf(java.util.List.of()));
+  e.registerTest(Identifier.parse("obsidiannetwork:v179_refinery_atomic_blocked_resume"),
+    new RefineryTest(new TestData<net.minecraft.core.Holder<TestEnvironmentDefinition<?>>>(
+     env,Identifier.parse("obsidiannetwork:build103_empty"),400,0,true,Rotation.NONE)));
+ }
+ private static final class RefineryTest extends GameTestInstance{
+  RefineryTest(TestData<net.minecraft.core.Holder<TestEnvironmentDefinition<?>>> d){super(d);}
+  @Override public com.mojang.serialization.MapCodec<? extends GameTestInstance> codec(){
+   throw new UnsupportedOperationException("CI only");
+  }
+  @Override protected net.minecraft.network.chat.MutableComponent typeDescription(){
+   return Component.literal("Ore Refinery exact FE and item conservation");
+  }
+  @Override public void run(GameTestHelper h){
+   var w=(ServerLevel)h.getLevel();
+   var p=h.absolutePos(new BlockPos(3,1,3));
+   w.setBlock(p,ObsidianNetwork.V179_ORE_REFINERY.get().defaultBlockState(),3);
+   var be=(V179OreRefineryBE)w.getBlockEntity(p);
+   if(be==null)throw new IllegalStateException("refinery missing");
+   var items=w.getCapability(Capabilities.Item.BLOCK,p,Direction.NORTH);
+   var energy=w.getCapability(Capabilities.Energy.BLOCK,p,Direction.SOUTH);
+   if(items==null||energy==null)throw new IllegalStateException("refinery capabilities missing");
+   var raw=ItemResource.of(new ItemStack(Items.RAW_IRON));
+   var dust=ItemResource.of(new ItemStack(ObsidianNetwork.V179_DUST_IRON.get()));
+   try(var tx=Transaction.openRoot()){
+    if(energy.insert(12000,tx)!=12000||items.insert(raw,2,tx)!=2)throw new IllegalStateException("funding");
+    if(items.insert(dust,1,tx)!=0||items.extract(raw,1,tx)!=0)throw new IllegalStateException("port direction");
+    tx.commit();
+   }
+   // Fill every output slot with a different material. No partial output.
+   for(int i=9;i<18;i++)be.setItem(i,new ItemStack(ObsidianNetwork.V179_DUST_COPPER.get(),64));
+   h.startSequence().thenExecuteAfter(105,()->{
+    if(be.getItem(0).getCount()!=2||be.energyStored()!=12000||be.progressTicks()!=80)
+     throw new IllegalStateException("blocked refinery consumed raw or energy");
+    be.setItem(9,ItemStack.EMPTY);
+   }).thenExecuteAfter(100,()->{
+    if(!be.getItem(0).isEmpty()||be.getItem(9).getCount()!=4||
+       !be.getItem(9).is(ObsidianNetwork.V179_DUST_IRON.get())||be.energyStored()!=4000)
+     throw new IllegalStateException("refinery did not resume exact 1:2 processing");
+    try(var rollback=Transaction.openRoot()){
+     if(items.extract(dust,2,rollback)!=2)throw new IllegalStateException("output port");
+    }
+    if(be.getItem(9).getCount()!=4)throw new IllegalStateException("output rollback");
+    try(var commit=Transaction.openRoot()){
+     if(items.extract(dust,4,commit)!=4)throw new IllegalStateException("output extraction");
+     commit.commit();
+    }
+   }).thenExecuteAfter(35,()->{
+    if(be.energyStored()!=4000||!be.getItem(9).isEmpty()||be.progressTicks()!=0)
+     throw new IllegalStateException("idle machine consumed resources");
+    System.out.println("V179_REAL_REFINERY_ATOMIC_FE_BLOCKED_RESUME_PASS");
+   }).thenSucceed();
+  }
+ }
+}
+''',"utf8")
+print("V179_REFINERY_REAL_GAMETEST_INJECTED")
