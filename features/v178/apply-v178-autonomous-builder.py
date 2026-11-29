@@ -35,8 +35,7 @@ once(anchor,'''boolean autonomousActive(ServerLevel world){
    else if(machine.cursor>=machine.bounds.volume()||
       machine.energy.getAmountAsLong()<ENERGY_PER_BLOCK||
       (machine.redstoneMode!=0&&
-       (machine.redstoneMode==1)!=world.hasNeighborSignal(at))||
-      machine.occupiedSlots()>=27)
+       (machine.redstoneMode==1)!=world.hasNeighborSignal(at)))
     V178MiningChunkTickets.releaseTarget(world,at);
   }
  }
