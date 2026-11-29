@@ -34,7 +34,12 @@ class PlayerJarvisVoiceRecovery(unittest.TestCase):
 
  def test_ci_integration(self):
   self.assertIn('test_v177_jarvis_player_voice_recovery.py',FLOW)
-  self.assertIn('cancel-in-progress: false',FLOW)
+  self.assertRegex(FLOW,r'(?m)^  cancel-in-progress: true
+
+if __name__=="__main__":
+ unittest.main()
+)
+  self.assertIn('  group: clean-v1.7-${{ github.ref }}\n',FLOW)
 
 if __name__=="__main__":
  unittest.main()
