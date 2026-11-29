@@ -30,8 +30,8 @@ class WidePrefetch(unittest.TestCase):
                   "v22WideCursor=(i+1)%wideCount","v22LastWorld.get()!=world",
                   "Math.min(16,(int)Math.ceil(speed*2.5D))"):
             self.assertIn(t,src)
-        self.assertIn("cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v22.jar",WF)
-        self.assertIn("'xsxlabs-network-storage-1.7.8-v22'",WF)
+        self.assertIn("cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v25.jar",WF)
+        self.assertIn("'xsxlabs-network-storage-1.7.8-v25'",WF)
         self.assertLess(WF.index("test_v178_b1895_miner_gui_layout.py"),
                         WF.index("apply-v178-v22-wide-prefetch.py"))
     def test_reconstructed(self):
