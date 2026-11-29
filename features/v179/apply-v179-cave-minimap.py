@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Client-only altitude-sliced minimap for the Nether and optional other caves.
+Preserve surface archive, claim tint, GPU raster and loaded-only policy.
+"""
+import os,re
+from pathlib import Path
+J=Path(os.environ["V1_SOURCE_ROOT"])/"dev/obsidiannetwork/client"
+def once(p,old,new):
+    s=p.read_text("utf8")
+    assert s.count(old)==1,("CAVE_SOURCE_DRIFT",p.name,old,s.count(old))
+    p.write_text(s.replace(old,new,1),"utf8")
+
+# Use existing persistent options. Default surface outside the Nether.
+claims=J/"V178ClaimsClient.java"
+once(claims,'"minimap","terrain","claims",','"minimap","terrain","cave_mode","claims",')
+s=claims.read_text("utf8")
+m=re.search(r'OPTIONS\.put\(key,(!key\.equals\("coords"\)[^;]+)\);',s)
+assert m, "CAVE_DEFAULT_OPTION_DRIFT"
+s=s[:m.start(1)]+'!key.equals("cave_mode")&&'+s[m.start(1):]
+claims.write_text(s,"utf8")
+once(claims,'"Karte lädt..."','"Loading map..."')
+settings=J/"V178MapSettingsScreen.java"
+once(settings,'{"minimap","terrain","player"},','{"minimap","terrain","player","cave_mode"},')
+once(settings,'{"Show Minimap","Terrain","Player Marker"},','{"Show Minimap","Terrain","Player Marker","Cave Mode"},')
+
+r=J/"V178MiniRaster.java"
+once(r,"private static boolean valid;","private static boolean valid;\n private static boolean v179Cave;")
+once(r,"int requested=V178MiniPreferences.requestedCropPixels(),crop=requested,rev=V178TerrainMap.terrainRevision();",
+'''boolean cave=V179CaveMap.active(world);
+  if(cave!=v179Cave){valid=false;v179Cave=cave;}
+  if(cave&&V179CaveMap.tick(world))valid=false;
+  int requested=V178MiniPreferences.requestedCropPixels(),crop=requested,
+      rev=cave?V179CaveMap.revision():V178TerrainMap.terrainRevision();''')
+once(r,"available[zz*chunksX+xx]=V178TerrainMap.pixels(world,firstCX+xx,firstCZ+zz);",
+'''available[zz*chunksX+xx]=cave?V179CaveMap.pixels(firstCX+xx,firstCZ+zz):
+      V178TerrainMap.pixels(world,firstCX+xx,firstCZ+zz);''')
+# Keep surface-world identity initialization/flush on normal terrain ticks.
+# When only HUD is open, cave mode replaces surface sampling rather than adding
+# another sampler. Full-screen world/mining maps retain their surface behavior.
+terrain=J/"V178TerrainMap.java"
+once(terrain,"ensureWorld(world);",
+'''ensureWorld(world);
+   if(Minecraft.getInstance().screen==null&&V179CaveMap.active(world)
+      &&V178ClaimsClient.option("minimap")&&V178ClaimsClient.option("terrain")){
+    V178MiniRaster.tick(world);V178MapInfo.tick(world);return;
+   }''')
+
+p=J/"V179CaveMap.java"
+assert not p.exists()
+p.write_text(r'''package dev.obsidiannetwork.client;
+import java.lang.ref.WeakReference;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** A local horizontal slice, not a surface heightmap or a server scan.
+ * Each sample reads only loaded chunks at the player's altitude.
+ * Cache and partially sampled tiles belong to one client world and Y slice.
+ */
+public final class V179CaveMap {
+ private V179CaveMap(){}
+ private static final int MAX_TILES=768,MAX_COLUMNS=1024,MAX_PROBES=256;
+ private static final long BUDGET_NS=1_200_000L;
+ private static final LinkedHashMap<Long,int[]> TILES=new LinkedHashMap<>(128,.75f,true){
+  @Override protected boolean removeEldestEntry(Map.Entry<Long,int[]> e){return size()>MAX_TILES;}
+ };
+ private static WeakReference<ClientLevel> owner=new WeakReference<>(null);
+ private static int slice=Integer.MIN_VALUE,revision,cursor,refresh,centerX,centerZ;
+ private static int pendingX,pendingZ,pendingColumn;
+ private static int[] pending;
+ private static final BlockPos.MutableBlockPos POS=new BlockPos.MutableBlockPos();
+ public static boolean active(ClientLevel world){
+  return world!=null&&(Level.NETHER.equals(world.dimension())||V178ClaimsClient.option("cave_mode"));
+ }
+ public static int revision(){return revision;}
+ private static long key(int x,int z){return ((long)x<<32)|(z&0xffffffffL);}
+ public static int[] pixels(int x,int z){return TILES.get(key(x,z));}
+ private static int shade(int c,int strength){
+  return 0xff000000|(((c>>16&255)*strength/255)<<16)
+       |(((c>>8&255)*strength/255)<<8)|((c&255)*strength/255);
+ }
+ private static int color(ClientLevel world,int x,int z){
+  POS.set(x,slice,z);
+  BlockState state=world.getBlockState(POS);
+  if(!state.getFluidState().isEmpty()){
+   int c=state.getMapColor(world,POS).col;
+   return shade(c==0?0x985136:c,230);
+  }
+  // Solid walls dark; open passage is colored by the nearest real floor.
+  if(!state.getCollisionShape(world,POS).isEmpty()){
+   int c=state.getMapColor(world,POS).col;
+   return shade(c==0?0x505058:c,76);
+  }
+  int bottom=Math.max(world.getMinY(),slice-5);
+  for(int y=slice-1;y>=bottom;y--){
+   POS.set(x,y,z);state=world.getBlockState(POS);
+   if(!state.getFluidState().isEmpty()||!state.getCollisionShape(world,POS).isEmpty()){
+    int c=state.getMapColor(world,POS).col;
+    return shade(c==0?0x777780:c,Math.max(130,255-(slice-y-1)*25));
+   }
+  }
+  return 0xff26303a; // actual empty space below the slice
+ }
+ // Center-out rings, same square traversal as the established surface map.
+ private static long offset(int index){
+  if(index==0)return 0L;
+  int r=(int)((Math.sqrt(index)+1)/2),side=2*r,k=index-(side-1)*(side-1);
+  int x,z;
+  if(k<side){x=-r+k;z=-r;}
+  else if(k<2*side){x=r;z=-r+k-side;}
+  else if(k<3*side){x=r-(k-2*side);z=r;}
+  else{x=-r;z=r-(k-3*side);}
+  return key(x,z);
+ }
+ private static boolean start(ClientLevel w,int x,int z,boolean overwrite){
+  if(!w.hasChunk(x,z)||(!overwrite&&TILES.containsKey(key(x,z))))return false;
+  pending=new int[256];pendingX=x;pendingZ=z;pendingColumn=0;return true;
+ }
+ public static boolean tick(ClientLevel world){
+  var player=Minecraft.getInstance().player;
+  if(player==null)return false;
+  int y=player.blockPosition().getY(),cx=player.blockPosition().getX()>>4,cz=player.blockPosition().getZ()>>4;
+  boolean changed=owner.get()!=world||slice!=y;
+  if(changed){
+   TILES.clear();pending=null;cursor=refresh=0;
+   slice=y;owner=new WeakReference<>(world);revision++;
+  }
+  if(centerX!=cx||centerZ!=cz){cursor=0;centerX=cx;centerZ=cz;}
+  int radius=Math.max(2,Math.min(12,(V178MiniPreferences.requestedCropPixels()+31)/32+2));
+  int count=(radius*2+1)*(radius*2+1),probes=0,columns=0;
+  long start=System.nanoTime();
+  while(columns<MAX_COLUMNS&&probes<MAX_PROBES&&System.nanoTime()-start<BUDGET_NS){
+   if(pending==null){
+    // One of every four ticks rechecks a nearby known tile; edits are visible.
+    boolean started=false;
+    if(columns==0&&(world.getGameTime()&3L)==0L){
+     long o=offset(refresh++%25);
+     started=start(world,cx+(int)(o>>32),cz+(int)o,true);
+    }
+    while(!started&&probes<MAX_PROBES&&System.nanoTime()-start<BUDGET_NS){
+     long o=offset(cursor);cursor=(cursor+1)%count;probes++;
+     started=start(world,cx+(int)(o>>32),cz+(int)o,false);
+    }
+    if(!started)break;
+   }
+   if(!world.hasChunk(pendingX,pendingZ)){pending=null;probes++;continue;}
+   int i=pendingColumn;
+   pending[i]=color(world,(pendingX<<4)+(i&15),(pendingZ<<4)+(i>>4));
+   pendingColumn++;columns++;
+   if(pendingColumn==256){
+    int[] old=TILES.put(key(pendingX,pendingZ),pending);
+    if(!Arrays.equals(old,pending))revision++;
+    pending=null;
+   }
+  }
+  return changed;
+ }
+}
+''',"utf8")
+assert 'world.getHeight(' not in p.read_text("utf8")
+assert 'world.hasChunk(' in p.read_text("utf8")
+print("V179_CAVE_MINIMAP_NETHER_AUTO_ALTITUDE_SLICE_BOUNDED_CLIENT_PASS")
