@@ -66,9 +66,9 @@ put(q,{"variants":{k+",lit="+str(lit).lower():v for k,v in old.items() for lit i
 # 32px transparent sprites keep nearest-neighbor pixel-art and do not use animation.
 def rods(n):
  im=Image.new("RGBA",(32,32));d=ImageDraw.Draw(im)
- offsets={1:[0],2:[-3,3],4:[-7,-2,3,8]}[n]
+ offsets={1:[0],2:[-3,3],4:[-6,-2,2,6]}[n]
  # Shorten the four rods so all caps remain inside the image.
- length=18 if n==1 else 16 if n==2 else 13
+ length=18 if n==1 else 16 if n==2 else 11
  for o in offsets:
   x=16-length//2+o;y=16+length//2+o
   ex=x+length;ey=y-length
