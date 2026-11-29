@@ -4558,6 +4558,8 @@ jobs:
                 python3 features/v178/apply-v178-v25-runtime-perf.py
                 python3 tests/verify_v178_v25_perf.py "$V1_RESOURCE_ROOT"
                 python3 tests/verify_v178_v24_models.py "$V1_RESOURCE_ROOT"
+                # World-sized mining selections; existing throughput and claim gates stay intact.
+                python3 features/v178/apply-v178-unlimited-builder.py
                 # B1887: retry after source-anchor whitespace hardening, re-run full v20 claim/map build.
                 # B1892: final source patch and claim toggle invalidation regression, full v20 package.
                 # B1894: accept current worldmap grid rendering paths, keep chunk cache/raster fix.
