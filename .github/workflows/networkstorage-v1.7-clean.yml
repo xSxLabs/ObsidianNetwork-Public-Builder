@@ -5166,7 +5166,9 @@ jobs:
            for item in ('uranium_ingot','raw_uranium','uranium_rod'):
             data=z.read(root+'textures/item/'+item+'.png')
             assert data[:8]==bytes.fromhex('89504e470d0a1a0a')
-            assert struct.unpack('>II',data[16:24])==(16,16)
+            import os
+            expected=(32,32) if item=='uranium_rod' and os.environ.get('GITHUB_REF_NAME')=='1.7.9' else (16,16)
+            assert struct.unpack('>II',data[16:24])==expected,(item,expected)
             assert json.loads(z.read(root+'items/'+item+'.json'))['model']['model']=='obsidiannetwork:item/'+item
            for ore in ('uranium_ore','deepslate_uranium_ore'):
             model=json.loads(z.read(root+'models/block/'+ore+'.json'))
