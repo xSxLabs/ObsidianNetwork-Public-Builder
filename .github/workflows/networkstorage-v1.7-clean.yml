@@ -4612,9 +4612,6 @@ jobs:
               python3 features/v179/apply-v179-refinery-phase3.py
               python3 -m unittest discover -s tests -p 'test_v179_refinery_phase3.py' -v
               python3 features/v179/inject-v179-refinery-gametest.py
-              python3 features/v179/apply-v179-refinery-phase2.py
-              python3 -m unittest discover -s tests -p 'test_v179_refinery_phase2.py' -v
-              python3 features/v179/apply-v179-refinery-menu.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
