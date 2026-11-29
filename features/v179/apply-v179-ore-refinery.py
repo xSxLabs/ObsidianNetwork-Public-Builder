@@ -68,7 +68,7 @@ decl='''   public static final DeferredBlock<dev.obsidiannetwork.refinery.V179Or
 '''
 for m in METALS:
     decl+=f'''   public static final DeferredItem<net.minecraft.world.item.Item> {field(m)} =
-     ITEMS.registerSimpleItem("{dust(m)}",new net.minecraft.world.item.Item.Properties().stacksTo(64));
+     ITEMS.registerSimpleItem("{dust(m)}",props->props.stacksTo(64));
 '''
 patch("ObsidianNetwork.java",anchor,decl+anchor)
 tab="            output.accept((ItemLike)V176_POWER_TERMINAL_ITEM.get());"
