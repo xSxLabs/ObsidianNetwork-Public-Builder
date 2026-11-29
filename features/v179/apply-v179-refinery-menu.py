@@ -127,7 +127,7 @@ public final class V179OreRefineryScreen extends AbstractContainerScreen<V179Ore
  private int lastMode=-1,lastEnergy=-1;
  private String energyText="";
  public V179OreRefineryScreen(V179OreRefineryMenu menu,Inventory inv,Component title){
-  super(menu,inv,title);imageWidth=222;imageHeight=210;inventoryLabelY=116;
+  super(menu,inv,title,222,210);inventoryLabelY=116;
  }
  @SubscribeEvent public static void screens(RegisterMenuScreensEvent event){
   event.register(ModMenus.V179_ORE_REFINERY.get(),V179OreRefineryScreen::new);
