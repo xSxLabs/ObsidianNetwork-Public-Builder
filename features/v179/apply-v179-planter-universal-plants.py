@@ -122,7 +122,11 @@ change("if(!accepts(seed)||soil.isEmpty())return false;",
   if(crop(seed)==null&&taggedCrop(seed)==null)return survives(plant,soil);''')
 a=s.index(" public static boolean acceptsSoil(ItemStack soil){")
 b=s.index(" public static BlockState growthState",a)
-s=s[:a]+''' public static boolean acceptsSoil(ItemStack soil){
+s=s[:a]+''' public static boolean acceptsLegacySoil(ItemStack soil){
+  return !soil.isEmpty()&&soil.getItem() instanceof BlockItem bi&&
+    (bi.getBlock() instanceof FarmlandBlock||bi.getBlock().defaultBlockState().is(COMMON_FARMLANDS));
+ }
+ public static boolean acceptsSoil(ItemStack soil){
   return !soil.isEmpty()&&(soil.getItem() instanceof BlockItem||soil.is(net.minecraft.world.item.Items.WATER_BUCKET));
  }
 '''+s[b:]
@@ -148,15 +152,14 @@ change("List<ItemStack> rolled=Block.getDrops(mature,world,pos,null);",
   }else{
    // Use real mature loot, including shears-only vegetation. No fallback
    // cloning of arbitrary seeds or blocks when a loot table is absent.
-   rolled=Block.getDrops(mature,world,pos,null);
-   if(rolled.isEmpty()&&genericPlant(seed)!=null)
-    rolled=Block.getDrops(mature,world,pos,null,null,new ItemStack(net.minecraft.world.item.Items.SHEARS));
+   rolled=genericPlant(seed)!=null?Block.getDrops(mature,world,pos,null,null,new ItemStack(net.minecraft.world.item.Items.SHEARS)):Block.getDrops(mature,world,pos,null);
+   if(rolled.isEmpty())rolled=Block.getDrops(mature,world,pos,null);
   }''')
 p.write_text(s,"utf8")
 p=J/"blockentity/NetworkPlanterBlockEntity.java"
 s=p.read_text("utf8")
 change("private static boolean soil(ItemStack s){","private static boolean legacySoil(ItemStack s){")
-change("||NetworkPlanterModCrops.acceptsSoil(s);",";")
+change("||NetworkPlanterModCrops.acceptsSoil(s);","||NetworkPlanterModCrops.acceptsLegacySoil(s);")
 change("private static boolean seed(ItemStack s){",
        '''private static boolean soil(ItemStack s){return legacySoil(s)||NetworkPlanterModCrops.acceptsSoil(s);}
  private Item cachedSoil,cachedSeed;
