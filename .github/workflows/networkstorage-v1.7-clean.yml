@@ -4553,6 +4553,11 @@ jobs:
                 python3 features/v178/apply-v178-v24-global-render-perf.py
                 python3 -m unittest discover -s tests -p 'test_v178_v24_global_render_perf.py' -v
                 python3 tests/verify_v178_v24_models.py "$V1_RESOURCE_ROOT"
+                # v25: after every earlier visual and source gate; preserve prior checks.
+                python3 features/v178/apply-v178-v25-opaque-models.py
+                python3 features/v178/apply-v178-v25-runtime-perf.py
+                python3 tests/verify_v178_v25_perf.py "$V1_RESOURCE_ROOT"
+                python3 tests/verify_v178_v24_models.py "$V1_RESOURCE_ROOT"
                 # B1887: retry after source-anchor whitespace hardening, re-run full v20 claim/map build.
                 # B1892: final source patch and claim toggle invalidation regression, full v20 package.
                 # B1894: accept current worldmap grid rendering paths, keep chunk cache/raster fix.
@@ -4978,9 +4983,10 @@ jobs:
 
           mkdir -p dist
           if [ "$GITHUB_REF_NAME" = "1.7.8" ]; then
-            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v24.jar
-            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.8-v24.jar
-            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.8-v24.jar
+            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v25.jar
+            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.8-v25.jar
+            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.8-v25.jar
+            python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.8-v25.jar
           else
             cp work/build/libs/*.jar dist/
           fi
@@ -5287,7 +5293,7 @@ jobs:
         if: github.ref != 'refs/heads/v1.7.6' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '_EXPLICIT_BUILD_')
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v24' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
+          name: ${{ github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
