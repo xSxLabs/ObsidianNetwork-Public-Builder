@@ -43,6 +43,10 @@ permissions: {contents: read}
 # Build 217 correct centralized priority gate\n# Build 218 real item straight/bent/split/merge GameTests\n# Build 219 capability-backed fluid/energy fixture\n# Build 220 real fluid/energy capability routing\n# Build 221 real NetworkTank fluid GameTest\n# Build 222 bidirectional ENERGY and connection-only NETWORK semantics\n# Build 223 fix legacy runtime ownership gate for no-mode ENERGY\n# Build 225 assert connection-only NETWORK and bidirectional ENERGY runtime\n# Build 226 real server-tick NETWORK/ENERGY no-IO topology GameTest\n# Build 227 tolerate default NETWORK layer and assert resulting topology
 # Build 234 ENERGY external faces are capability-connected and have no input/output mode
 # Build 236 inspect real Energy Cell API for capability-backed transfer GameTest
+concurrency:
+  group: networkstorage-v1.6-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   inspect:
     runs-on: ubuntu-latest
