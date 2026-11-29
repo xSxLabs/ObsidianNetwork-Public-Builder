@@ -23,9 +23,28 @@ with zipfile.ZipFile(sys.argv[1]) as z:
    assert im.size==(32,32) and im.convert("RGBA").getchannel("A").getextrema()==(255,255)
  for name in ("ore_refinery","electric_furnace","lava_generator"):
   variants=json.loads(z.read(a+"blockstates/"+name+".json"))["variants"]
-  assert set(variants)=={"facing="+f for f in ("north","east","south","west")}
-  assert [variants["facing="+f].get("y",0) for f in ("north","east","south","west")]==[0,90,180,270]
-  for variant in variants.values():assert variant["model"]=="obsidiannetwork:block/"+name
+  for f,y in (("north",0),("east",90),("south",180),("west",270)):
+   for lit in (("",) if name=="lava_generator" else (",lit=false",",lit=true")):
+    variant=variants["facing="+f+lit]
+    assert variant.get("y",0)==y
+    assert variant["model"]=="obsidiannetwork:block/"+name+("_on" if name=="electric_furnace" and lit==",lit=true" else "")
+  assert len(variants)==(4 if name=="lava_generator" else 8)
+  item=json.loads(z.read(a+"models/item/"+name+".json"))
+  assert item["display"]["gui"]["rotation"]==[12,180,0]
+  assert item["parent"]=="obsidiannetwork:block/"+name
+ for name in ("solid_fuel_generator","storage_drive","network_controller","crafting_terminal","autocrafter","template_creator","template_manager"):
+  assert json.loads(z.read(a+"models/item/"+name+".json"))["display"]["gui"]["rotation"]==[12,180,0]
+  assert json.loads(z.read(a+"items/"+name+".json"))["model"]["model"]=="obsidiannetwork:item/"+name
+ off=z.read(a+"textures/block/electric_furnace_front.png")
+ on=z.read(a+"textures/block/electric_furnace_front_on.png")
+ assert off!=on
+ assert b"updateFurnaceLit" in z.read(j+"refinery/V179OreRefineryBE.class")
+ sprites=[]
+ for name in ("uranium_rod","dual_uranium_rod","quad_uranium_rod"):
+  with Image.open(io.BytesIO(z.read(a+"textures/item/"+name+".png"))) as im:
+   assert im.size==(32,32) and im.getchannel("A").getextrema()==(0,255)
+   sprites.append(im.tobytes())
+ assert len(set(sprites))==3
  for name,parent in (("solid_fuel_generator","solid_fuel_generator"),("storage_drive","storage_drive_0"),("network_controller","network_controller"),("crafting_terminal","crafting_terminal"),("autocrafter","autocrafter"),("template_creator","template_creator"),("template_manager","template_manager")):
   assert json.loads(z.read(a+"models/item/"+name+".json"))["parent"]=="obsidiannetwork:block/"+parent
   z.read(a+"models/block/"+parent+".json")
