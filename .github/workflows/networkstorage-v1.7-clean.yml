@@ -4563,6 +4563,7 @@ jobs:
                 python3 features/v178/apply-v178-autonomous-builder.py
                 # Autonomous builder: persistent home and rolling target tickets.
                 python3 features/v178/apply-v178-builder-speed64.py
+                python3 features/v178/apply-v178-builder-chunk-order.py
                 # B1887: retry after source-anchor whitespace hardening, re-run full v20 claim/map build.
                 # B1892: final source patch and claim toggle invalidation regression, full v20 package.
                 # B1894: accept current worldmap grid rendering paths, keep chunk cache/raster fix.
