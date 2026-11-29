@@ -67,7 +67,7 @@ class OreRefinery(unittest.TestCase):
   self.assertIn("test_v179_ore_refinery.py",WF)
   self.assertLess(WF.index("python3 features/v178/apply-v178-v22-complete-minimap.py"),
                   WF.index("python3 features/v179/apply-v179-ore-refinery.py"))
-  self.assertIn("xSxLabs-Network-Storage-1.7.9-v1.jar",WF)
+  self.assertIn("xSxLabs-Network-Storage-1.7.9-v2.jar",WF)
   self.assertIn("contains(github.event.head_commit.message, '_EXPLICIT_BUILD_')",WF)
  def test_reconstructed_java(self):
   root=os.environ.get("V1_SOURCE_ROOT")

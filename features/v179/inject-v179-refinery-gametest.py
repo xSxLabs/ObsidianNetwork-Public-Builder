@@ -72,6 +72,7 @@ public final class V179RefineryGameTests {
     if(items.insert(dust,1,tx)!=0||items.extract(raw,1,tx)!=0)throw new IllegalStateException("port direction");
     tx.commit();
    }
+   if(V179OreRefineryBE.speedWork(16)!=34||V179OreRefineryBE.cycleCost(16)!=8000)throw new IllegalStateException("upgrade scaling");
    // Fill every output slot with a different material. No partial output.
    for(int i=9;i<18;i++)be.setItem(i,new ItemStack(ObsidianNetwork.V179_DUST_COPPER.get(),64));
    h.startSequence().thenExecuteAfter(105,()->{
@@ -94,6 +95,14 @@ public final class V179RefineryGameTests {
     if(be.energyStored()!=4000||!be.getItem(9).isEmpty()||be.progressTicks()!=0)
      throw new IllegalStateException("idle machine consumed resources");
     System.out.println("V179_REAL_REFINERY_ATOMIC_FE_BLOCKED_RESUME_PASS");
+   }).thenExecuteAfter(1,()->{
+    for(int i=0;i<9;i++){be.setItem(i,new ItemStack(i%2==0?Items.COBBLESTONE:Items.GRAVEL));be.setItem(i+9,ItemStack.EMPTY);}
+    be.setItem(18,new ItemStack(ObsidianNetwork.SPEED_UPGRADE.get(),16));
+    try(var tx=Transaction.openRoot()){if(energy.insert(72000,tx)!=72000)throw new IllegalStateException("parallel funding");tx.commit();}
+   }).thenExecuteAfter(8,()->{
+    for(int i=0;i<9;i++)if(!be.getItem(i).isEmpty()||!be.getItem(i+9).is(i%2==0?Items.GRAVEL:Items.SAND)||be.getItem(i+9).getCount()!=1)throw new IllegalStateException("parallel crushing lane "+i);
+    if(be.energyStored()!=4000)throw new IllegalStateException("parallel FE conservation");
+    System.out.println("V179_NINE_LANE_CRUSHING_PASS");
    }).thenSucceed();
   }
  }
