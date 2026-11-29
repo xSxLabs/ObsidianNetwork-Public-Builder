@@ -4618,6 +4618,7 @@ jobs:
               python3 -m unittest discover -s tests -p 'test_v179_refinery_phase3.py' -v
               python3 features/v179/inject-v179-refinery-gametest.py
               python3 features/v179/apply-v179-cave-minimap.py
+              python3 features/v179/apply-v179-planter-universal-plants.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -4657,6 +4658,9 @@ jobs:
           python3 patches/inject-terminal-nine-ingredient-gametest.py
           # Verify old Planter keys actually converge on a live 800-cell server network.
           python3 patches/inject-v173-planter-real-gametest.py
+          if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
+            python3 features/v179/inject-v179-planter-gametest.py
+          fi
           # Actual Printer block and storage transaction on 800 real cells.
           python3 patches/inject-v173-printer-real-gametest.py
           grep -Fq 'XSXLABS_REAL_NINE_INGREDIENT_SHIFT_CRAFT_V1' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
@@ -4829,6 +4833,7 @@ jobs:
           if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
             for log in /tmp/build103-postpatch-gametest.log /tmp/build103-curios-installed-gametest.log; do
               grep -Fq 'V179_REAL_REFINERY_ATOMIC_FE_BLOCKED_RESUME_PASS' "$log"
+              grep -Fq 'V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS' "$log"
             done
           fi
           if [ "$GITHUB_REF_NAME" = "v1.7.6" ] || [ "$GITHUB_REF_NAME" = "1.7.6-powerbank" ] || [ "$GITHUB_REF_NAME" = "1.7.7" ] || [ "$GITHUB_REF_NAME" = "1.7.8" ] || [ "$GITHUB_REF_NAME" = "1.7.9" ] || [ "$GITHUB_REF_NAME" = "fix/v176-energy-accounting-conservation-after-b1292" ]; then
