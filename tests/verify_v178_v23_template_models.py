@@ -39,7 +39,13 @@ def validate(read):
   item=obj("items/"+name+".json")
   assert item["model"]["model"]=="obsidiannetwork:item/"+name
   model=obj("models/item/"+name+".json")
-  texture(model,"#layer0")
+  if model.get("parent")=="obsidiannetwork:block/"+name:
+   # V179 v2: inventory inherits the exact disconnected world model.
+   # The inherited geometry and all face/particle textures were validated above.
+   assert "elements" not in model and not model.get("textures"),(name,model)
+  else:
+   assert model.get("parent")=="minecraft:item/generated",(name,model)
+   texture(model,"#layer0")
  print("V23_TEMPLATE_CREATOR_MANAGER_ALL_8_STATES_EACH_MODELS_TEXTURES_PASS")
 if __name__=="__main__":
  p=Path(sys.argv[1])

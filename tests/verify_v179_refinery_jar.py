@@ -5,11 +5,13 @@ from PIL import Image
 with zipfile.ZipFile(sys.argv[1]) as z:
  a="assets/obsidiannetwork/";d="data/obsidiannetwork/";j="dev/obsidiannetwork/"
  for cls,markers in (
-  ("refinery/V179OreRefineryBE",("inputMask","outputBlocked","hasOutputRoom","refineryEnergy")),
+  ("refinery/V179OreRefineryBE",("inputMask","outputBlocked","hasOutputRoom","refineryEnergy","laneProgress","speedWork","cycleCost")),
+  ("refinery/V179LavaGeneratorBE",("lavaMb","storedFe","tank","power")),
+  ("reactor/ReactorControllerBlockEntity",("fuelMultiplier","V179_DUAL_ROD","V179_QUAD_ROD")),
   ("refinery/V179OreRefineryMenu",("addDataSlots","quickMoveStack")),
   ("client/V179OreRefineryScreen",("RegisterMenuScreensEvent","refinery")),
   ("compat/jei/V179RefineryJeiPlugin",("registerRecipes","registerRecipeCatalysts","ore_refining")),
-  ("platform/MinecraftAutocraftingService",("V179OreRefineryBE","V179RefineryMaterials")),
+  ("platform/MinecraftAutocraftingService",("V179OreRefineryBE","refineryResult","furnaceResult")),
   ("client/TemplateCreatorScreen",("REFINING",))):
   data=z.read(j+cls+".class")
   for m in markers:assert m.encode() in data,(cls,m)
@@ -19,6 +21,19 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for t in set(model["textures"].values()):
   with Image.open(io.BytesIO(z.read(a+"textures/"+t.split(":")[1]+".png"))) as im:
    assert im.size==(32,32) and im.convert("RGBA").getchannel("A").getextrema()==(255,255)
+ for name in ("ore_refinery","electric_furnace","lava_generator"):
+  variants=json.loads(z.read(a+"blockstates/"+name+".json"))["variants"]
+  assert set(variants)=={"facing="+f for f in ("north","east","south","west")}
+  assert [variants["facing="+f].get("y",0) for f in ("north","east","south","west")]==[0,90,180,270]
+  for variant in variants.values():assert variant["model"]=="obsidiannetwork:block/"+name
+ for name,parent in (("solid_fuel_generator","solid_fuel_generator"),("storage_drive","storage_drive_0"),("network_controller","network_controller"),("crafting_terminal","crafting_terminal"),("autocrafter","autocrafter"),("template_creator","template_creator"),("template_manager","template_manager")):
+  assert json.loads(z.read(a+"models/item/"+name+".json"))["parent"]=="obsidiannetwork:block/"+parent
+  z.read(a+"models/block/"+parent+".json")
+ for name,n in (("dual_uranium_rod",2),("quad_uranium_rod",4)):
+  recipe=json.loads(z.read(d+"recipe/"+name+".json"))
+  assert recipe["ingredients"]==["obsidiannetwork:uranium_rod"]*n
+  assert recipe["result"]["id"]=="obsidiannetwork:"+name
+  with Image.open(io.BytesIO(z.read(a+"textures/item/"+name+".png"))) as im:assert im.convert("RGBA").getchannel("A").getbbox()
  dusts=[n for n in z.namelist() if n.startswith(a+"textures/item/refined_") and n.endswith("_dust.png")]
  assert len(dusts)==24
  pixels=set()
