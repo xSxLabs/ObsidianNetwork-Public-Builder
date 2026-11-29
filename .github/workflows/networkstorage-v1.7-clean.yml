@@ -157,7 +157,7 @@ run-name: 'xSxLabs ${{ github.ref_name }} - ${{ github.event.head_commit.message
 # Only superseded 1.7.8 builds are canceled; other branches keep historical behavior.
 concurrency:
   group: clean-v1.7-${{ github.ref }}
-  cancel-in-progress: ${{ (github.ref == 'refs/heads/1.7.8' || github.ref == 'refs/heads/1.7.9') }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/1.7.8' }}
 
 permissions: {contents: read, issues: write}
 # Build 214 energy API trigger
