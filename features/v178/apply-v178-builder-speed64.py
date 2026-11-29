@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""64 Mining Builder upgrades with a single authoritative 100/200/400 curve."""
+"""64 Mining Builder upgrades with a single authoritative legacy 16-upgrade throughput preserved, triple at 64."""
 import os,subprocess,tempfile
 from pathlib import Path
 J=Path(os.environ["V1_SOURCE_ROOT"])/"dev/obsidiannetwork"
@@ -15,6 +15,12 @@ ctrl="mining/V178MiningBuilderControl.java"
 change(be,"Math.min(16,speedUpgrades.getCount())","Math.min(V178MiningSpeed.MAX_UPGRADES,speedUpgrades.getCount())")
 change(be,"return MAX_BREAKS+(3*MAX_BREAKS*speedUpgradeCount()/16);",
     "return V178MiningSpeed.breaks(MAX_BREAKS,speedUpgradeCount());")
+change(be,"visited++<MAX_VISITS&&mined<machine.maxBreaksThisTick()",
+    "visited++<visitLimit&&mined<breakLimit")
+change(be,"int mined=0,visited=0;",
+    "int mined=0,visited=0;\n   int breakLimit=machine.maxBreaksThisTick(),visitLimit=Math.max(MAX_VISITS,breakLimit);")
+change(be,'Integer.getInteger("xsxlabs.mining.globalBreaks",64)',
+    'Integer.getInteger("xsxlabs.mining.globalBreaks",128)')
 change(be,"Math.min(16,value.getCount())","Math.min(V178MiningSpeed.MAX_UPGRADES,value.getCount())")
 change(be,"speedUpgrades.split(Math.min(16,amount))","speedUpgrades.split(Math.min(V178MiningSpeed.MAX_UPGRADES,amount))")
 change(be,"if(speedUpgrades.getCount()>16)speedUpgrades=speedUpgrades.copyWithCount(16);",
@@ -40,15 +46,16 @@ public final class V178MiningSpeed {
  private V178MiningSpeed(){}
  public static int percent(int count){
   int n=Math.max(0,Math.min(MAX_UPGRADES,count));
-  return n<=16?100+n*100/16:200+(n-16)*200/48;
+  return n<=16?100+n*300/16:400+(n-16)*800/48;
  }
  public static int breaks(int base,int count){
-  return base*percent(count)/100;
+  int n=Math.max(0,Math.min(MAX_UPGRADES,count));
+  return n<=16?base+3*base*n/16:4*base+8*base*(n-16)/48;
  }
 }
 ''',"utf8")
 s=(J/be).read_text("utf8")
-for token in ("GLOBAL_MINER_TIME_BUDGET_NS=1_300_000L","GLOBAL_BLOCK_BUDGET","MAX_VISITS=32,MAX_BREAKS=8","V178MiningChunkTickets.ready(world,at,target)","mined<machine.maxBreaksThisTick()"):
+for token in ("GLOBAL_MINER_TIME_BUDGET_NS=1_300_000L","GLOBAL_BLOCK_BUDGET","MAX_VISITS=32,MAX_BREAKS=8","V178MiningChunkTickets.ready(world,at,target)","mined<breakLimit"):
     assert token in s,token
 # Execute the actual pure Java implementation, not a duplicate formula.
 with tempfile.TemporaryDirectory() as d:
@@ -58,18 +65,18 @@ with tempfile.TemporaryDirectory() as d:
 public class SpeedTest{
  public static void main(String[] args){
   int[] counts={-1,0,16,32,48,64,65};
-  int[] pct={100,100,200,266,333,400,400};
+  int[] pct={100,100,400,666,933,1200,1200};
   int prev=0,prevBreak=0;
   for(int i=0;i<counts.length;i++)
    if(V178MiningSpeed.percent(counts[i])!=pct[i])throw new AssertionError(counts[i]);
   for(int i=0;i<=64;i++){
    int p=V178MiningSpeed.percent(i),b=V178MiningSpeed.breaks(8,i);
-   if(p<prev||b<prevBreak||p>400||b>32)throw new AssertionError(i);
+   if(p<prev||b<prevBreak||p>1200||b>96)throw new AssertionError(i);
    prev=p;prevBreak=b;
   }
-  if(V178MiningSpeed.breaks(8,0)!=8||V178MiningSpeed.breaks(8,16)!=16||V178MiningSpeed.breaks(8,64)!=32)
+  if(V178MiningSpeed.breaks(8,0)!=8||V178MiningSpeed.breaks(8,16)!=32||V178MiningSpeed.breaks(8,64)!=96)
    throw new AssertionError("endpoint throughput");
-  System.out.println("V178_MINER_SPEED64_100_200_400_JAVA_PASS");
+  System.out.println("V178_MINER_SPEED64_TRIPLE_LEGACY_16_JAVA_PASS");
  }
 }''',"utf8")
     subprocess.run(["javac","-d",str(d),str(p),str(harness)],check=True)
