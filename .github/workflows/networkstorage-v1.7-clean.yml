@@ -4832,6 +4832,7 @@ jobs:
           grep -Fq 'WIRELESS_CURIOS_INSTALLED_LINKAGE_V1 PASS' /tmp/build103-curios-installed-gametest.log
           if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
             for log in /tmp/build103-postpatch-gametest.log /tmp/build103-curios-installed-gametest.log; do
+              grep -Fq 'V179_PENDING_NONEMPTY_TAG_SMELTING_PASS' "$log"
               grep -Fq 'V179_REAL_REFINERY_ATOMIC_FE_BLOCKED_RESUME_PASS' "$log"
               grep -Fq 'V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS' "$log"
             done
@@ -4882,6 +4883,10 @@ jobs:
             --with-curios /tmp/build103-curios-installed-gametest.log \
             --output dist/wireless-density-report.json
           echo 'POSTPATCH_EQUIPMENT_AND_CONDUIT_GAMETEST PASS'
+          # Restore the exact original tag before restart tests and final packaging.
+          if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
+            mv /tmp/v179-titanium-original.json work/src/main/resources/data/obsidiannetwork/tags/item/refinery/ingots/titanium.json
+          fi
           # Tests must never be shipped in the distributable JAR.
           rm -rf work/src/main/java/dev/obsidiannetwork/build103
           rm -f work/src/main/resources/data/obsidiannetwork/structure/build103_empty.nbt

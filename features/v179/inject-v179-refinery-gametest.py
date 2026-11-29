@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
 """Real loaded-server refinery conservation, output blocking and wake-up."""
-import os
+import os, json
 from pathlib import Path
+# CI-only nonempty foreign-metal tag reproduces the production reload failure.
+tag=Path(os.environ['V1_RESOURCE_ROOT'])/'data/obsidiannetwork/tags/item/refinery/ingots/titanium.json'
+backup=Path('/tmp/v179-titanium-original.json')
+backup.write_bytes(tag.read_bytes())
+data=json.loads(tag.read_text('utf8'))
+data['values'] += ['minecraft:iron_ingot','minecraft:copper_ingot']
+tag.write_text(json.dumps(data), 'utf8')
 p=Path(os.environ["V1_SOURCE_ROOT"])/"dev/obsidiannetwork/build103/V179RefineryGameTests.java"
 p.parent.mkdir(parents=True,exist_ok=True)
 assert not p.exists()
@@ -16,6 +23,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -43,6 +52,12 @@ public final class V179RefineryGameTests {
   }
   @Override public void run(GameTestHelper h){
    var w=(ServerLevel)h.getLevel();
+   var titaniumInput=new SingleRecipeInput(new ItemStack(ObsidianNetwork.V179_DUST_TITANIUM.get()));
+   var titaniumRecipe=w.getServer().getRecipeManager().getRecipeFor(RecipeType.SMELTING,titaniumInput,w)
+     .orElseThrow(()->new IllegalStateException("nonempty titanium tag recipe missing"));
+   if(!titaniumRecipe.value().assemble(titaniumInput).is(Items.COPPER_INGOT))
+     throw new IllegalStateException("pending tag result not selected deterministically");
+   System.out.println("V179_PENDING_NONEMPTY_TAG_SMELTING_PASS");
    var p=h.absolutePos(new BlockPos(3,1,3));
    w.setBlock(p,ObsidianNetwork.V179_ORE_REFINERY.get().defaultBlockState(),3);
    var be=(V179OreRefineryBE)w.getBlockEntity(p);

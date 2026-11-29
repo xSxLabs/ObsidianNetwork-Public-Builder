@@ -53,6 +53,11 @@ class OreRefinery(unittest.TestCase):
   self.assertLess(s.index("consume(raw,tx)!=1"),s.index("be.energy-=ENERGY_COST;"))
   self.assertIn("index<9?super.insert",s)
   self.assertIn("index>=9?super.extract",s)
+  self.assertIn("ConditionalOps.retrieveContext()",s)
+  self.assertIn("s.context().getTag(TagKey.create(Registries.ITEM,id))",s)
+  self.assertNotIn("s.resultTag().getValues()",s)
+  self.assertIn("V179_PENDING_NONEMPTY_TAG_SMELTING_PASS",WF)
+  self.assertIn("mv /tmp/v179-titanium-original.json",WF)
   self.assertNotIn("forceChunk(",s)
   self.assertNotIn("getChunk(",s)
  def test_workflow_isolation(self):

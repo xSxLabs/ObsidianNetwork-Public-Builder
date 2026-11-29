@@ -157,23 +157,31 @@ import net.minecraft.world.item.crafting.*;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.common.conditions.ConditionalOps;
+import net.neoforged.neoforge.common.conditions.ICondition;
+import net.minecraft.tags.TagKey;
 import java.util.Comparator;
 import java.util.Optional;
 
 @EventBusSubscriber(modid="obsidiannetwork")
 public final class V179TagSmelting {
  private V179TagSmelting(){}
- private record Spec(Ingredient ingredient,Ingredient resultTag,int time){}
+ private record Spec(Ingredient ingredient,String resultTag,int time,ICondition.IContext context){}
  private static final MapCodec<Spec> SPEC=RecordCodecBuilder.mapCodec(i->i.group(
    Ingredient.CODEC.fieldOf("ingredient").forGetter(Spec::ingredient),
-   Ingredient.CODEC.fieldOf("result_tag").forGetter(Spec::resultTag),
-   Codec.intRange(1,72000).optionalFieldOf("cookingtime",200).forGetter(Spec::time)
+   Codec.STRING.fieldOf("result_tag").forGetter(Spec::resultTag),
+   Codec.intRange(1,72000).optionalFieldOf("cookingtime",200).forGetter(Spec::time),
+   ConditionalOps.retrieveContext().forGetter(Spec::context)
  ).apply(i,Spec::new));
  private static Optional<Holder<Item>> resolve(Spec s){
-  if(s.resultTag().isCustom())return Optional.empty();
-  // Stable choice, regardless of mod or data-pack registration order.
-  return s.resultTag().getValues().stream().min(Comparator.comparing(
-     h->BuiltInRegistries.ITEM.getKey(h.value()).toString()));
+  boolean tagged=s.resultTag().startsWith("#");
+  Identifier id=Identifier.tryParse(tagged?s.resultTag().substring(1):s.resultTag());
+  if(id==null)return Optional.empty();
+  if(!tagged)return BuiltInRegistries.ITEM.get(id).map(h->(Holder<Item>)h);
+  // During recipe decoding the registry's live tags are still UNBOUND.
+  // The conditional context contains the new reload's resolved pending holders.
+  return s.context().getTag(TagKey.create(Registries.ITEM,id)).stream()
+     .min(Comparator.comparing(h->BuiltInRegistries.ITEM.getKey(h.value()).toString()));
  }
  private static final MapCodec<SmeltingRecipe> CODEC=SPEC.flatXmap(
    s->resolve(s).<DataResult<SmeltingRecipe>>map(h->DataResult.success(
@@ -181,8 +189,9 @@ public final class V179TagSmelting {
        new AbstractCookingRecipe.CookingBookInfo(CookingBookCategory.MISC,"refined_ore"),
        s.ingredient(),new ItemStackTemplate(h),0.7F,s.time())))
      .orElseGet(()->DataResult.error(()->"Ore Refinery ingot result tag is empty")),
-   r->DataResult.success(new Spec(r.input(),Ingredient.of(
-     r.assemble(new SingleRecipeInput(ItemStack.EMPTY)).getItem()),r.cookingTime())));
+   r->DataResult.success(new Spec(r.input(),BuiltInRegistries.ITEM.getKey(
+     r.assemble(new SingleRecipeInput(ItemStack.EMPTY)).getItem()).toString(),
+     r.cookingTime(),ICondition.IContext.EMPTY)));
  @SubscribeEvent public static void register(RegisterEvent event){
   event.register(Registries.RECIPE_SERIALIZER,Identifier.parse("obsidiannetwork:tag_smelting"),
     ()->new RecipeSerializer<SmeltingRecipe>(CODEC,SmeltingRecipe.STREAM_CODEC));
