@@ -4558,6 +4558,7 @@ jobs:
                 python3 features/v178/apply-v178-v25-runtime-perf.py
                 python3 tests/verify_v178_v25_perf.py "$V1_RESOURCE_ROOT"
                 python3 tests/verify_v178_v24_models.py "$V1_RESOURCE_ROOT"
+                python3 features/v178/apply-v178-unlimited-builder.py
                 # B1887: retry after source-anchor whitespace hardening, re-run full v20 claim/map build.
                 # B1892: final source patch and claim toggle invalidation regression, full v20 package.
                 # B1894: accept current worldmap grid rendering paths, keep chunk cache/raster fix.
@@ -4612,6 +4613,7 @@ jobs:
               python3 features/v179/apply-v179-refinery-phase3.py
               python3 -m unittest discover -s tests -p 'test_v179_refinery_phase3.py' -v
               python3 features/v179/inject-v179-refinery-gametest.py
+              python3 features/v179/apply-v179-cave-minimap.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
