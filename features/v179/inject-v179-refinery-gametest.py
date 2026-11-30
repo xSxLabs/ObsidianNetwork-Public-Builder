@@ -52,6 +52,35 @@ public final class V179RefineryGameTests {
   }
   @Override public void run(GameTestHelper h){
    var w=(ServerLevel)h.getLevel();
+   // Exercise the exact placement callback with missing, malformed and valid dropped filter tags.
+   for(boolean importing:new boolean[]{true,false}){
+    var block=importing?ObsidianNetwork.IMPORTER.get():ObsidianNetwork.EXPORTER.get();
+    var pos=h.absolutePos(new BlockPos(importing?1:2,1,1));
+    w.setBlock(pos,block.defaultBlockState(),3);
+    var entity=w.getBlockEntity(pos);
+    if(entity==null)throw new IllegalStateException("transfer block entity missing");
+    var key=new dev.obsidiannetwork.core.ItemKey("minecraft:iron_ingot",0L,0L);
+    byte[] good=dev.obsidiannetwork.core.ItemKeyListCodec.encode(java.util.Set.of(key));
+    for(byte[] payload:new byte[][]{good,new byte[0],new byte[]{1},new byte[]{99,0},good}){
+     var stack=new ItemStack(block);
+     var tag=new net.minecraft.nbt.CompoundTag();
+     tag.putByteArray("filter_keys",payload);
+     net.minecraft.world.item.component.CustomData.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,stack,tag);
+     block.setPlacedBy(w,pos,w.getBlockState(pos),null,stack);
+     var keys=importing?((dev.obsidiannetwork.blockentity.ImporterBlockEntity)entity).filterKeys():((dev.obsidiannetwork.blockentity.ExporterBlockEntity)entity).filterKeys();
+     if(!keys.equals(java.util.Set.of(key)))throw new IllegalStateException("filter changed after malformed placement data");
+    }
+    var wrong=new ItemStack(block);
+    var tag=new net.minecraft.nbt.CompoundTag();
+    tag.putString("filter_keys","not bytes");
+    net.minecraft.world.item.component.CustomData.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,wrong,tag);
+    block.setPlacedBy(w,pos,w.getBlockState(pos),null,wrong);
+    block.setPlacedBy(w,pos,w.getBlockState(pos),null,new ItemStack(block));
+    var keys=importing?((dev.obsidiannetwork.blockentity.ImporterBlockEntity)entity).filterKeys():((dev.obsidiannetwork.blockentity.ExporterBlockEntity)entity).filterKeys();
+    if(!keys.equals(java.util.Set.of(key)))throw new IllegalStateException("wrong tag cleared valid filter");
+    w.removeBlock(pos,false);
+   }
+   System.out.println("V179_IMPORT_EXPORT_MALFORMED_FILTER_PLACEMENT_PASS");
    var titaniumInput=new SingleRecipeInput(new ItemStack(ObsidianNetwork.V179_DUST_TITANIUM.get()));
    var titaniumRecipe=w.getServer().getRecipeManager().getRecipeFor(RecipeType.SMELTING,titaniumInput,w)
      .orElseThrow(()->new IllegalStateException("nonempty titanium tag recipe missing"));
