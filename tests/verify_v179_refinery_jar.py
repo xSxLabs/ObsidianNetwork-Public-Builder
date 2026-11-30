@@ -67,6 +67,16 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert json.loads(z.read(d+"recipe/refinery/"+ident+"_smelting.json"))["ingredient"]=="obsidiannetwork:"+ident
   k="item.obsidiannetwork."+ident;assert en[k]==de[k] and en[k].startswith("Refined ")
  assert len(pixels)==24
+ assert en["item.obsidiannetwork.debris_dust"]==de["item.obsidiannetwork.debris_dust"]=="Debris Dust"
+ recipe=json.loads(z.read(d+"recipe/debris_dust_smelting.json"))
+ assert recipe["ingredient"]=="obsidiannetwork:debris_dust" and recipe["result"]=="minecraft:netherite_scrap" and recipe["type"]=="minecraft:smelting"
+ assert json.loads(z.read(a+"items/debris_dust.json"))["model"]["model"]=="obsidiannetwork:item/debris_dust"
+ assert json.loads(z.read(a+"models/item/debris_dust.json"))["textures"]["layer0"]=="obsidiannetwork:item/debris_dust"
+ with Image.open(io.BytesIO(z.read(a+"textures/item/debris_dust.png"))) as im:
+  assert im.size==(16,16) and im.convert("RGBA").getchannel("A").getextrema()==(0,255)
+ for cls in ("refinery/V179OreRefineryBE","compat/jei/V179RefineryJeiPlugin"):
+  assert b"V179_DEBRIS_DUST" in z.read(j+cls+".class")
+
  for k in en:
   if k.startswith("gui.obsidiannetwork.refinery.") or k=="block.obsidiannetwork.ore_refinery":assert en[k]==de[k]
  assert not any(n.startswith(j+"build103/") for n in z.namelist())

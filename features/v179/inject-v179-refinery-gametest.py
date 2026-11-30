@@ -132,6 +132,35 @@ public final class V179RefineryGameTests {
     for(int i=0;i<9;i++)if(!be.getItem(i).isEmpty()||!be.getItem(i+9).is(i%2==0?Items.GRAVEL:Items.SAND)||be.getItem(i+9).getCount()!=1)throw new IllegalStateException("parallel crushing lane "+i);
     if(be.energyStored()!=4000)throw new IllegalStateException("parallel FE conservation");
     System.out.println("V179_NINE_LANE_CRUSHING_PASS");
+   }).thenExecuteAfter(1,()->{
+    for(int i=0;i<18;i++)be.setItem(i,ItemStack.EMPTY);
+    be.setItem(0,new ItemStack(Items.ANCIENT_DEBRIS));
+    try(var tx=Transaction.openRoot()){if(energy.insert(4000,tx)!=4000)throw new IllegalStateException("debris funding");tx.commit();}
+    if(!V179OreRefineryBE.refineryInput(new ItemStack(Items.ANCIENT_DEBRIS)))throw new IllegalStateException("debris input");
+   }).thenExecuteAfter(8,()->{
+    if(!be.getItem(0).isEmpty()||!be.getItem(9).is(ObsidianNetwork.V179_DEBRIS_DUST.get())||be.getItem(9).getCount()!=2||be.energyStored()!=0)
+     throw new IllegalStateException("ancient debris must produce exactly two dust");
+    var dustInput=new SingleRecipeInput(new ItemStack(ObsidianNetwork.V179_DEBRIS_DUST.get()));
+    var recipe=w.getServer().getRecipeManager().getRecipeFor(RecipeType.SMELTING,dustInput,w).orElseThrow();
+    var scrap=recipe.value().assemble(dustInput);
+    if(!scrap.is(Items.NETHERITE_SCRAP)||scrap.getCount()!=1)throw new IllegalStateException("dust furnace recipe");
+    be.setItem(9,ItemStack.EMPTY);
+    be.setItem(18,ItemStack.EMPTY);
+    w.setBlock(p,ObsidianNetwork.V179_ELECTRIC_FURNACE.get().defaultBlockState(),3);
+    var furnace=(V179OreRefineryBE)w.getBlockEntity(p);
+    if(furnace==null||!furnace.isFurnace())throw new IllegalStateException("electric furnace missing");
+    furnace.setItem(18,new ItemStack(ObsidianNetwork.SPEED_UPGRADE.get(),16));
+    var furnaceItems=w.getCapability(Capabilities.Item.BLOCK,p,Direction.NORTH);
+    var furnaceEnergy=w.getCapability(Capabilities.Energy.BLOCK,p,Direction.SOUTH);
+    try(var tx=Transaction.openRoot()){
+     if(furnaceItems.insert(ItemResource.of(new ItemStack(ObsidianNetwork.V179_DEBRIS_DUST.get())),2,tx)!=2||furnaceEnergy.insert(16000,tx)!=16000)throw new IllegalStateException("dust furnace funding");
+     tx.commit();
+    }
+   }).thenExecuteAfter(8,()->{
+    var furnace=(V179OreRefineryBE)w.getBlockEntity(p);
+    if(!furnace.getItem(0).isEmpty()||!furnace.getItem(9).is(Items.NETHERITE_SCRAP)||furnace.getItem(9).getCount()!=2||furnace.energyStored()!=0)
+     throw new IllegalStateException("electric furnace dust conservation");
+    System.out.println("V179_REAL_DEBRIS_DUST_TO_NETHERITE_SCRAP_PASS");
    }).thenSucceed();
   }
  }
