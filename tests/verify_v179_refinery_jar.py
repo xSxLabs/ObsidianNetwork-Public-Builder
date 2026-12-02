@@ -67,6 +67,15 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert json.loads(z.read(d+"recipe/refinery/"+ident+"_smelting.json"))["ingredient"]=="obsidiannetwork:"+ident
   k="item.obsidiannetwork."+ident;assert en[k]==de[k] and en[k].startswith("Refined ")
  assert len(pixels)==24
+ assert en["item.obsidiannetwork.baked_bread"]==de["item.obsidiannetwork.baked_bread"]=="Baked Bread"
+ recipe=json.loads(z.read(d+"recipe/baked_bread_smelting.json"))
+ assert recipe["ingredient"]=="minecraft:bread" and recipe["result"]=="obsidiannetwork:baked_bread" and recipe["type"]=="minecraft:smelting"
+ assert json.loads(z.read(a+"items/baked_bread.json"))["model"]["model"]=="obsidiannetwork:item/baked_bread"
+ assert json.loads(z.read(a+"models/item/baked_bread.json"))["textures"]["layer0"]=="obsidiannetwork:item/baked_bread"
+ with Image.open(io.BytesIO(z.read(a+"textures/item/baked_bread.png"))) as im:
+  assert im.size==(16,16) and im.convert("RGBA").getchannel("A").getextrema()==(0,255)
+ assert b"V179_BAKED_BREAD" in z.read(j+"ObsidianNetwork.class")
+
  assert en["item.obsidiannetwork.debris_dust"]==de["item.obsidiannetwork.debris_dust"]=="Debris Dust"
  recipe=json.loads(z.read(d+"recipe/debris_dust_smelting.json"))
  assert recipe["ingredient"]=="obsidiannetwork:debris_dust" and recipe["result"]=="minecraft:netherite_scrap" and recipe["type"]=="minecraft:smelting"

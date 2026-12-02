@@ -161,6 +161,29 @@ public final class V179RefineryGameTests {
     if(!furnace.getItem(0).isEmpty()||!furnace.getItem(9).is(Items.NETHERITE_SCRAP)||furnace.getItem(9).getCount()!=2||furnace.energyStored()!=0)
      throw new IllegalStateException("electric furnace dust conservation");
     System.out.println("V179_REAL_DEBRIS_DUST_TO_NETHERITE_SCRAP_PASS");
+   }).thenExecuteAfter(1,()->{
+    var furnace=(V179OreRefineryBE)w.getBlockEntity(p);
+    furnace.setItem(9,ItemStack.EMPTY);
+    var baked=new ItemStack(ObsidianNetwork.V179_BAKED_BREAD.get());
+    var food=baked.get(net.minecraft.core.component.DataComponents.FOOD);
+    var normal=new ItemStack(Items.BREAD).get(net.minecraft.core.component.DataComponents.FOOD);
+    if(food==null||normal==null||food.nutrition()!=2*normal.nutrition()||Math.abs(food.saturation()-2*normal.saturation())>0.001F||baked.getMaxStackSize()!=64||baked.get(net.minecraft.core.component.DataComponents.CONSUMABLE)==null)
+     throw new IllegalStateException("baked bread food values");
+    var breadInput=new SingleRecipeInput(new ItemStack(Items.BREAD));
+    var recipe=w.getServer().getRecipeManager().getRecipeFor(RecipeType.SMELTING,breadInput,w).orElseThrow();
+    var output=recipe.value().assemble(breadInput);
+    if(!output.is(ObsidianNetwork.V179_BAKED_BREAD.get())||output.getCount()!=1)throw new IllegalStateException("bread smelting recipe");
+    var furnaceItems=w.getCapability(Capabilities.Item.BLOCK,p,Direction.NORTH);
+    var furnaceEnergy=w.getCapability(Capabilities.Energy.BLOCK,p,Direction.SOUTH);
+    try(var tx=Transaction.openRoot()){
+     if(furnaceItems.insert(ItemResource.of(new ItemStack(Items.BREAD)),1,tx)!=1||furnaceEnergy.insert(8000,tx)!=8000)throw new IllegalStateException("bread furnace funding");
+     tx.commit();
+    }
+   }).thenExecuteAfter(8,()->{
+    var furnace=(V179OreRefineryBE)w.getBlockEntity(p);
+    if(!furnace.getItem(0).isEmpty()||!furnace.getItem(9).is(ObsidianNetwork.V179_BAKED_BREAD.get())||furnace.getItem(9).getCount()!=1||furnace.energyStored()!=0)
+     throw new IllegalStateException("bread furnace conservation");
+    System.out.println("V179_REAL_BAKED_BREAD_NUTRITION_AND_FURNACE_PASS");
    }).thenSucceed();
   }
  }
