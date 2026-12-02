@@ -112,7 +112,7 @@ public final class StandaloneCrafterBE extends BlockEntity implements Container 
  private final SnapshotJournal<Integer> feJournal=new SnapshotJournal<>(){
   protected Integer createSnapshot(){return energy;}
   protected void revertToSnapshot(Integer old){energy=old;}
-  protected void onRootCommit(Integer old){if(old!=energy)changed();}
+  protected void onRootCommit(Integer old){if(old!=energy){if(old<200&&energy>=200)nextWork=0;setChanged();}}
  };
  private final EnergyHandler energyPort=new EnergyHandler(){
   public long getAmountAsLong(){return energy;}
@@ -173,6 +173,8 @@ public final class StandaloneCrafterBE extends BlockEntity implements Container 
  }
  private boolean craft(ServerLevel w,int r,int cost){
   if(!enabled[r])return false;
+  boolean programmed=false;for(ItemStack wanted:programs[r])if(!wanted.isEmpty()){programmed=true;break;}
+  if(!programmed)return false;
   // Copy-on-plan: no world inventory or energy is modified on failed input/output/remainder checks.
   ItemStack[] plan=new ItemStack[SIZE];for(int i=0;i<SIZE;i++)plan[i]=stacks[i].copy();
   List<ItemStack> grid=new ArrayList<>(9);

@@ -236,6 +236,45 @@ public final class V179RefineryGameTests {
      if(!recycler.getItem(i).isEmpty()||!recycler.getItem(i+9).is(outputs[i])||recycler.getItem(i+9).getCount()!=counts[i])throw new IllegalStateException("recycling conservation "+i);
     if(recycler.energyStored()!=0)throw new IllegalStateException("recycling FE");
     System.out.println("V179_REAL_RECYCLING_FOOD_PASS");
+   }).thenExecuteAfter(1,()->{
+    var cp=h.absolutePos(new BlockPos(1,1,1));
+    w.setBlock(cp,ObsidianNetwork.V179_STANDALONE_AUTOCRAFTER.get().defaultBlockState(),3);
+    var crafter=(dev.obsidiannetwork.standalone.StandaloneCrafterBE)w.getBlockEntity(cp);
+    if(crafter==null)throw new IllegalStateException("standalone missing");
+    var planks=new ItemStack(Items.OAK_PLANKS);
+    for(int r=0;r<16;r++){crafter.program(r,0,planks);crafter.program(r,3,planks);}
+    crafter.toggle(15);
+    if(!crafter.preview(w,15).is(Items.STICK)||crafter.preview(w,15).getCount()!=4)throw new IllegalStateException("program 16 preview");
+    crafter.toggleLock(0);
+    var itemsPort=w.getCapability(Capabilities.Item.BLOCK,cp,Direction.NORTH);
+    var fePort=w.getCapability(Capabilities.Energy.BLOCK,cp,Direction.SOUTH);
+    try(var tx=Transaction.openRoot()){
+     if(itemsPort.insert(ItemResource.of(planks),2,tx)!=2||fePort.insert(600,tx)!=600)throw new IllegalStateException("crafter funding");
+     tx.commit();
+    }
+    if(!crafter.getItem(0).isEmpty())throw new IllegalStateException("empty slot lock ignored");
+    crafter.setItem(27,new ItemStack(ObsidianNetwork.SPEED_UPGRADE.get(),16));
+    for(int i=18;i<27;i++)crafter.setItem(i,new ItemStack(Items.COBBLESTONE,64));
+   }).thenExecuteAfter(3,()->{
+    var cp=h.absolutePos(new BlockPos(1,1,1));
+    var crafter=(dev.obsidiannetwork.standalone.StandaloneCrafterBE)w.getBlockEntity(cp);
+    int count=0;for(int i=0;i<18;i++)count+=crafter.getItem(i).getCount();
+    if(count!=2||crafter.energyStored()!=600)throw new IllegalStateException("blocked crafter consumed input/FE");
+    crafter.setItem(18,ItemStack.EMPTY);
+   }).thenExecuteAfter(3,()->{
+    var cp=h.absolutePos(new BlockPos(1,1,1));
+    var crafter=(dev.obsidiannetwork.standalone.StandaloneCrafterBE)w.getBlockEntity(cp);
+    int count=0;for(int i=0;i<18;i++)count+=crafter.getItem(i).getCount();
+    if(count!=0||crafter.energyStored()!=0||!crafter.getItem(18).is(Items.STICK)||crafter.getItem(18).getCount()!=4)throw new IllegalStateException("standalone craft conservation");
+    var mp=h.absolutePos(new BlockPos(2,1,1));
+    w.setBlock(mp,ObsidianNetwork.V179_STORAGE_MONITOR.get().defaultBlockState(),3);
+    var monitor=(dev.obsidiannetwork.standalone.StorageMonitorBE)w.getBlockEntity(mp);
+    var sample=new ItemStack(Items.DIAMOND,32);
+    monitor.program(sample);
+    if(sample.getCount()!=32||!monitor.sample().is(Items.DIAMOND)||monitor.sample().getCount()!=1||monitor.online())throw new IllegalStateException("monitor programming");
+    monitor.program(ItemStack.EMPTY);
+    if(!monitor.sample().isEmpty())throw new IllegalStateException("monitor reset");
+    System.out.println("V179_STANDALONE_CRAFTER_CONSERVATION_PASS");
    }).thenSucceed();
   }
  }

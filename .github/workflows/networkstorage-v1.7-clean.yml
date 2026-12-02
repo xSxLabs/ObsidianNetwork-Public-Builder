@@ -4843,6 +4843,7 @@ jobs:
               grep -Fq 'V179_REAL_DEBRIS_DUST_TO_NETHERITE_SCRAP_PASS' "$log"
               grep -Fq 'V179_REAL_BAKED_BREAD_NUTRITION_AND_FURNACE_PASS' "$log"
               grep -Fq 'V179_REAL_RECYCLING_FOOD_PASS' "$log"
+              grep -Fq 'V179_STANDALONE_CRAFTER_CONSERVATION_PASS' "$log"
               grep -Fq 'V179_PENDING_NONEMPTY_TAG_SMELTING_PASS' "$log"
               grep -Fq 'V179_REAL_REFINERY_ATOMIC_FE_BLOCKED_RESUME_PASS' "$log"
               grep -Fq 'V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS' "$log"

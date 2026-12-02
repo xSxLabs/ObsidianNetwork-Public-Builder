@@ -67,6 +67,19 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert json.loads(z.read(d+"recipe/refinery/"+ident+"_smelting.json"))["ingredient"]=="obsidiannetwork:"+ident
   k="item.obsidiannetwork."+ident;assert en[k]==de[k] and en[k].startswith("Refined ")
  assert len(pixels)==24
+ for name,label in (("standalone_autocrafter","Standalone Autocrafter"),("storage_monitor","Storage Monitor")):
+  assert en["block.obsidiannetwork."+name]==de["block.obsidiannetwork."+name]==label
+  variants=json.loads(z.read(a+"blockstates/"+name+".json"))["variants"]
+  assert len(variants)==4
+  assert json.loads(z.read(a+"models/item/"+name+".json"))["display"]["gui"]["rotation"]==[12,180,0]
+  for face in ("front","top"):
+   with Image.open(io.BytesIO(z.read(a+"textures/block/"+name+"_"+face+".png"))) as im:
+    assert im.size==(32,32) and im.convert("RGBA").getchannel("A").getextrema()==(255,255)
+  z.read(d+"recipe/"+name+".json");z.read(d+"loot_table/blocks/"+name+".json")
+ for cls,markers in (("standalone/StandaloneCrafterBE",("getRemainingItems","insertCopy","programs","energy","toggleLock")),("standalone/StandaloneCrafterMenu",("clickMenuButton","quickMoveStack")),("standalone/StorageMonitorBE",("runtimeForAccessory","amount","getUpdatePacket")),("client/StorageMonitorRenderer",("submitText","extractRenderState")),("client/StandaloneCrafterScreen",("containerTick",))):
+  data=z.read(j+cls+".class")
+  for marker in markers:assert marker.encode() in data,(cls,marker)
+
  for name,label,ingredient in (("crispy_potato","Crispy Potato","baked_potato"),("grilled_steak","Grilled Steak","cooked_beef")):
   assert en["item.obsidiannetwork."+name]==de["item.obsidiannetwork."+name]==label
   recipe=json.loads(z.read(d+"recipe/"+name+"_smelting.json"))
