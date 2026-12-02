@@ -73,6 +73,7 @@ class OreRefinery(unittest.TestCase):
   self.assertIn("python3 features/v179/apply-v179-v5-debris-dust.py",WF)
   self.assertIn("python3 features/v179/apply-v179-v6-baked-bread.py",WF)
   self.assertIn("python3 features/v179/apply-v179-recycling-food.py",WF)
+  self.assertIn("python3 features/v179/apply-v179-standalone-monitor.py",WF)
   self.assertIn("contains(github.event.head_commit.message, '_EXPLICIT_BUILD_')",WF)
  def test_reconstructed_java(self):
   root=os.environ.get("V1_SOURCE_ROOT")

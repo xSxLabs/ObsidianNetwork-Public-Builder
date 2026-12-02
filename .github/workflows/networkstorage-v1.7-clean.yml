@@ -4622,6 +4622,7 @@ jobs:
               python3 features/v179/apply-v179-v5-debris-dust.py
               python3 features/v179/apply-v179-v6-baked-bread.py
               python3 features/v179/apply-v179-recycling-food.py
+              python3 features/v179/apply-v179-standalone-monitor.py
               python3 features/v179/inject-v179-refinery-gametest.py
               python3 features/v179/apply-v179-cave-minimap.py
               python3 features/v179/apply-v179-planter-universal-plants.py
