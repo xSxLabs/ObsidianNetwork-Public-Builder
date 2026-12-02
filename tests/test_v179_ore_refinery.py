@@ -67,7 +67,7 @@ class OreRefinery(unittest.TestCase):
   self.assertIn("test_v179_ore_refinery.py",WF)
   self.assertLess(WF.index("python3 features/v178/apply-v178-v22-complete-minimap.py"),
                   WF.index("python3 features/v179/apply-v179-ore-refinery.py"))
-  self.assertIn("xSxLabs-Network-Storage-1.7.9-v6.jar",WF)
+  self.assertIn("xSxLabs-Network-Storage-1.7.9-v5.jar",WF)
   self.assertIn("python3 features/v179/apply-v179-v3-visuals.py",WF)
   self.assertIn("python3 features/v179/apply-v179-v4-filter-placement.py",WF)
   self.assertIn("python3 features/v179/apply-v179-v5-debris-dust.py",WF)
