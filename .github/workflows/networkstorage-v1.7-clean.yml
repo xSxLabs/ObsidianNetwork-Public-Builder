@@ -4621,6 +4621,7 @@ jobs:
               python3 features/v179/apply-v179-v4-filter-placement.py
               python3 features/v179/apply-v179-v5-debris-dust.py
               python3 features/v179/apply-v179-v6-baked-bread.py
+              python3 features/v179/apply-v179-recycling-food.py
               python3 features/v179/inject-v179-refinery-gametest.py
               python3 features/v179/apply-v179-cave-minimap.py
               python3 features/v179/apply-v179-planter-universal-plants.py
@@ -4840,6 +4841,7 @@ jobs:
               grep -Fq 'V179_NINE_LANE_CRUSHING_PASS' "$log"
               grep -Fq 'V179_REAL_DEBRIS_DUST_TO_NETHERITE_SCRAP_PASS' "$log"
               grep -Fq 'V179_REAL_BAKED_BREAD_NUTRITION_AND_FURNACE_PASS' "$log"
+              grep -Fq 'V179_REAL_RECYCLING_FOOD_PASS' "$log"
               grep -Fq 'V179_PENDING_NONEMPTY_TAG_SMELTING_PASS' "$log"
               grep -Fq 'V179_REAL_REFINERY_ATOMIC_FE_BLOCKED_RESUME_PASS' "$log"
               grep -Fq 'V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS' "$log"

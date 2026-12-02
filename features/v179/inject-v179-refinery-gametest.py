@@ -184,6 +184,58 @@ public final class V179RefineryGameTests {
     if(!furnace.getItem(0).isEmpty()||!furnace.getItem(9).is(ObsidianNetwork.V179_BAKED_BREAD.get())||furnace.getItem(9).getCount()!=1||furnace.energyStored()!=0)
      throw new IllegalStateException("bread furnace conservation");
     System.out.println("V179_REAL_BAKED_BREAD_NUTRITION_AND_FURNACE_PASS");
+   }).thenExecuteAfter(1,()->{
+    var furnace=(V179OreRefineryBE)w.getBlockEntity(p);
+    furnace.setItem(9,ItemStack.EMPTY);
+    net.minecraft.world.item.Item[] ins={Items.ROTTEN_FLESH,Items.BAKED_POTATO,Items.COOKED_BEEF};
+    net.minecraft.world.item.Item[] outs={Items.LEATHER,ObsidianNetwork.V179_CRISPY_POTATO.get(),ObsidianNetwork.V179_GRILLED_STEAK.get()};
+    for(int i=0;i<3;i++){
+     var input=new SingleRecipeInput(new ItemStack(ins[i]));
+     var recipe=w.getServer().getRecipeManager().getRecipeFor(RecipeType.SMELTING,input,w).orElseThrow();
+     var result=recipe.value().assemble(input);
+     if(!result.is(outs[i])||result.getCount()!=1)throw new IllegalStateException("furnace recipe "+i);
+     if(i>0){
+      var old=new ItemStack(ins[i]).get(net.minecraft.core.component.DataComponents.FOOD);
+      var food=result.get(net.minecraft.core.component.DataComponents.FOOD);
+      if(old==null||food==null||food.nutrition()!=2*old.nutrition()||Math.abs(food.saturation()-2*old.saturation())>0.001F||result.get(net.minecraft.core.component.DataComponents.CONSUMABLE)==null||result.getMaxStackSize()!=64)throw new IllegalStateException("food values "+i);
+     }
+     if(!furnace.acceptsInput(new ItemStack(ins[i])))throw new IllegalStateException("furnace input "+i);
+     furnace.setItem(i,new ItemStack(ins[i]));
+    }
+    try(var tx=Transaction.openRoot()){
+     if(w.getCapability(Capabilities.Energy.BLOCK,p,Direction.SOUTH).insert(24000,tx)!=24000)throw new IllegalStateException("food funding");
+     tx.commit();
+    }
+   }).thenExecuteAfter(8,()->{
+    var furnace=(V179OreRefineryBE)w.getBlockEntity(p);
+    net.minecraft.world.item.Item[] outs={Items.LEATHER,ObsidianNetwork.V179_CRISPY_POTATO.get(),ObsidianNetwork.V179_GRILLED_STEAK.get()};
+    for(int i=0;i<3;i++){
+     if(!furnace.getItem(i).isEmpty()||!furnace.getItem(i+9).is(outs[i])||furnace.getItem(i+9).getCount()!=1)throw new IllegalStateException("food conservation "+i);
+     furnace.setItem(i+9,ItemStack.EMPTY);
+    }
+    if(furnace.energyStored()!=0)throw new IllegalStateException("food FE");
+    furnace.setItem(18,ItemStack.EMPTY);
+    w.setBlock(p,ObsidianNetwork.V179_ORE_REFINERY.get().defaultBlockState(),3);
+    var recycler=(V179OreRefineryBE)w.getBlockEntity(p);
+    if(recycler==null||recycler.isFurnace())throw new IllegalStateException("recycling machine missing");
+    recycler.setItem(18,new ItemStack(ObsidianNetwork.SPEED_UPGRADE.get(),16));
+    net.minecraft.world.item.Item[] inputs={Items.STONE,Items.SANDSTONE,Items.RED_SANDSTONE,Items.QUARTZ_BLOCK,Items.GLOWSTONE,Items.CLAY};
+    for(int i=0;i<inputs.length;i++){
+     if(!recycler.acceptsInput(new ItemStack(inputs[i])))throw new IllegalStateException("recycling input "+i);
+     recycler.setItem(i,new ItemStack(inputs[i]));
+    }
+    try(var tx=Transaction.openRoot()){
+     if(w.getCapability(Capabilities.Energy.BLOCK,p,Direction.SOUTH).insert(48000,tx)!=48000)throw new IllegalStateException("recycling funding");
+     tx.commit();
+    }
+   }).thenExecuteAfter(8,()->{
+    var recycler=(V179OreRefineryBE)w.getBlockEntity(p);
+    net.minecraft.world.item.Item[] outputs={Items.COBBLESTONE,Items.SAND,Items.RED_SAND,Items.QUARTZ,Items.GLOWSTONE_DUST,Items.CLAY_BALL};
+    int[] counts={1,4,4,4,4,4};
+    for(int i=0;i<outputs.length;i++)
+     if(!recycler.getItem(i).isEmpty()||!recycler.getItem(i+9).is(outputs[i])||recycler.getItem(i+9).getCount()!=counts[i])throw new IllegalStateException("recycling conservation "+i);
+    if(recycler.energyStored()!=0)throw new IllegalStateException("recycling FE");
+    System.out.println("V179_REAL_RECYCLING_FOOD_PASS");
    }).thenSucceed();
   }
  }

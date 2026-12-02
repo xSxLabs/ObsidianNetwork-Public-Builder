@@ -67,6 +67,19 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert json.loads(z.read(d+"recipe/refinery/"+ident+"_smelting.json"))["ingredient"]=="obsidiannetwork:"+ident
   k="item.obsidiannetwork."+ident;assert en[k]==de[k] and en[k].startswith("Refined ")
  assert len(pixels)==24
+ for name,label,ingredient in (("crispy_potato","Crispy Potato","baked_potato"),("grilled_steak","Grilled Steak","cooked_beef")):
+  assert en["item.obsidiannetwork."+name]==de["item.obsidiannetwork."+name]==label
+  recipe=json.loads(z.read(d+"recipe/"+name+"_smelting.json"))
+  assert recipe["ingredient"]=="minecraft:"+ingredient and recipe["result"]=="obsidiannetwork:"+name and recipe["type"]=="minecraft:smelting"
+  assert json.loads(z.read(a+"items/"+name+".json"))["model"]["model"]=="obsidiannetwork:item/"+name
+  assert json.loads(z.read(a+"models/item/"+name+".json"))["textures"]["layer0"]=="obsidiannetwork:item/"+name
+  with Image.open(io.BytesIO(z.read(a+"textures/item/"+name+".png"))) as im:
+   assert im.size==(16,16) and im.convert("RGBA").getchannel("A").getextrema()==(0,255)
+  assert ("V179_"+name.upper()).encode() in z.read(j+"ObsidianNetwork.class")
+ recipe=json.loads(z.read(d+"recipe/rotten_flesh_leather.json"))
+ assert recipe["ingredient"]=="minecraft:rotten_flesh" and recipe["result"]=="minecraft:leather" and recipe["type"]=="minecraft:smelting"
+ assert z.read(a+"textures/item/crispy_potato.png")!=z.read(a+"textures/item/grilled_steak.png")
+
  assert en["item.obsidiannetwork.baked_bread"]==de["item.obsidiannetwork.baked_bread"]=="Baked Bread"
  recipe=json.loads(z.read(d+"recipe/baked_bread_smelting.json"))
  assert recipe["ingredient"]=="minecraft:bread" and recipe["result"]=="obsidiannetwork:baked_bread" and recipe["type"]=="minecraft:smelting"
