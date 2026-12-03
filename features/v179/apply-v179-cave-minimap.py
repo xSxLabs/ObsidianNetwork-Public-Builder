@@ -165,3 +165,43 @@ public final class V179CaveMap {
 assert 'world.getHeight(' not in p.read_text("utf8")
 assert 'world.hasChunk(' in p.read_text("utf8")
 print("V179_CAVE_MINIMAP_NETHER_AUTO_ALTITUDE_SLICE_BOUNDED_CLIENT_PASS")
+
+
+# V179 nearby player heads: client-tracked players only, no server packets,
+# terrain access, skin downloads from this code, or retained player cache.
+# Reuse the existing Player Marker preference and draw local head last.
+once(claims,"V178MapMarkers.player(g,px,py,mc.player.getYRot());",
+'''V179MiniPlayerHeads.draw(g,mc,px,py,7*step);
+     V178MapMarkers.player(g,px,py,mc.player.getYRot());''')
+p=J/"V179MiniPlayerHeads.java"
+assert not p.exists()
+p.write_text(r'''package dev.obsidiannetwork.client;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+public final class V179MiniPlayerHeads {
+ private V179MiniPlayerHeads(){}
+ public static void draw(GuiGraphicsExtractor g,Minecraft mc,int cx,int cy,int size){
+  if(mc.level==null||mc.player==null||size<12)return;
+  float partial=mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+  double x=mc.player.xo+(mc.player.getX()-mc.player.xo)*partial;
+  double z=mc.player.zo+(mc.player.getZ()-mc.player.zo)*partial;
+  double scale=(double)size/Math.max(1,V178MiniPreferences.cropPixels());
+  int radius=size/2-5;
+  boolean circle=V178MiniPreferences.circle();
+  for(var other:mc.level.players()){
+   if(other==mc.player||!other.isAlive()||other.isSpectator()||other.isInvisibleTo(mc.player))continue;
+   double dx=(other.xo+(other.getX()-other.xo)*partial-x)*scale;
+   double dz=(other.zo+(other.getZ()-other.zo)*partial-z)*scale;
+   if(Math.abs(dx)>radius||Math.abs(dz)>radius)continue;
+   if(circle&&dx*dx+dz*dz>(double)radius*radius)continue;
+   int px=cx+(int)Math.round(dx),py=cy+(int)Math.round(dz);
+   // Six pixel face and one pixel contrast border, within the minimap.
+   g.fill(px-4,py-4,px+4,py+4,0xff111923);
+   PlayerFaceExtractor.extractRenderState(g,other.getSkin(),px-3,py-3,6);
+  }
+ }
+}
+''',"utf8")
+assert "V179MiniPlayerHeads.draw(g,mc,px,py,7*step);" in claims.read_text("utf8")
+print("V179_CLIENT_TRACKED_MINIMAP_PLAYER_HEADS_SOURCE_PASS")
