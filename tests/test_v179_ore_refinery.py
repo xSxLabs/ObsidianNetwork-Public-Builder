@@ -67,7 +67,7 @@ class OreRefinery(unittest.TestCase):
   self.assertIn("test_v179_ore_refinery.py",WF)
   self.assertLess(WF.index("python3 features/v178/apply-v178-v22-complete-minimap.py"),
                   WF.index("python3 features/v179/apply-v179-ore-refinery.py"))
-  self.assertIn("xSxLabs-Network-Storage-1.7.9-v5.jar",WF)
+  self.assertIn("xSxLabs-Network-Storage-1.7.9-v6.jar",WF)
   self.assertIn("python3 features/v179/apply-v179-v3-visuals.py",WF)
   self.assertIn("python3 features/v179/apply-v179-v4-filter-placement.py",WF)
   self.assertIn("python3 features/v179/apply-v179-v5-debris-dust.py",WF)
@@ -75,6 +75,16 @@ class OreRefinery(unittest.TestCase):
   self.assertIn("python3 features/v179/apply-v179-recycling-food.py",WF)
   self.assertIn("python3 features/v179/apply-v179-standalone-monitor.py",WF)
   self.assertIn("contains(github.event.head_commit.message, '_EXPLICIT_BUILD_')",WF)
+ def test_cave_map_source_contract(self):
+  cave=(ROOT/"features/v179/apply-v179-cave-minimap.py").read_text("utf-8")
+  ast.parse(cave)
+  for marker in ("Level.NETHER.equals(world.dimension())","LAYERS.clear()",
+    "LAYERS.computeIfAbsent(y,k->new Layer())","candidateTicks>=3",
+    "if(!newWorld&&tick==lastSampleTick)return false",
+    "Math.min(20,(V178MiniPreferences.requestedCropPixels()+31)/32+2)",
+    "world.hasChunk(","BUDGET_NS=1_200_000L","V179MiniPlayerHeads.draw"):
+   self.assertIn(marker,cave)
+  self.assertNotIn("boolean changed=owner.get()!=world||slice!=y",cave)
  def test_reconstructed_java(self):
   root=os.environ.get("V1_SOURCE_ROOT")
   if not root:self.skipTest("CI reconstructed sources only")
