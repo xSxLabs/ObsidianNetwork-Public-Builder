@@ -464,3 +464,118 @@ edit("refinery/V179OreRefineryCapabilities.java","  e.registerBlockEntity(Capabi
   e.registerBlockEntity(Capabilities.Item.BLOCK,ModBlockEntities.V179_STANDALONE_AUTOCRAFTER.get(),(be,side)->be.items());
   e.registerBlockEntity(Capabilities.Energy.BLOCK,ModBlockEntities.V179_ORE_REFINERY.get(),(be,side)->be.energy());''')
 print("V179_STANDALONE_CRAFTER_STORAGE_MONITOR_SOURCE_PASS")
+
+# V179 v6: original static food and machine art refresh. No runtime changes.
+T=A/"textures/item"; B=A/"textures/block"
+def replace_sprite(path, im, size, transparent):
+ old=Image.open(path).convert("RGBA")
+ assert im.size==old.size==size, path
+ assert im.getchannel("A").getextrema()==((0,255) if transparent else (255,255)),path
+ assert im.tobytes()!=old.tobytes(),path
+ im.save(path)
+
+# Use the exact granular silhouette and shading of the refined-dust family,
+# with a warm ancient-debris palette instead of the iron palette.
+ref=Image.open(T/"refined_iron_dust.png").convert("RGBA")
+assert ref.size==(16,16)
+values=[(r*299+g*587+b*114)//1000 for r,g,b,a in ref.getdata() if a]
+low,high=min(values),max(values)
+assert high>low
+im=Image.new("RGBA",ref.size)
+for y in range(16):
+ for x in range(16):
+  r,g,b,a=ref.getpixel((x,y))
+  if a:
+   v=((r*299+g*587+b*114)//1000-low)/(high-low)
+   im.putpixel((x,y),(round(62+125*v),round(38+91*v),round(34+79*v),a))
+assert im.getchannel("A").tobytes()==ref.getchannel("A").tobytes()
+replace_sprite(T/"debris_dust.png",im,(16,16),True)
+
+def food(name, outline, crust, top, highlight, detail):
+ im=Image.new("RGBA",(16,16)); d=ImageDraw.Draw(im)
+ for points,color in (outline,crust,top,highlight):
+  d.polygon(points,fill=color)
+ detail(d)
+ replace_sprite(T/(name+".png"),im,(16,16),True)
+
+# Rustic bread: rounded silhouette, toasted lower crust and three score cuts.
+def bread_details(d):
+ for x,y in ((5,7),(8,5),(11,3)):
+  d.line([(x,y),(x+1,y+1),(x+1,y+2)],fill="#8c4922",width=1)
+  d.line([(x+1,y),(x+2,y+1)],fill="#ffe0a0",width=1)
+ for p,c in [((4,9),"#f8ca71"),((7,8),"#eeb55c"),((9,7),"#f6d184"),((11,6),"#cf8539"),((5,12),"#b1672e"),((3,11),"#da9248")]:d.point(p,fill=c)
+food("baked_bread",
+ ([(1,9),(3,6),(6,4),(10,1),(13,2),(15,5),(14,8),(11,11),(7,14),(3,14),(1,12)],"#542916"),
+ ([(2,9),(4,6),(7,4),(10,2),(13,3),(14,5),(13,8),(10,11),(7,13),(3,13),(2,12)],"#a95a25"),
+ ([(2,9),(4,6),(7,4),(10,2),(13,3),(13,6),(10,9),(6,11),(3,11)],"#d99040"),
+ ([(3,8),(6,5),(10,3),(12,3),(12,5),(9,8),(5,10),(3,10)],"#f5bd69"),bread_details)
+
+# Steak: an irregular thick cut with marbling, seared edge and grill marks.
+def steak_details(d):
+ for line in ([(5,5),(8,7),(9,8)],[(3,7),(6,9),(7,10)],[(8,3),(11,5),(12,6)]):
+  d.line(line,fill="#73311f",width=1)
+ for p,c in [((6,5),"#ed9a60"),((7,6),"#d67b48"),((9,4),"#f0aa73"),((10,8),"#e39a60"),((5,10),"#bd6137"),((11,7),"#f2b880")]:d.point(p,fill=c)
+ d.line([(3,11),(5,12),(8,12),(11,10),(13,8)],fill="#e2a56c",width=1)
+food("grilled_steak",
+ ([(1,7),(3,4),(6,2),(11,1),(14,3),(15,6),(13,10),(10,13),(5,14),(2,13),(0,10)],"#452019"),
+ ([(2,7),(4,4),(7,3),(11,2),(13,4),(14,6),(12,10),(9,12),(5,13),(2,12),(1,10)],"#92472c"),
+ ([(2,7),(4,4),(7,3),(11,2),(13,4),(13,6),(11,9),(8,11),(4,11),(2,10)],"#bd693e"),
+ ([(4,5),(7,4),(10,3),(12,4),(12,6),(9,9),(5,10),(3,8)],"#d88550"),steak_details)
+
+# Potato: recognizable split baked potato with golden crumb and crisp skin.
+def potato_details(d):
+ d.line([(5,5),(6,6),(8,6),(9,8),(11,8)],fill="#995124",width=1)
+ d.line([(6,5),(8,5),(10,7),(12,7)],fill="#ffe3a1",width=1)
+ for p,c in [((4,7),"#ffe5a7"),((7,8),"#fbd384"),((10,5),"#f3c36b"),((3,10),"#c18035"),((11,10),"#9f5827"),((6,12),"#b86b2b"),((9,11),"#df963d")]:d.point(p,fill=c)
+food("crispy_potato",
+ ([(2,5),(5,2),(10,1),(13,3),(15,6),(14,10),(11,13),(7,15),(3,13),(1,10),(0,8)],"#60351e"),
+ ([(2,6),(5,3),(10,2),(12,3),(14,6),(13,10),(10,12),(7,14),(3,12),(1,9)],"#b16b2c"),
+ ([(3,6),(5,4),(10,3),(12,4),(13,6),(12,9),(10,11),(6,12),(3,10),(2,8)],"#e1a044"),
+ ([(4,6),(6,4),(10,4),(12,6),(11,8),(8,10),(5,10),(3,8)],"#f7ca75"),potato_details)
+
+# Monitor: one uninterrupted, dark glass surface inside the existing recessed
+# machine casing. Keep center and bottom clear for the actual item/count renderer.
+path=B/"storage_monitor_front.png"; im=Image.open(path).convert("RGBA");d=ImageDraw.Draw(im)
+d.rectangle((4,4,27,27),fill="#111c2b")
+d.rectangle((4,4,27,27),outline="#425c70")
+d.rectangle((5,5,26,26),fill="#08121d")
+for y in range(6,26):
+ v=24-(y-6)//3
+ d.line((6,y,25,y),fill=(8,v,29+(v-20)))
+d.line((6,6,25,6),fill="#537e91")
+d.line((6,7,11,7),fill="#233e50")
+d.line((6,8,8,8),fill="#1d3244")
+d.point((25,25),fill="#74d6e2")
+replace_sprite(path,im,(32,32),False)
+
+# Standalone crafting machine: machined worktop with nine distinct sockets;
+# front carries an inset control interface and a recessed output bay.
+path=B/"standalone_autocrafter_top.png";im=Image.open(path).convert("RGBA");d=ImageDraw.Draw(im)
+d.rectangle((4,4,27,27),fill="#192332",outline="#7b6ca0")
+d.rectangle((5,5,26,26),fill="#101b28",outline="#3d6176")
+for yy in range(3):
+ for xx in range(3):
+  x=7+xx*6;y=7+yy*6
+  d.rectangle((x,y,x+4,y+4),fill="#253e50",outline="#658caa")
+  d.line((x+1,y+1,x+3,y+1),fill="#a1dfeb")
+  d.line((x+1,y+3,x+3,y+3),fill="#142737")
+  d.point((x+2,y+2),fill="#46657e")
+d.line((7,25,23,25),fill="#59bed0")
+replace_sprite(path,im,(32,32),False)
+
+path=B/"standalone_autocrafter_front.png";im=Image.open(path).convert("RGBA");d=ImageDraw.Draw(im)
+d.rectangle((4,4,27,27),fill="#182331",outline="#697b9b")
+d.rectangle((5,5,26,18),fill="#0a1825",outline="#435f77")
+for yy in range(3):
+ for xx in range(3):
+  x=7+xx*4;y=6+yy*4
+  d.rectangle((x,y,x+2,y+2),fill="#35697e",outline="#83d0dd")
+d.line((19,11,21,11),fill="#a5e5ec")
+d.line((20,10,22,11,20,12),fill="#a5e5ec")
+d.rectangle((23,9,25,13),fill="#7563a2",outline="#b8a2e1")
+d.rectangle((6,20,25,25),fill="#111927",outline="#576c82")
+d.line((8,21,23,21),fill="#6e8198")
+d.line((8,24,23,24),fill="#243b50")
+d.point((24,16),fill="#7ad8e2")
+replace_sprite(path,im,(32,32),False)
+print("V179_V6_STATIC_DUST_FOOD_MONITOR_CRAFTER_TEXTURES_PASS")
