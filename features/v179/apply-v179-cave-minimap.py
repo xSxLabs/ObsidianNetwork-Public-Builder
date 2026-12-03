@@ -64,13 +64,21 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public final class V179CaveMap {
  private V179CaveMap(){}
- private static final int MAX_TILES=768,MAX_COLUMNS=1024,MAX_PROBES=256;
+ private static final int MAX_TILES=1764,MAX_COLUMNS=1024,MAX_PROBES=256;
  private static final long BUDGET_NS=1_200_000L;
- private static final LinkedHashMap<Long,int[]> TILES=new LinkedHashMap<>(128,.75f,true){
+ // Retain two actual height slices, never mix tiles from different Y or worlds.
+ private static final class Layer extends LinkedHashMap<Long,int[]> {
+  Layer(){super(128,.75f,true);}
   @Override protected boolean removeEldestEntry(Map.Entry<Long,int[]> e){return size()>MAX_TILES;}
+ }
+ private static final LinkedHashMap<Integer,Layer> LAYERS=new LinkedHashMap<>(4,.75f,true){
+  @Override protected boolean removeEldestEntry(Map.Entry<Integer,Layer> e){return size()>2;}
  };
+ private static Layer TILES=new Layer();
  private static WeakReference<ClientLevel> owner=new WeakReference<>(null);
  private static int slice=Integer.MIN_VALUE,revision,cursor,refresh,centerX,centerZ;
+ private static int candidateY=Integer.MIN_VALUE,candidateTicks;
+ private static long lastSampleTick=Long.MIN_VALUE;
  private static int pendingX,pendingZ,pendingColumn;
  private static int[] pending;
  private static final BlockPos.MutableBlockPos POS=new BlockPos.MutableBlockPos();
@@ -125,22 +133,44 @@ public final class V179CaveMap {
   var player=Minecraft.getInstance().player;
   if(player==null)return false;
   int y=player.blockPosition().getY(),cx=player.blockPosition().getX()>>4,cz=player.blockPosition().getZ()>>4;
-  boolean changed=owner.get()!=world||slice!=y;
-  if(changed){
-   TILES.clear();pending=null;cursor=refresh=0;
-   slice=y;owner=new WeakReference<>(world);revision++;
+  boolean newWorld=owner.get()!=world;
+  long tick=world.getGameTime();
+  if(newWorld){
+   LAYERS.clear();TILES=new Layer();pending=null;slice=Integer.MIN_VALUE;
+   candidateY=Integer.MIN_VALUE;candidateTicks=0;lastSampleTick=Long.MIN_VALUE;
+   owner=new WeakReference<>(world);
   }
-  if(centerX!=cx||centerZ!=cz){cursor=0;centerX=cx;centerZ=cz;}
-  int radius=Math.max(2,Math.min(12,(V178MiniPreferences.requestedCropPixels()+31)/32+2));
+  // Ignore duplicate calls in a single client tick. A one-block step/jump
+  // must persist before switching; a real large altitude change is immediate.
+  if(!newWorld&&tick==lastSampleTick)return false;
+  lastSampleTick=tick;
+  if(candidateY!=y){candidateY=y;candidateTicks=1;}
+  else candidateTicks=Math.min(3,candidateTicks+1);
+  boolean changed=newWorld||slice==Integer.MIN_VALUE||
+      (y!=slice&&(Math.abs(y-slice)>=3||candidateTicks>=3));
+  if(changed){
+   slice=y;TILES=LAYERS.computeIfAbsent(y,k->new Layer());
+   pending=null;cursor=refresh=0;revision++;
+  }
+  if(centerX!=cx||centerZ!=cz){
+   cursor=0;centerX=cx;centerZ=cz;
+   if(pending!=null&&(Math.abs(pendingX-cx)>1||Math.abs(pendingZ-cz)>1))pending=null;
+  }
+  int radius=Math.max(2,Math.min(20,(V178MiniPreferences.requestedCropPixels()+31)/32+2));
   int count=(radius*2+1)*(radius*2+1),probes=0,columns=0;
   long start=System.nanoTime();
   while(columns<MAX_COLUMNS&&probes<MAX_PROBES&&System.nanoTime()-start<BUDGET_NS){
    if(pending==null){
-    // One of every four ticks rechecks a nearby known tile; edits are visible.
+    // Prioritize the current chunk before any background refresh.
     boolean started=false;
-    if(columns==0&&(world.getGameTime()&3L)==0L){
-     long o=offset(refresh++%25);
-     started=start(world,cx+(int)(o>>32),cz+(int)o,true);
+    if(!TILES.containsKey(key(cx,cz)))started=start(world,cx,cz,false);
+    if(!started&&columns==0&&(tick&3L)==0L){
+     // Alternate nearby edits with a full visible-area refresh.
+     int index=(refresh&1)==0?(refresh>>>1)%25:(refresh>>>1)%count;
+     refresh=(refresh+1)%(count*50);
+     long o=offset(index);
+     int rx=cx+(int)(o>>32),rz=cz+(int)o;
+     if(TILES.containsKey(key(rx,rz)))started=start(world,rx,rz,true);
     }
     while(!started&&probes<MAX_PROBES&&System.nanoTime()-start<BUDGET_NS){
      long o=offset(cursor);cursor=(cursor+1)%count;probes++;
