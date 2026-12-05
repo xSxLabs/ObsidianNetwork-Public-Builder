@@ -67,7 +67,7 @@ class OreRefinery(unittest.TestCase):
   self.assertIn("test_v179_ore_refinery.py",WF)
   self.assertLess(WF.index("python3 features/v178/apply-v178-v22-complete-minimap.py"),
                   WF.index("python3 features/v179/apply-v179-ore-refinery.py"))
-  self.assertIn("xSxLabs-Network-Storage-1.7.9-v6.jar",WF)
+  self.assertIn("xSxLabs-Network-Storage-1.7.9-v7.jar",WF)
   self.assertIn("python3 features/v179/apply-v179-v3-visuals.py",WF)
   self.assertIn("python3 features/v179/apply-v179-v4-filter-placement.py",WF)
   self.assertIn("python3 features/v179/apply-v179-v5-debris-dust.py",WF)
@@ -85,6 +85,16 @@ class OreRefinery(unittest.TestCase):
     "world.hasChunk(","BUDGET_NS=1_200_000L","V179MiniPlayerHeads.draw"):
    self.assertIn(marker,cave)
   self.assertNotIn("boolean changed=owner.get()!=world||slice!=y",cave)
+  for marker in ('"cave_auto",true','case 0->"OFF";case 1->"ON";default->"AUTO"',
+    'V178ClaimsClient::cycleCaveMode','OPTIONS.put("cave_auto",next==2)',
+    'OPTIONS.put("cave_mode",next==1)','if(mode==0)return false',
+    'if(mode==1)return true','Heightmap.Types.MOTION_BLOCKING',
+    'Math.floor(player.getEyeY())','now-autoLastTick<4','autoSamples>=3',
+    'if(!world.hasChunk(at.getX()>>4,at.getZ()>>4))return autoActive'):
+   self.assertIn(marker,cave)
+  self.assertEqual(cave.count("world.getHeight(Heightmap.Types.MOTION_BLOCKING"),1)
+  self.assertLess(cave.index("if(mode==0)return false"),cave.index("if(Level.NETHER.equals(world.dimension()))"))
+
  def test_reconstructed_java(self):
   root=os.environ.get("V1_SOURCE_ROOT")
   if not root:self.skipTest("CI reconstructed sources only")
