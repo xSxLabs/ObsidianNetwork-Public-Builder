@@ -10,18 +10,41 @@ def once(p,old,new):
     assert s.count(old)==1,("CAVE_SOURCE_DRIFT",p.name,old,s.count(old))
     p.write_text(s.replace(old,new,1),"utf8")
 
-# Use existing persistent options. Default surface outside the Nether.
+# Persist the three-state mode in the existing client options, default AUTO.
 claims=J/"V178ClaimsClient.java"
-once(claims,'"minimap","terrain","claims",','"minimap","terrain","cave_mode","claims",')
+once(claims,'"minimap","terrain","claims",','"minimap","terrain","cave_mode","cave_auto","claims",')
 s=claims.read_text("utf8")
 m=re.search(r'OPTIONS\.put\(key,(!key\.equals\("coords"\)[^;]+)\);',s)
 assert m, "CAVE_DEFAULT_OPTION_DRIFT"
 s=s[:m.start(1)]+'!key.equals("cave_mode")&&'+s[m.start(1):]
 claims.write_text(s,"utf8")
+once(claims,"public static boolean option(String key){",
+'''// Cave mode uses two persisted bits, written together in one atomic save.
+  public static int caveMode(){
+   loadOptions();
+   if(OPTIONS.getOrDefault("cave_auto",true))return 2;
+   return OPTIONS.getOrDefault("cave_mode",false)?1:0;
+  }
+  public static String caveModeLabel(){
+   return switch(caveMode()){case 0->"OFF";case 1->"ON";default->"AUTO";};
+  }
+  public static void cycleCaveMode(){
+   int next=(caveMode()+1)%3;
+   OPTIONS.put("cave_auto",next==2);
+   OPTIONS.put("cave_mode",next==1);
+   saveOptions();
+  }
+  public static boolean option(String key){''')
 once(claims,'"Karte lädt..."','"Loading map..."')
 settings=J/"V178MapSettingsScreen.java"
 once(settings,'{"minimap","terrain","player"},','{"minimap","terrain","player","cave_mode"},')
 once(settings,'{"Show Minimap","Terrain","Player Marker"},','{"Show Minimap","Terrain","Player Marker","Cave Mode"},')
+once(settings,"private void optionButton(int x,int y,int w,String key,String title){",
+'''private void optionButton(int x,int y,int w,String key,String title){
+  if("cave_mode".equals(key)){
+   button(x,y,w,title+": "+V178ClaimsClient.caveModeLabel(),V178ClaimsClient::cycleCaveMode);
+   return;
+  }''')
 
 r=J/"V178MiniRaster.java"
 once(r,"private static boolean valid;","private static boolean valid;\n private static boolean v179Cave;")
@@ -56,6 +79,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** A local horizontal slice, not a surface heightmap or a server scan.
@@ -82,8 +106,41 @@ public final class V179CaveMap {
  private static int pendingX,pendingZ,pendingColumn;
  private static int[] pending;
  private static final BlockPos.MutableBlockPos POS=new BlockPos.MutableBlockPos();
+ // AUTO uses the client chunk's existing motion-blocking heightmap: even
+ // transparent solid roofs count as cover. No vertical scan or extra tick hook.
+ private static WeakReference<ClientLevel> autoWorld=new WeakReference<>(null);
+ private static int autoMode=-1,autoSamples;
+ private static boolean autoActive,autoCandidate,autoInitialized;
+ private static long autoLastTick=Long.MIN_VALUE;
  public static boolean active(ClientLevel world){
-  return world!=null&&(Level.NETHER.equals(world.dimension())||V178ClaimsClient.option("cave_mode"));
+  if(world==null)return false;
+  int mode=V178ClaimsClient.caveMode();
+  if(autoWorld.get()!=world||autoMode!=mode){
+   autoWorld=new WeakReference<>(world);autoMode=mode;
+   autoSamples=0;autoInitialized=false;autoActive=false;
+   autoLastTick=Long.MIN_VALUE;
+  }
+  if(mode==0)return false;
+  if(mode==1)return true;
+  if(Level.NETHER.equals(world.dimension()))return true;
+  var player=Minecraft.getInstance().player;
+  if(player==null)return false;
+  long now=world.getGameTime();
+  if(autoLastTick!=Long.MIN_VALUE&&now>=autoLastTick&&now-autoLastTick<4)return autoActive;
+  autoLastTick=now;
+  BlockPos at=player.blockPosition();
+  if(!world.hasChunk(at.getX()>>4,at.getZ()>>4))return autoActive;
+  boolean covered=world.getHeight(Heightmap.Types.MOTION_BLOCKING,at.getX(),at.getZ())
+      > (int)Math.floor(player.getEyeY());
+  if(!autoInitialized){
+   autoInitialized=true;autoActive=autoCandidate=covered;autoSamples=0;
+  }else if(covered!=autoCandidate){
+   autoCandidate=covered;autoSamples=1;
+  }else if(autoSamples<3){
+   autoSamples++;
+  }
+  if(autoSamples>=3)autoActive=autoCandidate;
+  return autoActive;
  }
  public static int revision(){return revision;}
  private static long key(int x,int z){return ((long)x<<32)|(z&0xffffffffL);}
@@ -192,7 +249,9 @@ public final class V179CaveMap {
  }
 }
 ''',"utf8")
-assert 'world.getHeight(' not in p.read_text("utf8")
+assert p.read_text("utf8").count('world.getHeight(')==1
+assert 'Heightmap.Types.MOTION_BLOCKING' in p.read_text("utf8")
+assert 'mode==0)return false' in p.read_text("utf8")
 assert 'world.hasChunk(' in p.read_text("utf8")
 print("V179_CAVE_MINIMAP_NETHER_AUTO_ALTITUDE_SLICE_BOUNDED_CLIENT_PASS")
 
