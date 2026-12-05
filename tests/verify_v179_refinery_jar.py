@@ -115,4 +115,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for k in en:
   if k.startswith("gui.obsidiannetwork.refinery.") or k=="block.obsidiannetwork.ore_refinery":assert en[k]==de[k]
  assert not any(n.startswith(j+"build103/") for n in z.namelist())
+ for cls,markers in (("client/V179CaveMap",("MOTION_BLOCKING","getEyeY","caveMode","autoSamples")),("client/V178ClaimsClient",("cave_auto","caveModeLabel","cycleCaveMode")),("client/V178MapSettingsScreen",("caveModeLabel","cycleCaveMode")),("client/V179MiniPlayerHeads",("extractRenderState",))):
+  data=z.read(j+cls+".class")
+  for marker in markers:assert marker.encode() in data,(cls,marker)
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
