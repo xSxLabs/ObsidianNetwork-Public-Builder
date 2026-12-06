@@ -78,6 +78,7 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
@@ -106,12 +107,41 @@ public final class V179CaveMap {
  private static int pendingX,pendingZ,pendingColumn;
  private static int[] pending;
  private static final BlockPos.MutableBlockPos POS=new BlockPos.MutableBlockPos();
- // AUTO uses the client chunk's existing motion-blocking heightmap: even
- // transparent solid roofs count as cover. No vertical scan or extra tick hook.
+ // AUTO uses the existing client heightmap, with a single loaded-column
+ // fallback for tree canopy. Ordinary roofs retain the fast heightmap path.
  private static WeakReference<ClientLevel> autoWorld=new WeakReference<>(null);
  private static int autoMode=-1,autoSamples;
  private static boolean autoActive,autoCandidate,autoInitialized;
  private static long autoLastTick=Long.MIN_VALUE;
+ private static final BlockPos.MutableBlockPos ROOF_POS=new BlockPos.MutableBlockPos();
+ private static final int[] LEAF_DX={1,-1,0,0},LEAF_DZ={0,0,1,-1};
+ private static boolean nearLeaves(ClientLevel world,int x,int y,int z){
+  for(int i=0;i<4;i++){
+   int nx=x+LEAF_DX[i],nz=z+LEAF_DZ[i];
+   if(world.hasChunk(nx>>4,nz>>4)&&world.getBlockState(ROOF_POS.set(nx,y,nz)).is(BlockTags.LEAVES))return true;
+  }
+  return false;
+ }
+ private static boolean roofCovered(ClientLevel world,BlockPos at,int eyeY){
+  int x=at.getX(),z=at.getZ();
+  int top=world.getHeight(Heightmap.Types.MOTION_BLOCKING,x,z)-1;
+  if(top<eyeY)return false;
+  BlockState highest=world.getBlockState(ROOF_POS.set(x,top,z));
+  if(!highest.is(BlockTags.LEAVES)&&!highest.is(BlockTags.LOGS))return true;
+  // Leaves and foliage-adjacent logs are not roofs. Keep checking beneath
+  // a tree so an actual roof/cave below its canopy still activates AUTO.
+  // At most one loaded column, bounded by the world's vertical extent.
+  int lastLeafY=Integer.MAX_VALUE;
+  for(int y=top;y>=Math.max(eyeY,world.getMinY());y--){
+   BlockState block=world.getBlockState(ROOF_POS.set(x,y,z));
+   if(block.isAir())continue;
+   if(block.is(BlockTags.LEAVES)){lastLeafY=y;continue;}
+   if(block.is(BlockTags.LOGS)&&((lastLeafY!=Integer.MAX_VALUE&&lastLeafY-y<=3)||nearLeaves(world,x,y,z)))continue;
+   ROOF_POS.set(x,y,z);
+   if(!block.getCollisionShape(world,ROOF_POS).isEmpty()||!block.getFluidState().isEmpty())return true;
+  }
+  return false;
+ }
  public static boolean active(ClientLevel world){
   if(world==null)return false;
   int mode=V178ClaimsClient.caveMode();
@@ -130,8 +160,7 @@ public final class V179CaveMap {
   autoLastTick=now;
   BlockPos at=player.blockPosition();
   if(!world.hasChunk(at.getX()>>4,at.getZ()>>4))return autoActive;
-  boolean covered=world.getHeight(Heightmap.Types.MOTION_BLOCKING,at.getX(),at.getZ())
-      > (int)Math.floor(player.getEyeY());
+  boolean covered=roofCovered(world,at,(int)Math.floor(player.getEyeY()));
   if(!autoInitialized){
    autoInitialized=true;autoActive=autoCandidate=covered;autoSamples=0;
   }else if(covered!=autoCandidate){
