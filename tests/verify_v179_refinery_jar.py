@@ -118,4 +118,14 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for cls,markers in (("client/V179CaveMap",("MOTION_BLOCKING","getEyeY","caveMode","autoSamples")),("client/V178ClaimsClient",("cave_auto","caveModeLabel","cycleCaveMode")),("client/V178MapSettingsScreen",("caveModeLabel","cycleCaveMode")),("client/V179MiniPlayerHeads",("extractRenderState","edgeFactor","getPlayerInfo","V179PlayerPositions")),("claims/V179PlayerPositions",("v179_player_positions","playToServer","isInvisibleTo","sendToPlayer"))):
   data=z.read(j+cls+".class")
   for marker in markers:assert marker.encode() in data,(cls,marker)
+ for name,source,result in (
+  ("decompress_cobblestone_1x","compressed_cobblestone_1x","minecraft:cobblestone"),
+  ("decompress_cobblestone_2x","compressed_cobblestone_3x","obsidiannetwork:compressed_cobblestone_1x"),
+  ("decompress_obsidian_1x","compressed_obsidian_1x","minecraft:obsidian"),
+ ):
+  reverse=json.loads(z.read(d+"recipe/"+name+".json"))
+  assert reverse=={"type":"minecraft:crafting_shapeless","category":"misc","ingredients":["obsidiannetwork:"+source],"result":{"id":result,"count":9}},name
+  forward=json.loads(z.read(d+"recipe/"+source+".json"))
+  assert forward["result"]=={"id":"obsidiannetwork:"+source,"count":1} and list(forward["key"].values())==[result],source
+ print("V179_LOSSLESS_DECOMPRESSION_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
