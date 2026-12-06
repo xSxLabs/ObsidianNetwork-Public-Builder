@@ -67,7 +67,7 @@ class OreRefinery(unittest.TestCase):
   self.assertIn("test_v179_ore_refinery.py",WF)
   self.assertLess(WF.index("python3 features/v178/apply-v178-v22-complete-minimap.py"),
                   WF.index("python3 features/v179/apply-v179-ore-refinery.py"))
-  self.assertIn("xSxLabs-Network-Storage-1.7.9-v7.jar",WF)
+  self.assertIn("xSxLabs-Network-Storage-1.7.9-v8.jar",WF)
   self.assertIn("python3 features/v179/apply-v179-v3-visuals.py",WF)
   self.assertIn("python3 features/v179/apply-v179-v4-filter-placement.py",WF)
   self.assertIn("python3 features/v179/apply-v179-v5-debris-dust.py",WF)
@@ -95,6 +95,17 @@ class OreRefinery(unittest.TestCase):
   self.assertEqual(cave.count("world.getHeight(Heightmap.Types.MOTION_BLOCKING"),1)
   self.assertLess(cave.index("if(mode==0)return false"),cave.index("if(Level.NETHER.equals(world.dimension()))"))
 
+ def test_minimap_edge_player_contract(self):
+  code=(ROOT/"features/v179/apply-v179-cave-minimap.py").read_text("utf-8")
+  for marker in ("Math.hypot(dx,dz)","Math.max(Math.abs(dx),Math.abs(dz))",
+    "radius/extent","getPlayerInfo(marker.id())","getPlayerByUUID(marker.id())",
+    "other.isInvisibleTo(player)","other.isInvisibleTo(mc.player)",
+    "MAX_PLAYERS=128","now-last<20","nextRequest=now+20","now-received<=60",
+    "player.level().players()","message.dimension().equals",
+    "markerWorld.get()==mc.level","0x440f1720"):
+   self.assertIn(marker,code)
+  self.assertNotIn("forceChunk(",code)
+  self.assertNotIn("getChunk(",code)
  def test_reconstructed_java(self):
   root=os.environ.get("V1_SOURCE_ROOT")
   if not root:self.skipTest("CI reconstructed sources only")
