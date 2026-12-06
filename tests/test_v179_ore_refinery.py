@@ -90,6 +90,8 @@ class OreRefinery(unittest.TestCase):
     'OPTIONS.put("cave_mode",next==1)','if(mode==0)return false',
     'if(mode==1)return true','Heightmap.Types.MOTION_BLOCKING',
     'Math.floor(player.getEyeY())','now-autoLastTick<4','autoSamples>=3',
+    'BlockTags.LEAVES','BlockTags.LOGS','nearLeaves(world,x,y,z)',
+    'roofCovered(world,at','y>=Math.max(eyeY,world.getMinY())',
     'if(!world.hasChunk(at.getX()>>4,at.getZ()>>4))return autoActive'):
    self.assertIn(marker,cave)
   self.assertEqual(cave.count("world.getHeight(Heightmap.Types.MOTION_BLOCKING"),1)
