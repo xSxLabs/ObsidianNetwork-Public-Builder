@@ -256,20 +256,72 @@ assert 'world.hasChunk(' in p.read_text("utf8")
 print("V179_CAVE_MINIMAP_NETHER_AUTO_ALTITUDE_SLICE_BOUNDED_CLIENT_PASS")
 
 
-# V179 nearby player heads: client-tracked players only, no server packets,
-# terrain access, skin downloads from this code, or retained player cache.
-# Reuse the existing Player Marker preference and draw local head last.
+# V179 player markers: nearby vanilla interpolation plus a throttled
+# same-dimension position snapshot for players outside entity tracking.
 once(claims,"V178MapMarkers.player(g,px,py,mc.player.getYRot());",
 '''V179MiniPlayerHeads.draw(g,mc,px,py,7*step);
      V178MapMarkers.player(g,px,py,mc.player.getYRot());''')
 p=J/"V179MiniPlayerHeads.java"
 assert not p.exists()
 p.write_text(r'''package dev.obsidiannetwork.client;
+import dev.obsidiannetwork.claims.V179PlayerPositions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+@EventBusSubscriber(modid="obsidiannetwork",value=Dist.CLIENT)
 public final class V179MiniPlayerHeads {
  private V179MiniPlayerHeads(){}
+ private static ClientLevel owner;
+ private static V179PlayerPositions snapshot;
+ private static long received=Long.MIN_VALUE,nextRequest=Long.MIN_VALUE;
+ @SubscribeEvent public static void payload(RegisterClientPayloadHandlersEvent event){
+  event.register(V179PlayerPositions.TYPE,(message,context)->{
+   var mc=Minecraft.getInstance();
+   if(mc.level!=null&&owner==mc.level&&
+      message.dimension().equals(mc.level.dimension().identifier().toString())){
+    snapshot=message;received=mc.level.getGameTime();
+   }
+  });
+ }
+ @SubscribeEvent public static void tick(ClientTickEvent.Post event){
+  var mc=Minecraft.getInstance();
+  if(owner!=mc.level||mc.player==null){
+   owner=mc.level;snapshot=null;received=nextRequest=Long.MIN_VALUE;
+  }
+  if(mc.level==null||mc.player==null||mc.screen!=null||
+      !V178ClaimsClient.option("minimap")||!V178ClaimsClient.option("player"))return;
+  long now=mc.level.getGameTime();
+  if(nextRequest!=Long.MIN_VALUE&&now>=nextRequest-20&&now<nextRequest)return;
+  nextRequest=now+20;
+  ClientPacketDistributor.sendToServer(new V179PlayerPositions.Request());
+ }
+ // Project onto the selected map perimeter without changing the bearing.
+ static double edgeFactor(double dx,double dz,int radius,boolean circle){
+  double extent=circle?Math.hypot(dx,dz):Math.max(Math.abs(dx),Math.abs(dz));
+  return extent>radius?radius/extent:1.0;
+ }
+ private static void face(GuiGraphicsExtractor g,net.minecraft.world.entity.player.PlayerSkin skin,
+       int cx,int cy,double dx,double dz,int radius,boolean circle,boolean distant){
+  double factor=edgeFactor(dx,dz,radius,circle);
+  int px=cx+(int)Math.round(dx*factor),py=cy+(int)Math.round(dz*factor);
+  boolean edge=factor<1.0;
+  if(edge){
+   g.fill(px-3,py-3,px+4,py+4,0x99111923);
+   PlayerFaceExtractor.extractRenderState(g,skin,px-2,py-2,5);
+   // Mute edge icons rather than altering the vanilla skin texture.
+   g.fill(px-2,py-2,px+3,py+3,0x440f1720);
+  }else{
+   g.fill(px-4,py-4,px+4,py+4,0xff111923);
+   PlayerFaceExtractor.extractRenderState(g,skin,px-3,py-3,6);
+  }
+ }
  public static void draw(GuiGraphicsExtractor g,Minecraft mc,int cx,int cy,int size){
   if(mc.level==null||mc.player==null||size<12)return;
   float partial=mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -278,19 +330,88 @@ public final class V179MiniPlayerHeads {
   double scale=(double)size/Math.max(1,V178MiniPreferences.cropPixels());
   int radius=size/2-5;
   boolean circle=V178MiniPreferences.circle();
+  long now=mc.level.getGameTime();
+  if(owner==mc.level&&snapshot!=null&&now>=received&&now-received<=60){
+   for(var marker:snapshot.players()){
+    if(marker.id().equals(mc.player.getUUID())||mc.level.getPlayerByUUID(marker.id())!=null)continue;
+    var info=mc.player.connection.getPlayerInfo(marker.id());
+    // No identity or skin lookup outside the server's visible player list.
+    if(info==null)continue;
+    face(g,info.getSkin(),cx,cy,(marker.x()-x)*scale,(marker.z()-z)*scale,radius,circle,true);
+   }
+  }
   for(var other:mc.level.players()){
    if(other==mc.player||!other.isAlive()||other.isSpectator()||other.isInvisibleTo(mc.player))continue;
    double dx=(other.xo+(other.getX()-other.xo)*partial-x)*scale;
    double dz=(other.zo+(other.getZ()-other.zo)*partial-z)*scale;
-   if(Math.abs(dx)>radius||Math.abs(dz)>radius)continue;
-   if(circle&&dx*dx+dz*dz>(double)radius*radius)continue;
-   int px=cx+(int)Math.round(dx),py=cy+(int)Math.round(dz);
-   // Six pixel face and one pixel contrast border, within the minimap.
-   g.fill(px-4,py-4,px+4,py+4,0xff111923);
-   PlayerFaceExtractor.extractRenderState(g,other.getSkin(),px-3,py-3,6);
+   face(g,other.getSkin(),cx,cy,dx,dz,radius,circle,false);
   }
  }
 }
 ''',"utf8")
+# Protocol lives on the common side; only the client marker class imports GUI.
+p=J.parent/"claims/V179PlayerPositions.java"
+assert not p.exists()
+p.write_text(r'''package dev.obsidiannetwork.claims;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+@EventBusSubscriber(modid="obsidiannetwork")
+public record V179PlayerPositions(String dimension,List<Marker> players) implements CustomPacketPayload {
+ private static final int MAX_PLAYERS=128;
+ private static final WeakHashMap<ServerPlayer,Long> LAST=new WeakHashMap<>();
+ public record Marker(UUID id,int x,int z){}
+ public record Request() implements CustomPacketPayload {
+  public static final Type<Request> TYPE=new Type<>(Identifier.fromNamespaceAndPath("obsidiannetwork","v179_player_positions_request"));
+  public static final StreamCodec<RegistryFriendlyByteBuf,Request> CODEC=StreamCodec.of((b,p)->{},b->new Request());
+  @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
+ }
+ public static final Type<V179PlayerPositions> TYPE=new Type<>(Identifier.fromNamespaceAndPath("obsidiannetwork","v179_player_positions"));
+ public static final StreamCodec<RegistryFriendlyByteBuf,V179PlayerPositions> CODEC=StreamCodec.of((b,p)->{
+  b.writeUtf(p.dimension,150);b.writeVarInt(p.players.size());
+  for(var m:p.players){b.writeUUID(m.id);b.writeInt(m.x);b.writeInt(m.z);}
+ },b->{
+  String dim=b.readUtf(150);int n=b.readVarInt();
+  if(n<0||n>MAX_PLAYERS)throw new IllegalArgumentException("invalid minimap player count");
+  var markers=new ArrayList<Marker>(n);
+  for(int i=0;i<n;i++)markers.add(new Marker(b.readUUID(),b.readInt(),b.readInt()));
+  return new V179PlayerPositions(dim,List.copyOf(markers));
+ });
+ @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
+ @SubscribeEvent public static void register(RegisterPayloadHandlersEvent event){
+  var registrar=event.registrar("1");
+  registrar.playToClient(TYPE,CODEC);
+  registrar.playToServer(Request.TYPE,Request.CODEC,(request,context)->{
+   if(context.player() instanceof ServerPlayer player)send(player);
+  });
+ }
+ private static void send(ServerPlayer player){
+  long now=player.level().getServer().getTickCount();
+  Long last=LAST.get(player);
+  if(last!=null&&now>=last&&now-last<20)return;
+  LAST.put(player,now);
+  var markers=new ArrayList<Marker>();
+  for(var other:player.level().players()){
+   if(other==player||!other.isAlive()||other.isSpectator()||other.isInvisibleTo(player))continue;
+   // Four-block quantization is sufficient for distant directional markers.
+   markers.add(new Marker(other.getUUID(),(other.blockPosition().getX()>>2)*4+2,
+       (other.blockPosition().getZ()>>2)*4+2));
+   if(markers.size()>=MAX_PLAYERS)break;
+  }
+  PacketDistributor.sendToPlayer(player,new V179PlayerPositions(
+      player.level().dimension().identifier().toString(),List.copyOf(markers)));
+ }
+}
+''',"utf8")
 assert "V179MiniPlayerHeads.draw(g,mc,px,py,7*step);" in claims.read_text("utf8")
-print("V179_CLIENT_TRACKED_MINIMAP_PLAYER_HEADS_SOURCE_PASS")
+print("V179_MINIMAP_PLAYER_HEADS_EDGE_AND_BOUNDED_SNAPSHOT_SOURCE_PASS")
