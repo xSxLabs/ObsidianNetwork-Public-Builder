@@ -58,3 +58,21 @@ for pts in [[(6,4),(10,7)],[(4,6),(9,10)],[(3,8),(6,11)],[(10,3),(13,5)]]:
 for xy,c in [((5,5),(249,181,108,255)),((8,5),(232,147,84,255)),((6,8),(232,149,88,255)),((10,9),(239,172,99,255)),((4,10),(211,128,73,255)),((10,4),(172,80,43,255))]:d.point(xy,fill=c)
 im.save(A/"textures/item/grilled_steak.png")
 print("V179_RECYCLING_AND_GRILLED_FOOD_ASSETS_PASS")
+
+# Lossless reverse crafting, only for existing compressed item IDs.
+# The historical 3x registry ID is displayed as 2x; preserve saved inventories.
+# Deliberately do not reverse the vanilla obsidian conversion.
+recipe_root=R/"data/obsidiannetwork/recipe"
+for name,source,result in (
+    ("decompress_cobblestone_1x","compressed_cobblestone_1x","minecraft:cobblestone"),
+    ("decompress_cobblestone_2x","compressed_cobblestone_3x","obsidiannetwork:compressed_cobblestone_1x"),
+    ("decompress_obsidian_1x","compressed_obsidian_1x","minecraft:obsidian"),
+):
+    forward=json.loads((recipe_root/(source+".json")).read_text("utf8"))
+    assert forward["type"]=="minecraft:crafting_shaped" and forward["pattern"]==[list(forward["key"])[0]*3]*3
+    assert list(forward["key"].values())==[result] and forward["result"]=={"id":"obsidiannetwork:"+source,"count":1},("V179_COMPRESSION_REVERSE_DRIFT",source)
+    path=recipe_root/(name+".json")
+    assert not path.exists(),("V179_DECOMPRESSION_RECIPE_COLLISION",name)
+    put(path,{"type":"minecraft:crafting_shapeless","category":"misc",
+              "ingredients":["obsidiannetwork:"+source],"result":{"id":result,"count":9}})
+print("V179_LOSSLESS_COMPRESSED_COBBLE_OBSIDIAN_REVERSE_RECIPES_PASS")
