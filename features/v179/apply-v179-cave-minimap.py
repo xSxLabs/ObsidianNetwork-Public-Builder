@@ -278,13 +278,13 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 @EventBusSubscriber(modid="obsidiannetwork",value=Dist.CLIENT)
 public final class V179MiniPlayerHeads {
  private V179MiniPlayerHeads(){}
- private static ClientLevel owner;
+ private static java.lang.ref.WeakReference<ClientLevel> markerWorld=new java.lang.ref.WeakReference<>(null);
  private static V179PlayerPositions snapshot;
  private static long received=Long.MIN_VALUE,nextRequest=Long.MIN_VALUE;
  @SubscribeEvent public static void payload(RegisterClientPayloadHandlersEvent event){
   event.register(V179PlayerPositions.TYPE,(message,context)->{
    var mc=Minecraft.getInstance();
-   if(mc.level!=null&&owner==mc.level&&
+   if(mc.level!=null&&markerWorld.get()==mc.level&&
       message.dimension().equals(mc.level.dimension().identifier().toString())){
     snapshot=message;received=mc.level.getGameTime();
    }
@@ -292,8 +292,8 @@ public final class V179MiniPlayerHeads {
  }
  @SubscribeEvent public static void tick(ClientTickEvent.Post event){
   var mc=Minecraft.getInstance();
-  if(owner!=mc.level||mc.player==null){
-   owner=mc.level;snapshot=null;received=nextRequest=Long.MIN_VALUE;
+  if(markerWorld.get()!=mc.level||mc.player==null){
+   markerWorld=new java.lang.ref.WeakReference<>(mc.level);snapshot=null;received=nextRequest=Long.MIN_VALUE;
   }
   if(mc.level==null||mc.player==null||mc.screen!=null||
       !V178ClaimsClient.option("minimap")||!V178ClaimsClient.option("player"))return;
@@ -308,7 +308,7 @@ public final class V179MiniPlayerHeads {
   return extent>radius?radius/extent:1.0;
  }
  private static void face(GuiGraphicsExtractor g,net.minecraft.world.entity.player.PlayerSkin skin,
-       int cx,int cy,double dx,double dz,int radius,boolean circle,boolean distant){
+       int cx,int cy,double dx,double dz,int radius,boolean circle){
   double factor=edgeFactor(dx,dz,radius,circle);
   int px=cx+(int)Math.round(dx*factor),py=cy+(int)Math.round(dz*factor);
   boolean edge=factor<1.0;
@@ -331,20 +331,20 @@ public final class V179MiniPlayerHeads {
   int radius=size/2-5;
   boolean circle=V178MiniPreferences.circle();
   long now=mc.level.getGameTime();
-  if(owner==mc.level&&snapshot!=null&&now>=received&&now-received<=60){
+  if(markerWorld.get()==mc.level&&snapshot!=null&&now>=received&&now-received<=60){
    for(var marker:snapshot.players()){
     if(marker.id().equals(mc.player.getUUID())||mc.level.getPlayerByUUID(marker.id())!=null)continue;
     var info=mc.player.connection.getPlayerInfo(marker.id());
     // No identity or skin lookup outside the server's visible player list.
     if(info==null)continue;
-    face(g,info.getSkin(),cx,cy,(marker.x()-x)*scale,(marker.z()-z)*scale,radius,circle,true);
+    face(g,info.getSkin(),cx,cy,(marker.x()-x)*scale,(marker.z()-z)*scale,radius,circle);
    }
   }
   for(var other:mc.level.players()){
    if(other==mc.player||!other.isAlive()||other.isSpectator()||other.isInvisibleTo(mc.player))continue;
    double dx=(other.xo+(other.getX()-other.xo)*partial-x)*scale;
    double dz=(other.zo+(other.getZ()-other.zo)*partial-z)*scale;
-   face(g,other.getSkin(),cx,cy,dx,dz,radius,circle,false);
+   face(g,other.getSkin(),cx,cy,dx,dz,radius,circle);
   }
  }
 }
