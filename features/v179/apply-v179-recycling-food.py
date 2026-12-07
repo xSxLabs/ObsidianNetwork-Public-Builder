@@ -76,3 +76,23 @@ for name,source,result in (
     put(path,{"type":"minecraft:crafting_shapeless","category":"misc",
               "ingredients":["obsidiannetwork:"+source],"result":{"id":result,"count":9}})
 print("V179_LOSSLESS_COMPRESSED_COBBLE_OBSIDIAN_REVERSE_RECIPES_PASS")
+
+# Early-game progression: use copper blocks instead of obsidian only in
+# explicitly selected starter recipes. All backpack colors share one tier.
+# Keep existing ingredient quantities, outputs, item IDs and advanced recipes.
+starter_recipes=("solid_fuel_generator","network_controller","storage_drive","importer","exporter")+tuple("network_backpack_mk"+str(i) for i in range(1,25))
+for name in starter_recipes:
+    path=recipe_root/(name+".json")
+    recipe=json.loads(path.read_text("utf8"))
+    assert recipe["type"]=="minecraft:crafting_shaped",("V179_STARTER_RECIPE_TYPE",name)
+    keys=[k for k,v in recipe["key"].items() if v=="minecraft:obsidian"]
+    assert len(keys)==1,("V179_STARTER_OBSIDIAN_DRIFT",name,keys)
+    recipe["key"][keys[0]]="minecraft:copper_block"
+    put(path,recipe)
+# Do not change actual obsidian compression or advanced-tier material costs.
+for name in ("compressed_obsidian_1x","storage_cell_256k","storage_cell_512k",
+             "network_hologram_terminal","network_portal_a","network_teleporter",
+             "network_tesseract","power_card_blast_protection"):
+    recipe=json.loads((recipe_root/(name+".json")).read_text("utf8"))
+    assert "minecraft:obsidian" in recipe.get("key",{}).values() or "minecraft:obsidian" in recipe.get("ingredients",[]),("V179_ADVANCED_OBSIDIAN_COST_DRIFT",name)
+print("V179_29_STARTER_RECIPES_COPPER_BLOCKS_ADVANCED_OBSIDIAN_PRESERVED_PASS")
