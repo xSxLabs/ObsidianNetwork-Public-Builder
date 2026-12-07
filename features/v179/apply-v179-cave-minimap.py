@@ -444,3 +444,84 @@ public record V179PlayerPositions(String dimension,List<Marker> players) impleme
 ''',"utf8")
 assert "V179MiniPlayerHeads.draw(g,mc,px,py,7*step);" in claims.read_text("utf8")
 print("V179_MINIMAP_PLAYER_HEADS_EDGE_AND_BOUNDED_SNAPSHOT_SOURCE_PASS")
+
+# V179 mob heads: cached type classification at the existing sample frequency,
+# single static atlas, no live model rendering or additional entity scans.
+mob=J/"V178MapMobCache.java"
+once(mob,"private record Mark(int x,int z,boolean hostile){}",
+     "private record Mark(int x,int z,boolean hostile,int head){}")
+once(mob,"out.add(new Mark(e.blockPosition().getX(),e.blockPosition().getZ(),hostile));",
+     "out.add(new Mark(e.blockPosition().getX(),e.blockPosition().getZ(),hostile,V179MobHeads.icon(e.getType(),hostile)));")
+ms=mob.read_text("utf8")
+begin=ms.index("public static void drawMini(")
+end=ms.index("public static void drawWorld(",begin)
+mini=ms[begin:end]
+mini,n=re.subn(r'g\.fill\(x,y,x\+2,y\+2,m\.hostile\(\)\?0xfff76368:0xffd3e6a3\);',
+'''if(x<left+4||y<top+4||x>=left+7*step-4||y>=top+7*step-4)continue;
+   if(V178MiniPreferences.circle()){
+    int mx=x-left-7*step/2,my=y-top-7*step/2,radius=7*step/2-5;
+    if(mx*mx+my*my>radius*radius)continue;
+   }
+   V179MobHeads.draw(g,x,y,m.head(),m.hostile());''',mini)
+assert n==1,("V179_MOB_MINI_DRAW_DRIFT",n)
+mob.write_text(ms[:begin]+mini+ms[end:],"utf8")
+from PIL import Image
+heads=[["hostile",["87964a","48552d","f44f4f"],[".bbbbbb.","baaaaaab","baaaaaab","bccaaccb","baaaaaab","baabbbab","baaaaaab",".bbbbbb."]],["passive",["bba98c","6c5740","292322"],[".bbbbbb.","baaaaaab","baaaaaab","bacaacab","baaaaaab","baabbaab","baaaaaab",".bbbbbb."]],["zombie",["559b49","315c30","263424"],[".bbbbbb.","baaaaaab","baaaaaab","bccaaccb","baaaaaab","baccccab","baaaaaab",".bbbbbb."]],["skeleton",["d4d1c1","85847d","302f32"],[".bbbbbb.","baaaaaab","baaaaaab","bccaaccb","baaaaaab","bcbabacb","baaaaaab",".bbbbbb."]],["creeper",["65bb42","357832","16281b"],[".bbbbbb.","baaaaaab","baaaaaab","bccaaccb","baaccaab","baccccab","baccccab",".bbbbbb."]],["spider",["55464b","292328","e95555"],["bb....bb","baaaaaab","baaaaaab","bccccccb","baaaaaab","baaccaab","baaaaaab","........"]],["enderman",["29232c","100d14","dc82ff"],[".bbbbbb.","baaaaaab","baaaaaab","bccaaccb","baaaaaab","baaaaaab","baaaaaab",".bbbbbb."]],["pig",["e7a0a2","b66e7b","513b43"],["bb....bb","baaaaaab","baaaaaab","bacaacab","baaaaaab","babccbab","baaaaaab",".bbbbbb."]],["cow",["98684d","4c372f","e9d7b3"],["bb....bb","baaaaaab","baaaaaab","bcaacacb","baaaaaab","bccccccb","baaaaaab",".bbbbbb."]],["sheep",["eee9df","b7b4af","695650"],[".bbbbbb.","baaaaaab","baaaaaab","bacaccab","baaaaaab","baccccab","baaaaaab",".bbbbbb."]],["chicken",["f3f1e8","b8b5b1","d49a3a"],[".bbbbbb.","baaaaaab","baaaaaab","bbaaaabb","baaaaaab","baccccab","baaaaaab",".bbbbbb."]],["villager",["c9a27b","805d44","3f5437"],[".bbbbbb.","baaaaaab","baaaaaab","bccaaccb","baaaaaab","baabbaab","baaaaaab",".bbbbbb."]],["wolf",["c5c6c6","787e83","34353a"],["bb....bb","baaaaaab","baaaaaab","bacaacab","baaaaaab","baccccab","baaaaaab",".bbbbbb."]],["cat",["d7a568","8b5c38","46735b"],["bb....bb","baaaaaab","baaaaaab","bccaaccb","baaaaaab","baabbaab","baaaaaab",".bbbbbb."]],["slime",["83cb64","4b8737","274b24"],[".bbbbbb.","baaaaaab","baaaaaab","bccaaccb","baaaaaab","baaccaab","baaaaaab",".bbbbbb."]],["blaze",["f9cb55","b7771d","713d14"],[".bbbbbb.","baaaaaab","baaaaaab","bccaaccb","baaaaaab","baaccaab","baaaaaab",".bbbbbb."]],["ghast",["e9e6e7","b2adb2","a33442"],[".bbbbbb.","baaaaaab","baaaaaab","bccaaccb","baaaaaab","baaccaab","baaaaaab",".bbbbbb."]],["witch",["b1a087","625746","516a3e"],["...bb...","..bbbb..","bbbbbbbb","bccaaccb","baaaaaab","baabbaab","baaaaaab",".bbbbbb."]],["guardian",["7eada5","497b77","e3ac54"],[".bbbbbb.","baaaaaab","baaaaaab","baaccaab","baaaaaab","baccccab","baaaaaab",".bbbbbb."]],["rabbit",["b89672","75583f","47352e"],[".bb..bb.",".ab..ab.","baaaaaab","bacaacab","baaaaaab","baabbaab","baaaaaab",".bbbbbb."]],["horse",["ac805b","684b37","382c24"],["bb....bb","baaaaaab","baaaaaab","bacaacab","baaaaaab","baccccab","baaaaaab",".bbbbbb."]],["bear",["ece8df","aba8a1","3e3937"],["bb....bb","baaaaaab","baaaaaab","bacaacab","baaaaaab","baccccab","baaaaaab",".bbbbbb."]],["fox",["e98c41","a14d24","4a352c"],["bb....bb","baaaaaab","baaaaaab","bacaacab","baaaaaab","baabbaab","baaaaaab",".bbbbbb."]],["bee",["f5cd4d","886120","322b26"],[".bbbbbb.","baaaaaab","baaaaaab","bccaaccb","baaaaaab","baaccaab","baaaaaab",".bbbbbb."]],["fish",["69b5ac","356b72","e6bd6c"],[".bbbbbb.","baaaaaab","baaaaaab","bacaacab","baaaaaab","baabbaab","baaaaaab",".bbbbbb."]],["golem",["b8b7a0","737562","9d5045"],[".bbbbbb.","baaaaaab","baaaaaab","bccaaccb","baaaaaab","baabbaab","baaaaaab",".bbbbbb."]]]
+atlas=Image.new("RGBA",(128,16),(0,0,0,0))
+for i,(name,colors,rows) in enumerate(heads):
+ assert len(rows)==8 and all(len(row)==8 and set(row)<=set(".abc") for row in rows),(name,rows)
+ palette={key:tuple(bytes.fromhex(c))+(255,) for key,c in zip("abc",colors)}
+ for y,row in enumerate(rows):
+  for x,c in enumerate(row):
+   if c!=".":atlas.putpixel(((i%16)*8+x,(i//16)*8+y),palette[c])
+tex=Path(os.environ["V1_RESOURCE_ROOT"])/"assets/obsidiannetwork/textures/gui/minimap_mob_heads.png"
+tex.parent.mkdir(parents=True,exist_ok=True);atlas.save(tex,optimize=True)
+p=J/"V179MobHeads.java"
+assert not p.exists()
+p.write_text(r'''package dev.obsidiannetwork.client;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
+public final class V179MobHeads {
+ private V179MobHeads(){}
+ private static final Identifier ATLAS=Identifier.fromNamespaceAndPath("obsidiannetwork","textures/gui/minimap_mob_heads.png");
+ public static int icon(EntityType<?> type,boolean hostile){
+  var id=BuiltInRegistries.ENTITY_TYPE.getKey(type);
+  if(!"minecraft".equals(id.getNamespace()))return hostile?0:1;
+  return switch(id.getPath()){
+   case "zombie","husk","drowned","zombie_villager","zombified_piglin"->2;
+   case "skeleton","stray","wither_skeleton","bogged","parched"->3;
+   case "creeper"->4;
+   case "spider","cave_spider"->5;
+   case "enderman"->6;
+   case "pig","piglin","piglin_brute","hoglin","zoglin"->7;
+   case "cow","mooshroom"->8;
+   case "sheep"->9;
+   case "chicken"->10;
+   case "villager","wandering_trader","pillager","vindicator","evoker","illusioner"->11;
+   case "wolf"->12;
+   case "cat","ocelot"->13;
+   case "slime","magma_cube"->14;
+   case "blaze","breeze"->15;
+   case "ghast","happy_ghast"->16;
+   case "witch"->17;
+   case "guardian","elder_guardian"->18;
+   case "rabbit"->19;
+   case "horse","donkey","mule","skeleton_horse","zombie_horse","camel","llama","trader_llama"->20;
+   case "polar_bear","panda"->21;
+   case "fox"->22;
+   case "bee"->23;
+   case "cod","salmon","pufferfish","tropical_fish","tadpole","axolotl","dolphin","squid","glow_squid"->24;
+   case "iron_golem","snow_golem"->25;
+   default->hostile?0:1;
+  };
+ }
+ public static void draw(GuiGraphicsExtractor g,int x,int y,int head,boolean hostile){
+  g.fill(x-4,y-4,x+4,y+4,hostile?0xb070292c:0xb0131920);
+  g.blit(RenderPipelines.GUI_TEXTURED,ATLAS,x-3,y-3,(float)((head%16)*8),(float)((head/16)*8),6,6,8,8,128,16);
+ }
+}
+''',"utf8")
+print("V179_CACHED_MOB_HEAD_ATLAS_MINIMAP_PASS")
