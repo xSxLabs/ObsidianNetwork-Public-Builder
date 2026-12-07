@@ -57,6 +57,14 @@ once(r,"int requested=V178MiniPreferences.requestedCropPixels(),crop=requested,r
 once(r,"available[zz*chunksX+xx]=V178TerrainMap.pixels(world,firstCX+xx,firstCZ+zz);",
 '''available[zz*chunksX+xx]=cave?V179CaveMap.pixels(firstCX+xx,firstCZ+zz):
       V178TerrainMap.pixels(world,firstCX+xx,firstCZ+zz);''')
+# V9: cave sampling must never drive zoom. Surface completeness policy remains
+# unchanged; only unsampled cave columns use the neutral unknown color.
+once(r,"crop=v22SafeCrop(x,z,requested,baseX,baseZ,baseStride,available);",
+     "crop=cave?requested:v22SafeCrop(x,z,requested,baseX,baseZ,baseStride,available);")
+once(r,"int color=tile[pixelRow+B1799_COLUMN_PIXEL[px]];",
+     "int color=(cave&&(tile==null||tile.length!=256))?UNKNOWN:tile[pixelRow+B1799_COLUMN_PIXEL[px]];")
+once(r,"return hasCompleteTerrain()?Math.min(requested,lastCrop):requested;",
+     "return v179Cave?requested:(hasCompleteTerrain()?Math.min(requested,lastCrop):requested);")
 # Keep surface-world identity initialization/flush on normal terrain ticks.
 # When only HUD is open, cave mode replaces surface sampling rather than adding
 # another sampler. Full-screen world/mining maps retain their surface behavior.
@@ -226,14 +234,19 @@ public final class V179CaveMap {
    candidateY=Integer.MIN_VALUE;candidateTicks=0;lastSampleTick=Long.MIN_VALUE;
    owner=new WeakReference<>(world);
   }
-  // Ignore duplicate calls in a single client tick. A one-block step/jump
-  // must persist before switching; a real large altitude change is immediate.
+  // Normal jumps are airborne for less than one second: retain the
+  // last grounded slice instead of repeatedly rebuilding the map at the apex.
   if(!newWorld&&tick==lastSampleTick)return false;
   lastSampleTick=tick;
   if(candidateY!=y){candidateY=y;candidateTicks=1;}
-  else candidateTicks=Math.min(3,candidateTicks+1);
+  else candidateTicks=Math.min(12,candidateTicks+1);
+  boolean grounded=player.onGround();
+  boolean stableGround=grounded&&candidateTicks>=3;
+  boolean stableAir=!grounded&&candidateTicks>=12;
+  // Large real vertical travel (falling, flying, elevators) must still update.
+  boolean largeTravel=slice!=Integer.MIN_VALUE&&Math.abs(y-slice)>=6;
   boolean changed=newWorld||slice==Integer.MIN_VALUE||
-      (y!=slice&&(Math.abs(y-slice)>=3||candidateTicks>=3));
+      (y!=slice&&(stableGround||stableAir||largeTravel));
   if(changed){
    slice=y;TILES=LAYERS.computeIfAbsent(y,k->new Layer());
    pending=null;cursor=refresh=0;revision++;
