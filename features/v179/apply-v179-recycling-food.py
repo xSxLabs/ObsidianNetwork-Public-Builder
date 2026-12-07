@@ -96,3 +96,82 @@ for name in ("compressed_obsidian_1x","storage_cell_256k","storage_cell_512k",
     recipe=json.loads((recipe_root/(name+".json")).read_text("utf8"))
     assert "minecraft:obsidian" in recipe.get("key",{}).values() or "minecraft:obsidian" in recipe.get("ingredients",[]),("V179_ADVANCED_OBSIDIAN_COST_DRIFT",name)
 print("V179_29_STARTER_RECIPES_COPPER_BLOCKS_ADVANCED_OBSIDIAN_PRESERVED_PASS")
+
+# Shared refinery/furnace server-authoritative input SORT, off by default.
+# Rebalance only after a committed inventory mutation, not each server tick.
+be="refinery/V179OreRefineryBE.java"
+edit(be,"private int energy,redstone,inputMask,cursor;",
+"""private int energy,redstone,inputMask,cursor;
+ private boolean sortEnabled,sortDirty=true;
+ public boolean sortEnabled(){return sortEnabled;}
+ public void toggleSort(){sortEnabled=!sortEnabled;sortDirty=true;setChanged();}
+ // Preserve existing lane identities/progress; allocate only empty lanes
+ // whose output is empty. Never modify output, upgrades, or energy.
+ private void sortInputs(){
+  if(!sortEnabled||!sortDirty)return;
+  sortDirty=false;
+  if(inputMask==0)return;
+  ItemStack[] types=new ItemStack[9];
+  int[] totals=new int[9],lanes=new int[9],group=new int[9];
+  Arrays.fill(group,-1);
+  int groups=0;
+  for(int i=0;i<9;i++){
+   ItemStack stack=stacks[i];
+   if(stack.isEmpty())continue;
+   int g=0;
+   while(g<groups&&!ItemStack.isSameItemSameComponents(stack,types[g]))g++;
+   if(g==groups){types[g]=stack.copyWithCount(1);groups++;}
+   group[i]=g;totals[g]+=stack.getCount();lanes[g]++;
+  }
+  for(int i=0;i<9;i++){
+   if(group[i]>=0||!stacks[i+9].isEmpty())continue;
+   int best=-1;
+   for(int g=0;g<groups;g++){
+    if(totals[g]<=lanes[g])continue;
+    if(best<0||totals[g]*lanes[best]>totals[best]*lanes[g])best=g;
+   }
+   if(best>=0){group[i]=best;lanes[best]++;}
+  }
+  int[] remaining=totals.clone(),left=lanes.clone();
+  boolean changed=false;
+  for(int i=0;i<9;i++){
+   int g=group[i];if(g<0)continue;
+   int count=(remaining[g]+left[g]-1)/left[g];
+   remaining[g]-=count;left[g]--;
+   ItemStack old=stacks[i];
+   if(old.getCount()==count&&ItemStack.isSameItemSameComponents(old,types[g]))continue;
+   stacks[i]=types[g].copyWithCount(count);
+   inventoryChanged(i);changed=true;
+  }
+  sortDirty=false;
+  if(changed)setChanged();
+ }""")
+edit(be,"private void inventoryChanged(int i){","private void inventoryChanged(int i){\n  if(i<18)sortDirty=true;")
+edit(be,"if(!(level instanceof ServerLevel world))return;\n  if(be.inputMask==0)",
+     "if(!(level instanceof ServerLevel world))return;\n  be.sortInputs();\n  if(be.inputMask==0)")
+edit(be,'super.saveAdditional(out);out.putInt("refineryEnergy",energy);',
+     'super.saveAdditional(out);out.putInt("refinerySort",sortEnabled?1:0);out.putInt("refineryEnergy",energy);')
+edit(be,'super.loadAdditional(in);\n  energy=',
+     'super.loadAdditional(in);\n  sortEnabled=in.getIntOr("refinerySort",0)!=0;sortDirty=true;\n  energy=')
+menu="refinery/V179OreRefineryMenu.java"
+edit(menu,"new SimpleContainerData(13)","new SimpleContainerData(14)")
+edit(menu,"case 3->be.redstoneMode();default->","case 3->be.redstoneMode();case 13->be.sortEnabled()?1:0;default->")
+edit(menu,"public int getCount(){return 13;}","public int getCount(){return 14;}")
+edit(menu,"public int redstone(){return synced.get(3);}","public int redstone(){return synced.get(3);}\n public boolean sortEnabled(){return synced.get(13)!=0;}")
+edit(menu,"if(id!=0||machine==null||!machine.stillValid(p))return false;\n  machine.cycleRedstone();return true;",
+"""if(machine==null||!machine.stillValid(p))return false;
+  if(id==0){machine.cycleRedstone();return true;}
+  if(id==1){machine.toggleSort();return true;}
+  return false;""")
+screen="client/V179OreRefineryScreen.java"
+edit(screen,"private Button mode;","private Button mode,sort;\n private int lastSort=-1;")
+edit(screen,"super.init();lastMode=-1;lastEnergy=-1;","super.init();lastMode=-1;lastEnergy=-1;lastSort=-1;")
+edit(screen,"}).bounds(leftPos+174,topPos+81,42,19).build());",
+""" }).bounds(leftPos+174,topPos+81,42,19).build());
+  sort=addRenderableWidget(Button.builder(Component.literal(menu.sortEnabled()?"SORT ON":"SORT OFF"),b->{
+   if(minecraft!=null&&minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,1);
+  }).bounds(leftPos+174,topPos+104,42,19).build());""")
+edit(screen,"super.containerTick();","""super.containerTick();
+  int s=menu.sortEnabled()?1:0;
+  if(sort!=null&&s!=lastSort){lastSort=s;sort.setMessage(Component.literal(s==1?"SORT ON":"SORT OFF"));}""")
+print("V179_REFINERY_FURNACE_PERSISTENT_SORT_INPUT_LANES_PASS")
