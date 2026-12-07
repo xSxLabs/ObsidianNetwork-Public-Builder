@@ -5653,3 +5653,5 @@ jobs:
 # B1832 _EXPLICIT_BUILD_ v1.7.8 v17 versioned artifact regression alignment; retain B1828 freeze.
 
 # v179-v8: validate foliage-aware AUTO, lossless reverse recipes, and cached mob heads.
+
+# v179-v9: supersede 1994; validate copper starter recipes and shared machine SORT.
