@@ -67,7 +67,7 @@ class OreRefinery(unittest.TestCase):
   self.assertIn("test_v179_ore_refinery.py",WF)
   self.assertLess(WF.index("python3 features/v178/apply-v178-v22-complete-minimap.py"),
                   WF.index("python3 features/v179/apply-v179-ore-refinery.py"))
-  self.assertIn("xSxLabs-Network-Storage-1.7.9-v8.jar",WF)
+  self.assertIn("xSxLabs-Network-Storage-1.7.9-v9.jar",WF)
   self.assertIn("python3 features/v179/apply-v179-v3-visuals.py",WF)
   self.assertIn("python3 features/v179/apply-v179-v4-filter-placement.py",WF)
   self.assertIn("python3 features/v179/apply-v179-v5-debris-dust.py",WF)
@@ -108,6 +108,14 @@ class OreRefinery(unittest.TestCase):
    self.assertIn(marker,code)
   self.assertNotIn("forceChunk(",code)
   self.assertNotIn("getChunk(",code)
+ def test_cave_fixed_zoom_and_jump_hysteresis(self):
+  code=(ROOT/"features/v179/apply-v179-cave-minimap.py").read_text("utf-8")
+  for marker in ("crop=cave?requested:v22SafeCrop",
+    "return v179Cave?requested:", "cave&&(tile==null||tile.length!=256)",
+    "boolean grounded=player.onGround()", "grounded&&candidateTicks>=3",
+    "!grounded&&candidateTicks>=12","Math.abs(y-slice)>=6",
+    "stableGround||stableAir||largeTravel"):
+   self.assertIn(marker,code)
  def test_reconstructed_java(self):
   root=os.environ.get("V1_SOURCE_ROOT")
   if not root:self.skipTest("CI reconstructed sources only")
