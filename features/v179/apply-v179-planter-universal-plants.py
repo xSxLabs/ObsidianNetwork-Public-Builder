@@ -126,8 +126,23 @@ s=s[:a]+''' public static boolean acceptsLegacySoil(ItemStack soil){
   return !soil.isEmpty()&&soil.getItem() instanceof BlockItem bi&&
     (bi.getBlock() instanceof FarmlandBlock||bi.getBlock().defaultBlockState().is(COMMON_FARMLANDS));
  }
+ private static final List<TagKey<Block>> SOIL_TAGS=List.of(
+  plantTag("minecraft","dirt"),plantTag("minecraft","sand"),
+  plantTag("minecraft","nylium"),plantTag("c","farmlands"),
+  plantTag("c","dirts"),plantTag("c","sands"),plantTag("c","gravels"),
+  plantTag("obsidiannetwork","planter/soils"));
  public static boolean acceptsSoil(ItemStack soil){
-  return !soil.isEmpty()&&(soil.getItem() instanceof BlockItem||soil.is(net.minecraft.world.item.Items.WATER_BUCKET));
+  if(soil.isEmpty())return false;
+  if(soil.is(net.minecraft.world.item.Items.WATER_BUCKET))return true;
+  if(!(soil.getItem() instanceof BlockItem bi))return false;
+  BlockState state=bi.getBlock().defaultBlockState();
+  if(acceptsLegacySoil(soil))return true;
+  var id=BuiltInRegistries.BLOCK.getKey(bi.getBlock());
+  if(id!=null&&"minecraft".equals(id.getNamespace())&&
+     java.util.Set.of("mycelium","soul_sand","soul_soil","mud","clay","gravel",
+        "moss_block","pale_moss_block","farmland").contains(id.getPath()))return true;
+  for(var tag:SOIL_TAGS)if(state.is(tag))return true;
+  return false;
  }
 '''+s[b:]
 change("Block tagged=taggedCrop(seed);","Block tagged=resolved(seed);")
@@ -197,6 +212,21 @@ change("return !soil.is(Blocks.SOUL_SAND.asItem());",
 change("java.util.List<ItemStack> batch=NetworkPlanterModCrops.harvest(world,pos,be.seed);",
        '''if(be.stalled&&world.getGameTime()%20L!=0)return;
     java.util.List<ItemStack> batch=NetworkPlanterModCrops.harvest(world,pos,be.seed);''')
+# One shared classification for server validation, shift-click and client prediction.
+# Soil takes priority for dual-use blocks (e.g. moss), never ordinary seeds.
+change("return slot==0?soil(s):slot==1?seed(s):",
+       "return acceptsInputSlot(slot,s);\n }\n public static boolean acceptsInputSlot(int slot,ItemStack s){\n  if(s.isEmpty())return false;\n  return slot==0?soil(s):slot==1?!soil(s)&&seed(s):")
+p.write_text(s,"utf8")
+p=J/"client/NetworkPlanterScreen.java"
+s=p.read_text("utf8")
+change("return active&&slotId<3;",
+       "return active&&dev.obsidiannetwork.blockentity.NetworkPlanterBlockEntity.acceptsInputSlot(slotId,stack);")
+change('    @Override public boolean mayPlace(net.minecraft.world.item.ItemStack stack){',
+       '''    @Override public int getMaxStackSize(){return slotId==2?16:slotId<2?1:64;}
+    @Override public int getMaxStackSize(net.minecraft.world.item.ItemStack stack){
+     return Math.min(super.getMaxStackSize(stack),getMaxStackSize());
+    }
+    @Override public boolean mayPlace(net.minecraft.world.item.ItemStack stack){''')
 p.write_text(s,"utf8")
 p=J/"client/NetworkPlanterRenderer.java"
 s=p.read_text("utf8")
