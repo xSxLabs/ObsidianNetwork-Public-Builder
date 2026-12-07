@@ -128,4 +128,11 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   forward=json.loads(z.read(d+"recipe/"+source+".json"))
   assert forward["result"]=={"id":"obsidiannetwork:"+source,"count":1} and list(forward["key"].values())==[result],source
  print("V179_LOSSLESS_DECOMPRESSION_FINAL_JAR_PASS")
+ with Image.open(io.BytesIO(z.read(a+"textures/gui/minimap_mob_heads.png"))) as im:
+  assert im.size==(128,16)
+  for i in range(26):
+   assert im.crop(((i%16)*8,(i//16)*8,(i%16+1)*8,(i//16+1)*8)).getbbox() is not None,i
+ assert b"V179MobHeads" in z.read(j+"client/V178MapMobCache.class")
+ assert b"minimap_mob_heads.png" in z.read(j+"client/V179MobHeads.class")
+ print("V179_CACHED_MOB_HEAD_ATLAS_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
