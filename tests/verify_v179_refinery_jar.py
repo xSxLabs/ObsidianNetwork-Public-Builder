@@ -135,4 +135,12 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert b"V179MobHeads" in z.read(j+"client/V178MapMobCache.class")
  assert b"minimap_mob_heads.png" in z.read(j+"client/V179MobHeads.class")
  print("V179_CACHED_MOB_HEAD_ATLAS_FINAL_JAR_PASS")
+ starters=("solid_fuel_generator","network_controller","storage_drive","importer","exporter")+tuple("network_backpack_mk"+str(i) for i in range(1,25))
+ for name in starters:
+  recipe=json.loads(z.read(d+"recipe/"+name+".json"))
+  assert "minecraft:copper_block" in recipe["key"].values() and "minecraft:obsidian" not in recipe["key"].values(),name
+ for name in ("compressed_obsidian_1x","storage_cell_256k","storage_cell_512k","network_hologram_terminal","network_portal_a","network_teleporter","network_tesseract","power_card_blast_protection"):
+  recipe=json.loads(z.read(d+"recipe/"+name+".json"))
+  assert "minecraft:obsidian" in recipe.get("key",{}).values() or "minecraft:obsidian" in recipe.get("ingredients",[]),name
+ print("V179_29_STARTER_COPPER_BLOCK_RECIPES_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
