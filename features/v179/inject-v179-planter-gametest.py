@@ -30,6 +30,26 @@ extra=r'''
                     if(!level.getBlockState(xsxPlanterPos).is(ObsidianNetwork.NETWORK_PLANTER.get()))
                       throw new IllegalStateException("Generic Planter mutated its real world block");
                   }
+                  // Both logical inputs are mutually exclusive, including
+                  // the shared client/server predicate used for menu clicks.
+                  for(var soilItem: new net.minecraft.world.item.Item[]{
+                    net.minecraft.world.item.Items.DIRT,net.minecraft.world.item.Items.SAND,
+                    net.minecraft.world.item.Items.MYCELIUM,net.minecraft.world.item.Items.SOUL_SAND}){
+                    var stack=new net.minecraft.world.item.ItemStack(soilItem);
+                    if(!xsxPlanter.canPlaceItem(0,stack)||xsxPlanter.canPlaceItem(1,stack))
+                      throw new IllegalStateException("Wrong soil slot "+stack);
+                  }
+                  for(var seedItem:new net.minecraft.world.item.Item[]{
+                    net.minecraft.world.item.Items.WHEAT_SEEDS,net.minecraft.world.item.Items.CARROT,
+                    net.minecraft.world.item.Items.OAK_SAPLING,net.minecraft.world.item.Items.DANDELION,
+                    net.minecraft.world.item.Items.RED_MUSHROOM}){
+                    var stack=new net.minecraft.world.item.ItemStack(seedItem);
+                    if(xsxPlanter.canPlaceItem(0,stack)||!xsxPlanter.canPlaceItem(1,stack))
+                      throw new IllegalStateException("Wrong seed slot "+stack);
+                  }
+                  xsxPlanter.setItem(0,net.minecraft.world.item.ItemStack.EMPTY);
+                  if(xsxPlanter.canPlaceItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE)))
+                    throw new IllegalStateException("Stone accepted as soil");
                   xsxPlanter.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE));
                   xsxPlanter.setItem(1,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DANDELION));
                   if(xsxPlanter.hasPlantPair())
