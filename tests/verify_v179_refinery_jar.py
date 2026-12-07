@@ -143,4 +143,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   recipe=json.loads(z.read(d+"recipe/"+name+".json"))
   assert "minecraft:obsidian" in recipe.get("key",{}).values() or "minecraft:obsidian" in recipe.get("ingredients",[]),name
  print("V179_29_STARTER_COPPER_BLOCK_RECIPES_FINAL_JAR_PASS")
+ for cls,markers in (("refinery/V179OreRefineryBE",("sortEnabled","sortInputs","toggleSort","sortDirty","refinerySort")),("refinery/V179OreRefineryMenu",("sortEnabled","toggleSort")),("client/V179OreRefineryScreen",("SORT ON","SORT OFF","sortEnabled"))):
+  data=z.read(j+cls+".class")
+  for marker in markers:assert marker.encode() in data,(cls,marker)
+ print("V179_SHARED_MACHINE_SORT_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
