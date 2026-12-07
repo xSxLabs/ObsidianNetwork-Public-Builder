@@ -5651,3 +5651,5 @@ jobs:
 # Build 72: enhanced powered potion modules, stacked upgrade cards and expensive survival recipes.
 
 # B1832 _EXPLICIT_BUILD_ v1.7.8 v17 versioned artifact regression alignment; retain B1828 freeze.
+
+# v179-v8: validate foliage-aware AUTO, lossless reverse recipes, and cached mob heads.
