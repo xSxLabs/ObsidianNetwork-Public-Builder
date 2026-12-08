@@ -185,8 +185,14 @@ assert s.count("xsxSyncShiftLayout(event.hasShiftDown());")>=2
 s=s.replace("xsxSyncShiftLayout(event.hasShiftDown());",
             "xsxSyncShiftLayout(event.hasShiftDown()||xsxDropHeld);")
 a=s.index(" @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event){")
-b=s.index(" private void button(int action){",a)
+# End at the actual keyReleased method, NOT at button(): v177 inserts
+# its search queue fields and methods between keyReleased and button.
+release=s.index(" @Override public boolean keyReleased(net.minecraft.client.input.KeyEvent event){",a)
+end=s.index("  return super.keyReleased(event);",release)
+b=s.index("\n }",end)+len("\n }")
 assert s[a:b].count("keyReleased(")==2 and "super.keyPressed(event)" in s[a:b]
+assert "private void xsxQueueSearch(String value)" in s[b:]
+assert "private void xsxFlushSearch()" in s[b:]
 s=s[:a]+r''' private boolean xsxDropHeld=false;
  private int xsxDropKey=-1;
  private final java.util.Set<Integer> xsxDropVisited=new java.util.HashSet<>();
@@ -268,6 +274,10 @@ s=once(s," @Override public boolean mouseScrolled(double mx,double my,double scr
 """ @Override public boolean mouseScrolled(double mx,double my,double scrollX,double scrollY){
   if(xsxDropHeld)return true;""")
 assert s.count("public void mouseMoved(")==1
+assert s.count("private void xsxQueueSearch(String value)")==1
+assert s.count("private void xsxFlushSearch()")==1
+assert s.count("private String xsxPendingSearch=null;")==1
+assert s.count("private long xsxLastSearchPacketTick=Long.MIN_VALUE;")==1
 assert m.index("!storage.source.save(candidate)",m.index("if(type==ContainerInput.THROW)"))<m.index("server.drop(output,false);")
 assert "return size()>9;" in c and "if(active&&!Arrays.equals(old,layer.pending))revision++;" in c
 assert "world.hasChunk(layer.pendingX,layer.pendingZ)" in c
