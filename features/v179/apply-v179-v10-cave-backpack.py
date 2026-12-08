@@ -156,15 +156,29 @@ m=once(m,anchor,'''   if(type==ContainerInput.THROW){
      int position=storage.page*9+slotId-4;
      var frozen=new java.util.ArrayList<>(storage.xsxShiftEntries);
      if(position>=0&&position<frozen.size()){
-      frozen.set(position,new V176BackpackCells.Entry(entry.descriptor(),Math.max(0L,entry.count()-removed)));
-      storage.xsxShiftEntries=java.util.List.copyOf(frozen);
+      long remaining=entry.count()-removed;
+      // Entry enforces positive counts. A tombstone hides the exhausted
+      // preview without shifting any still-visited descriptor positions.
+      if(remaining<=0||removed<wanted)storage.xsxDropEmpty.add(position);
+      else{
+       frozen.set(position,new V176BackpackCells.Entry(entry.descriptor(),remaining));
+       storage.xsxShiftEntries=java.util.List.copyOf(frozen);
+      }
      }
     }
     broadcastChanges();
     return;
    }
 '''+anchor)
-m=once(m,"   var entry=viewed(slot);","   var entry=viewed(slot);\n   if(entry!=null&&entry.count()<=0)return ItemStack.EMPTY;")
+m=once(m,"private boolean xsxShiftLayoutFrozen=false;",
+"""private boolean xsxShiftLayoutFrozen=false;
+   private final java.util.Set<Integer> xsxDropEmpty=new java.util.HashSet<>();""")
+m=once(m,"if(freeze&&!xsxShiftLayoutFrozen){",
+"""if(freeze!=xsxShiftLayoutFrozen)xsxDropEmpty.clear();
+    if(freeze&&!xsxShiftLayoutFrozen){""")
+m=once(m,"int position=page*9+slot-4;",
+"""int position=page*9+slot-4;
+   if(xsxShiftLayoutFrozen&&xsxDropEmpty.contains(position))return null;""")
 # Native THROW packets; the existing Shift snapshot also keeps Ctrl+Drop
 # list positions stable. No per-frame packets or client-owned real items.
 assert s.count("xsxSyncShiftLayout(event.hasShiftDown());")>=2
