@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""v1.7.9 v10: bounded adjacent cave slices and real-cell backpack toss."""
+import os
+from pathlib import Path
+
+root=Path(os.environ["V1_SOURCE_ROOT"])/"dev/obsidiannetwork"
+cave=root/"client/V179CaveMap.java"
+menu=root/"backpack/V176BackpackMenu.java"
+screen=root/"client/V176BackpackScreen.java"
+c=cave.read_text("utf8")
+m=menu.read_text("utf8")
+s=screen.read_text("utf8")
+def once(src,old,new):
+    assert src.count(old)==1,("V179_V10_SOURCE_DRIFT",old[:160],src.count(old))
+    return src.replace(old,new,1)
+
+c=once(c,"// Retain two actual height slices, never mix tiles from different Y or worlds.",
+"""// Nine height slices, with independent cursors and pending tiles.""")
+c=once(c,"  Layer(){super(128,.75f,true);}",
+"""  int cursor,refresh,centerX=Integer.MIN_VALUE,centerZ;
+  int pendingX,pendingZ,pendingColumn;
+  int[] pending;
+  long lastRefresh=Long.MIN_VALUE;
+  Layer(){super(128,.75f,true);}""")
+c=once(c,"new LinkedHashMap<>(4,.75f,true){","new LinkedHashMap<>(12,.75f,true){")
+c=once(c,"return size()>2;","return size()>9;")
+c=once(c,"private static int slice=Integer.MIN_VALUE,revision,cursor,refresh,centerX,centerZ;",
+"""private static int slice=Integer.MIN_VALUE,revision,prefetchPhase,switchWait;
+ private static int travelDirection=1;""")
+c=once(c," private static int pendingX,pendingZ,pendingColumn;\n private static int[] pending;\n","")
+c=once(c,"private static int color(ClientLevel world,int x,int z){","private static int color(ClientLevel world,int x,int z,int sampleY){")
+a=c.index("private static int color(")
+b=c.index("// Center-out rings",a)
+assert c[a:b].count("slice")==5
+c=c[:a]+c[a:b].replace("slice","sampleY")+c[b:]
+a=c.index(" private static boolean start(ClientLevel w,")
+assert c.count(" public static boolean tick(ClientLevel world){")==1 and c.rstrip().endswith("}")
+c=c[:a]+r''' private static boolean start(ClientLevel w,Layer layer,int x,int z,boolean overwrite){
+  if(!w.hasChunk(x,z)||(!overwrite&&layer.containsKey(key(x,z))))return false;
+  layer.pending=new int[256];layer.pendingX=x;layer.pendingZ=z;layer.pendingColumn=0;return true;
+ }
+ private static Layer layerAt(int y){return LAYERS.computeIfAbsent(y,k->new Layer());}
+ // Never read live ClientLevel from a worker. Active and background
+ // layers share the original 1.2ms target; background cannot dirty the GPU raster.
+ private static void sample(ClientLevel world,Layer layer,int y,int cx,int cz,int count,
+                            long tick,long deadline,int maxColumns,int maxProbes,boolean active){
+  if(layer.centerX!=cx||layer.centerZ!=cz){
+   layer.cursor=0;layer.centerX=cx;layer.centerZ=cz;
+   if(layer.pending!=null&&(Math.abs(layer.pendingX-cx)>1||Math.abs(layer.pendingZ-cz)>1))
+    layer.pending=null;
+  }
+  int probes=0,columns=0;
+  while(columns<maxColumns&&probes<maxProbes&&System.nanoTime()<deadline){
+   if(layer.pending==null){
+    boolean started=false;
+    if(!layer.containsKey(key(cx,cz)))started=start(world,layer,cx,cz,false);
+    long cadence=active?4L:24L;
+    if(!started&&columns==0&&(layer.lastRefresh==Long.MIN_VALUE
+       ||tick<layer.lastRefresh||tick-layer.lastRefresh>=cadence)){
+     layer.lastRefresh=tick;
+     int index=(layer.refresh&1)==0?(layer.refresh>>>1)%25:(layer.refresh>>>1)%count;
+     layer.refresh=(layer.refresh+1)%(count*50);
+     long o=offset(index);
+     int rx=cx+(int)(o>>32),rz=cz+(int)o;
+     if(layer.containsKey(key(rx,rz)))started=start(world,layer,rx,rz,true);
+    }
+    while(!started&&probes<maxProbes&&System.nanoTime()<deadline){
+     long o=offset(layer.cursor);layer.cursor=(layer.cursor+1)%count;probes++;
+     started=start(world,layer,cx+(int)(o>>32),cz+(int)o,false);
+    }
+    if(!started)break;
+   }
+   if(!world.hasChunk(layer.pendingX,layer.pendingZ)){layer.pending=null;probes++;continue;}
+   int i=layer.pendingColumn;
+   layer.pending[i]=color(world,(layer.pendingX<<4)+(i&15),(layer.pendingZ<<4)+(i>>4),y);
+   layer.pendingColumn++;columns++;
+   if(layer.pendingColumn==256){
+    int[] old=layer.put(key(layer.pendingX,layer.pendingZ),layer.pending);
+    if(active&&!Arrays.equals(old,layer.pending))revision++;
+    layer.pending=null;
+   }
+  }
+ }
+ public static boolean tick(ClientLevel world){
+  var player=Minecraft.getInstance().player;
+  if(player==null)return false;
+  int y=player.blockPosition().getY(),cx=player.blockPosition().getX()>>4,cz=player.blockPosition().getZ()>>4;
+  boolean newWorld=owner.get()!=world;
+  long tick=world.getGameTime();
+  if(newWorld){
+   LAYERS.clear();TILES=new Layer();slice=Integer.MIN_VALUE;
+   candidateY=Integer.MIN_VALUE;candidateTicks=0;lastSampleTick=Long.MIN_VALUE;
+   prefetchPhase=switchWait=0;travelDirection=1;owner=new WeakReference<>(world);
+  }
+  if(!newWorld&&tick==lastSampleTick)return false;
+  lastSampleTick=tick;
+  if(candidateY!=y){candidateY=y;candidateTicks=1;}
+  else candidateTicks=Math.min(12,candidateTicks+1);
+  boolean grounded=player.onGround();
+  boolean stableGround=grounded&&candidateTicks>=3;
+  boolean stableAir=!grounded&&candidateTicks>=12;
+  boolean largeTravel=slice!=Integer.MIN_VALUE&&Math.abs(y-slice)>=6;
+  boolean changed=newWorld||slice==Integer.MIN_VALUE||
+      (y!=slice&&(stableGround||stableAir||largeTravel));
+  if(slice!=Integer.MIN_VALUE&&y!=slice)travelDirection=y>slice?1:-1;
+  int radius=Math.max(2,Math.min(20,(V178MiniPreferences.requestedCropPixels()+31)/32+2));
+  int count=(radius*2+1)*(radius*2+1);
+  long begin=System.nanoTime(),deadline=begin+BUDGET_NS,activeDeadline=begin+750_000L;
+  if(slice!=Integer.MIN_VALUE)LAYERS.get(slice);
+  if(changed){
+   Layer next=layerAt(y);
+   // A cold target may keep the previous raster for at most three ticks,
+   // then switch even if the loaded terrain is not complete.
+   if(!newWorld&&slice!=Integer.MIN_VALUE&&!next.containsKey(key(cx,cz))
+      &&world.hasChunk(cx,cz)&&switchWait<3){
+    sample(world,next,y,cx,cz,count,tick,deadline,MAX_COLUMNS,MAX_PROBES,false);
+    if(!next.containsKey(key(cx,cz))){switchWait++;return false;}
+    slice=y;TILES=next;switchWait=0;revision++;return true;
+   }
+   slice=y;TILES=next;switchWait=0;revision++;
+  }else switchWait=0;
+  sample(world,TILES,slice,cx,cz,count,tick,activeDeadline,768,192,true);
+  // Alternate the nearest layer in the direction of travel with a full
+  // round-robin across all eight neighbors. Retain their partial work.
+  int phase=prefetchPhase++&15;
+  int offset=(phase&1)==0?travelDirection:
+       ((phase>>>1)/2+1)*(((phase>>>1)&1)==0?travelDirection:-travelDirection);
+  int nextY=slice+offset;
+  if(nextY>=world.getMinY()&&nextY<world.getMinY()+world.getHeight()&&System.nanoTime()<deadline){
+   Layer next=layerAt(nextY);
+   sample(world,next,nextY,cx,cz,count,tick,deadline,256,64,false);
+  }
+  return changed;
+ }
+}
+'''
+# Server validates the virtual list slot and commits to the real cells first.
+anchor="   if(type==ContainerInput.QUICK_MOVE){shiftWithdraw(server,slotId);return;}"
+m=once(m,anchor,'''   if(type==ContainerInput.THROW){
+    if((button!=0&&button!=1)||server.isSpectator()||server.containerMenu!=this
+        ||!getCarried().isEmpty())return;
+    var entry=storage.viewed(slotId);
+    if(entry==null)return;
+    var codec=new dev.obsidiannetwork.platform.MinecraftItemStackCodec(server.level().registryAccess());
+    ItemStack output=codec.recreate(entry.descriptor(),1);
+    int wanted=(int)Math.min(entry.count(),button==0?1:output.getMaxStackSize());
+    if(output.isEmpty()||wanted<=0)return;
+    ItemStack candidate=storage.source.current().copy();
+    var transfer=V176BackpackCells.extract(server.level(),candidate,entry.descriptor(),wanted);
+    long removed=transfer.accepted();
+    if(removed<=0||removed>wanted||!storage.source.save(candidate))return;
+    output.setCount((int)removed);
+    server.drop(output,false);
+    // Keep the frozen descriptor positions but reflect this committed withdrawal.
+    if(storage.xsxShiftLayoutFrozen){
+     int position=storage.page*9+slotId-4;
+     var frozen=new java.util.ArrayList<>(storage.xsxShiftEntries);
+     if(position>=0&&position<frozen.size()){
+      frozen.set(position,new V176BackpackCells.Entry(entry.descriptor(),Math.max(0L,entry.count()-removed)));
+      storage.xsxShiftEntries=java.util.List.copyOf(frozen);
+     }
+    }
+    broadcastChanges();
+    return;
+   }
+'''+anchor)
+m=once(m,"   var entry=viewed(slot);","   var entry=viewed(slot);\n   if(entry!=null&&entry.count()<=0)return ItemStack.EMPTY;")
+# Native THROW packets; the existing Shift snapshot also keeps Ctrl+Drop
+# list positions stable. No per-frame packets or client-owned real items.
+assert s.count("xsxSyncShiftLayout(event.hasShiftDown());")>=2
+s=s.replace("xsxSyncShiftLayout(event.hasShiftDown());",
+            "xsxSyncShiftLayout(event.hasShiftDown()||xsxDropHeld);")
+a=s.index(" @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event){")
+b=s.index(" private void button(int action){",a)
+assert s[a:b].count("keyReleased(")==2 and "super.keyPressed(event)" in s[a:b]
+s=s[:a]+r''' private boolean xsxDropHeld=false;
+ private int xsxDropKey=-1;
+ private final java.util.Set<Integer> xsxDropVisited=new java.util.HashSet<>();
+ private int xsxHoveredListSlot(){
+  var slot=getHoveredSlot();
+  int id=slot==null?-1:menu.slots.indexOf(slot);
+  return id>=4&&id<49?id:-1;
+ }
+ private void xsxDropAt(int id,boolean whole){
+  if(filterEditor||id<4||id>=49||!menu.getCarried().isEmpty()
+     ||menu.getSlot(id).getItem().isEmpty())return;
+  var mc=net.minecraft.client.Minecraft.getInstance();
+  if(mc.screen!=this||mc.gameMode==null||mc.player==null||mc.player.containerMenu!=menu)return;
+  if(whole&&!xsxDropVisited.add(id))return;
+  mc.gameMode.handleContainerInput(menu.containerId,id,whole?1:0,
+      net.minecraft.world.inventory.ContainerInput.THROW,mc.player);
+ }
+ private boolean xsxPhysicalKey(int key){
+  long window=org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+  return window!=0&&key>=0
+    &&org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(window,org.lwjgl.glfw.GLFW.GLFW_FOCUSED)==org.lwjgl.glfw.GLFW.GLFW_TRUE
+    &&org.lwjgl.glfw.GLFW.glfwGetKey(window,key)==org.lwjgl.glfw.GLFW.GLFW_PRESS;
+ }
+ private boolean xsxDropKeysDown(){
+  return xsxPhysicalKey(xsxDropKey)&&
+    (xsxPhysicalKey(org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL)||
+     xsxPhysicalKey(org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL));
+ }
+ private boolean xsxPhysicalShift(){
+  return xsxPhysicalKey(org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT)||
+         xsxPhysicalKey(org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT);
+ }
+ private void xsxEndDrop(boolean shift){
+  if(!xsxDropHeld)return;
+  xsxDropHeld=false;xsxDropKey=-1;xsxDropVisited.clear();
+  xsxSyncShiftLayout(shift);
+ }
+ @Override public void mouseMoved(double mx,double my){
+  super.mouseMoved(mx,my);
+  if(!xsxDropHeld)return;
+  if(!xsxDropKeysDown()){xsxEndDrop(xsxPhysicalShift());return;}
+  double x=mx-getLeftPos(),y=my-getTopPos();
+  if(x>=8&&x<170&&y>=38&&y<128){
+   int col=(int)(x-8)/18,row=(int)(y-38)/18;
+   if((x-8)-col*18<16&&(y-38)-row*18<16)xsxDropAt(4+row*9+col,true);
+  }
+ }
+ @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event){
+  var mc=net.minecraft.client.Minecraft.getInstance();
+  if(!filterEditor&&mc.options.keyDrop.matches(event)){
+   int id=xsxHoveredListSlot();
+   if(event.hasControlDown()){
+    if(!xsxDropHeld){
+     xsxDropHeld=true;xsxDropKey=event.key();xsxDropVisited.clear();
+     xsxSyncShiftLayout(true);
+    }
+    if(id>=4){xsxDropAt(id,true);return true;}
+   }else if(id>=4&&getFocused()!=searchBox){
+    xsxDropAt(id,false);return true;
+   }
+  }
+  xsxSyncShiftLayout(event.hasShiftDown()||xsxDropHeld);
+  return super.keyPressed(event);
+ }
+ @Override public boolean keyReleased(net.minecraft.client.input.KeyEvent event){
+  if(xsxDropHeld&&(event.key()==xsxDropKey||!event.hasControlDown()))
+   xsxEndDrop(event.hasShiftDown());
+  xsxSyncShiftLayout(event.hasShiftDown()||xsxDropHeld);
+  return super.keyReleased(event);
+ }
+'''+s[b:]
+s=once(s,"  super.containerTick();",'''  super.containerTick();
+  if(xsxDropHeld&&!xsxDropKeysDown())xsxEndDrop(xsxPhysicalShift());''')
+# A new scroll/search/filter click during a sweep would invalidate the mapping.
+s=once(s,"  double mx=event.x(),my=event.y(); int button=event.button();",
+"""  if(xsxDropHeld)return true;
+  double mx=event.x(),my=event.y(); int button=event.button();""")
+s=once(s," @Override public boolean mouseScrolled(double mx,double my,double scrollX,double scrollY){",
+""" @Override public boolean mouseScrolled(double mx,double my,double scrollX,double scrollY){
+  if(xsxDropHeld)return true;""")
+assert s.count("public void mouseMoved(")==1
+assert m.index("!storage.source.save(candidate)",m.index("if(type==ContainerInput.THROW)"))<m.index("server.drop(output,false);")
+assert "return size()>9;" in c and "if(active&&!Arrays.equals(old,layer.pending))revision++;" in c
+assert "world.hasChunk(layer.pendingX,layer.pendingZ)" in c
+cave.write_text(c,"utf8")
+menu.write_text(m,"utf8")
+screen.write_text(s,"utf8")
+print("V179_V10_NINE_LAYER_BOUNDED_PREFETCH_AND_REAL_BACKPACK_THROW_PASS")
