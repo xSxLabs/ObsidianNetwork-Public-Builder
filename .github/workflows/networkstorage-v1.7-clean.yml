@@ -372,6 +372,12 @@ jobs:
           echo 'B514_PRIVATE_PATCH_SYNTAX_PASS'
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '25'}
+      - name: Restore pinned Vineflower decompiler
+        id: vineflower_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/xsxlabs/vineflower-1.11.1.jar
+          key: vineflower-official-1.11.1-v1
       # Cache Gradle dependencies; cache/save below runs on red builds too.
       - name: Restore NeoForge Gradle dependencies
         id: v174_gradle_cache
@@ -439,14 +445,25 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_v172_create_dedicated_hotfix.py' -v
           JAR=private/xSxLabs-Network-Storage-0.76.0-rc10.jar
           mkdir -p work/src/main/java work/src/main/resources
-          # B521: keep exact Vineflower 1.11.1 output, but tolerate one Maven CDN returning 404.
-          for host in repo.maven.apache.org repo1.maven.org; do
-            if curl -fL --retry 3 --retry-all-errors --connect-timeout 10 --max-time 90 -o work/vineflower.jar "https://$host/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar" && jar tf work/vineflower.jar >/dev/null 2>&1; then
-              break
-            fi
-          done
-          test -s work/vineflower.jar
-          jar tf work/vineflower.jar >/dev/null
+          # Keep exact Vineflower 1.11.1; official GitHub release avoids Maven 429.
+          vf="$HOME/.cache/xsxlabs/vineflower-1.11.1.jar"
+          mkdir -p "$(dirname "$vf")"
+          if ! jar tf "$vf" >/dev/null 2>&1; then
+            rm -f "$vf"
+            for url in \
+              https://github.com/Vineflower/vineflower/releases/download/1.11.1/vineflower-1.11.1.jar \
+              https://repo.maven.apache.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar \
+              https://repo1.maven.org/maven2/org/vineflower/vineflower/1.11.1/vineflower-1.11.1.jar; do
+              if curl -fL --retry 2 --retry-all-errors --connect-timeout 10 --max-time 90 -o "$vf.tmp" "$url" && jar tf "$vf.tmp" >/dev/null 2>&1; then
+                mv "$vf.tmp" "$vf"
+                break
+              fi
+              rm -f "$vf.tmp"
+            done
+          fi
+          test -s "$vf"
+          jar tf "$vf" >/dev/null
+          cp "$vf" work/vineflower.jar
           java -jar work/vineflower.jar "$JAR" work/decompiled
           cp -a work/decompiled/dev work/src/main/java/
           MASTER="$GITHUB_WORKSPACE/$JAR"; (cd work/src/main/resources && jar xf "$MASTER")
@@ -5277,6 +5294,12 @@ jobs:
             assert sum(n.startswith('data/obsidiannetwork/recipe/refinery/') and n.endswith('_smelting.json') for n in members)==24
            print('V179_ORE_REFINERY_COMPILED_JAR_PASS')
           PY_B508_JAR
+      - name: Save pinned Vineflower decompiler
+        if: always() && steps.vineflower_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/xsxlabs/vineflower-1.11.1.jar
+          key: vineflower-official-1.11.1-v1
       - name: Save NeoForge dependencies even on red builds
         if: always() && steps.v174_gradle_cache.outputs.cache-hit != 'true' && hashFiles('work/build.gradle') != ''
         uses: actions/cache/save@v4
