@@ -129,18 +129,18 @@ s=s[:a]+''' public static boolean acceptsLegacySoil(ItemStack soil){
  private static final List<TagKey<Block>> SOIL_TAGS=List.of(
   plantTag("minecraft","dirt"),plantTag("minecraft","sand"),
   plantTag("minecraft","nylium"),plantTag("c","farmlands"),
-  plantTag("c","dirts"),plantTag("c","sands"),plantTag("c","gravels"),
+  plantTag("c","dirts"),plantTag("c","sands"),
   plantTag("obsidiannetwork","planter/soils"));
+ private static final java.util.Set<String> SOIL_VARIANTS=java.util.Set.of(
+   "mycelium","soul_sand","soul_soil","mud","farmland");
  public static boolean acceptsSoil(ItemStack soil){
   if(soil.isEmpty())return false;
-  if(soil.is(net.minecraft.world.item.Items.WATER_BUCKET))return true;
   if(!(soil.getItem() instanceof BlockItem bi))return false;
   BlockState state=bi.getBlock().defaultBlockState();
   if(acceptsLegacySoil(soil))return true;
   var id=BuiltInRegistries.BLOCK.getKey(bi.getBlock());
   if(id!=null&&"minecraft".equals(id.getNamespace())&&
-     java.util.Set.of("mycelium","soul_sand","soul_soil","mud","clay","gravel",
-        "moss_block","pale_moss_block","farmland").contains(id.getPath()))return true;
+     SOIL_VARIANTS.contains(id.getPath()))return true;
   for(var tag:SOIL_TAGS)if(state.is(tag))return true;
   return false;
  }
@@ -176,7 +176,7 @@ s=p.read_text("utf8")
 change("private static boolean soil(ItemStack s){","private static boolean legacySoil(ItemStack s){")
 change("||NetworkPlanterModCrops.acceptsSoil(s);","||NetworkPlanterModCrops.acceptsLegacySoil(s);")
 change("private static boolean seed(ItemStack s){",
-       '''private static boolean soil(ItemStack s){return legacySoil(s)||NetworkPlanterModCrops.acceptsSoil(s);}
+       '''private static boolean soil(ItemStack s){return NetworkPlanterModCrops.acceptsSoil(s);}
  private Item cachedSoil,cachedSeed;
  private long cachedPairEpoch=Long.MIN_VALUE;
  private boolean cachedPair;
