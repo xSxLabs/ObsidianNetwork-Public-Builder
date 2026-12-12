@@ -5692,3 +5692,5 @@ jobs:
 # Explicit v11 build: consume custom backpack list releases after ordinary cursor pickup.
 
 # Explicit v11 build: four burger variants, furnace cobblestone recovery, iron nugget wrench.
+
+# Explicit user-requested v11 rebuild; existing multiplayer backpack access retained.
