@@ -354,3 +354,63 @@ cave.write_text(c,"utf8")
 menu.write_text(m,"utf8")
 screen.write_text(s,"utf8")
 print("V179_V10_NINE_LAYER_BOUNDED_PREFETCH_AND_REAL_BACKPACK_THROW_PASS")
+
+# Portable Network Tank: use the existing typed block-entity data format,
+# exactly as playerWillDestroy does. removeBlock(false) does not run that
+# player-break drop path; commit the hotbar item only after successful removal.
+import re
+tank=root/"block/NetworkTankBlock.java"
+t=tank.read_text("utf8")
+assert "saveCustomOnly(" in t and "BLOCK_ENTITY_DATA" in t and "TypedEntityData.of(" in t
+open_pattern=r"private\s+InteractionResult\s+open\s*\(\s*Level\s+(\w+)\s*,\s*BlockPos\s+(\w+)\s*,\s*Player\s+(\w+)\s*\)\s*\{"
+hits=list(re.finditer(open_pattern,t))
+assert len(hits)==1,("V179_TANK_OPEN_DRIFT",len(hits))
+match=hits[0]
+w,p,u=match.groups()
+t=t[:match.end()]+f"""
+  if({u}.isShiftKeyDown())return xsxPickupTank({w},{p},{u});
+"""+t[match.end():]
+# Keep normal bucket interactions; sneaking with a held main-hand item
+# must not run fluid transfer before the pickup's empty-hotbar check.
+use_pattern=r"\buseItemOn\s*\(\s*ItemStack\s+\w+\s*,\s*BlockState\s+\w+\s*,\s*Level\s+(\w+)\s*,\s*BlockPos\s+(\w+)\s*,\s*Player\s+(\w+)\s*,\s*InteractionHand\s+(\w+)\s*,\s*BlockHitResult\s+\w+\s*\)\s*\{"
+hits=list(re.finditer(use_pattern,t))
+assert len(hits)==1,("V179_TANK_USE_DRIFT",len(hits))
+match=hits[0]
+w,p,u,hand=match.groups()
+t=t[:match.end()]+f"""
+  if({u}.isShiftKeyDown())return {hand}==InteractionHand.MAIN_HAND
+      ?xsxPickupTank({w},{p},{u}):InteractionResult.PASS;
+"""+t[match.end():]
+end=t.rfind("}")
+assert end>0
+t=t[:end]+r'''
+ // V179_TANK_SELECTED_HOTBAR_PICKUP: server owns all mutations.
+ public static InteractionResult xsxPickupTank(Level world,BlockPos pos,Player player){
+  if(world.isClientSide())return InteractionResult.SUCCESS;
+  if(!(world instanceof net.minecraft.server.level.ServerLevel serverWorld)
+     ||!(player instanceof net.minecraft.server.level.ServerPlayer server)
+     ||server.isSpectator()
+     ||!dev.obsidiannetwork.claims.V178Claims.mayModify(serverWorld,pos,server.getUUID())
+     ||!(world.getBlockEntity(pos) instanceof NetworkTankBlockEntity tank))
+   return InteractionResult.FAIL;
+  var inventory=server.getInventory();
+  int selected=inventory.getSelectedSlot();
+  if(!net.minecraft.world.entity.player.Inventory.isHotbarSlot(selected)
+     ||!inventory.getItem(selected).isEmpty())return InteractionResult.FAIL;
+  var block=world.getBlockState(pos).getBlock();
+  if(!(block instanceof NetworkTankBlock))return InteractionResult.FAIL;
+  ItemStack original=new ItemStack(block.asItem());
+  if(original.isEmpty())return InteractionResult.FAIL;
+  original.set(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA,
+   net.minecraft.world.item.component.TypedEntityData.of(
+    dev.obsidiannetwork.registry.ModBlockEntities.NETWORK_TANK.get(),
+    tank.saveCustomOnly(world.registryAccess())));
+  if(!world.removeBlock(pos,false))return InteractionResult.FAIL;
+  inventory.setItem(selected,original);
+  inventory.setChanged();
+  return InteractionResult.SUCCESS;
+ }
+'''+t[end:]
+assert t.count("xsxPickupTank(")==3
+tank.write_text(t,"utf8")
+print("V179_TANK_SELECTED_HOTBAR_TYPED_DATA_PICKUP_PASS")
