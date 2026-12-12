@@ -201,3 +201,38 @@ edit(screen,"super.containerTick();","""super.containerTick();
   int s=menu.sortEnabled()?1:0;
   if(sort!=null&&s!=lastSort){lastSort=s;sort.setMessage(Component.literal(s==1?"SORT ON":"SORT OFF"));}""")
 print("V179_REFINERY_FURNACE_PERSISTENT_SORT_INPUT_LANES_PASS")
+
+# Burger: two Baked Bread (10 hunger, 12 saturation each) and one
+# Grilled Steak (16 hunger, 25.6 saturation). FoodProperties multiplies
+# nutrition * 2 * saturationModifier; retain the actual additive total.
+anchor="   public static final DeferredItem<net.minecraft.world.item.Item> V179_BAKED_BREAD ="
+edit("ObsidianNetwork.java",anchor,'''   public static final DeferredItem<net.minecraft.world.item.Item> V179_BURGER =
+     ITEMS.registerSimpleItem("burger",props->props.stacksTo(64).food(
+       new net.minecraft.world.food.FoodProperties.Builder().nutrition(36).saturationModifier(49.6F/72F).build()));
+'''+anchor)
+tab="            output.accept((ItemLike)V179_BAKED_BREAD.get());"
+edit("ObsidianNetwork.java",tab,tab+"\n            output.accept((ItemLike)V179_BURGER.get());")
+put(A/"models/item/burger.json",{"parent":"minecraft:item/generated","textures":{"layer0":"obsidiannetwork:item/burger"}})
+put(A/"items/burger.json",{"model":{"type":"minecraft:model","model":"obsidiannetwork:item/burger"}})
+put(R/"data/obsidiannetwork/recipe/burger.json",{"type":"minecraft:crafting_shapeless","category":"misc",
+    "ingredients":["obsidiannetwork:baked_bread","obsidiannetwork:baked_bread","obsidiannetwork:grilled_steak"],
+    "result":{"id":"obsidiannetwork:burger","count":1}})
+for locale in ("en_us","de_de"):
+    p=A/"lang"/(locale+".json");v=json.loads(p.read_text("utf8"));v["item.obsidiannetwork.burger"]="Burger";put(p,v)
+# Static 16px sprite: toasted golden top and bottom bread, thick grilled steak.
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+d.polygon([(1,6),(1,5),(3,3),(5,2),(10,2),(13,3),(14,5),(14,6),(13,7),(2,7)],fill="#66351e")
+d.polygon([(2,5),(4,3),(11,3),(13,5),(13,6),(2,6)],fill="#d59343")
+d.line([(4,3),(10,3),(12,4)],fill="#f6cb79")
+d.line([(3,6),(12,6)],fill="#b86b30")
+for xy in [(5,4),(8,3),(10,5),(6,5),(12,4)]:d.point(xy,fill="#ffe0a2")
+d.polygon([(1,7),(3,6),(12,6),(14,7),(14,9),(12,10),(3,10),(1,9)],fill="#54251b")
+d.line([(2,7),(13,7)],fill="#a75c39")
+d.line([(2,8),(13,8)],fill="#843b25")
+for x in (3,7,11):d.line([(x,7),(x+1,9)],fill="#4c2219")
+d.polygon([(1,10),(3,9),(12,9),(14,10),(14,12),(12,13),(3,13),(1,12)],fill="#69361f")
+d.polygon([(2,10),(13,10),(13,12),(11,12),(4,12),(2,11)],fill="#d38c40")
+d.line([(3,10),(12,10)],fill="#f3bc68")
+d.line([(4,12),(11,12)],fill="#ad5928")
+im.save(A/"textures/item/burger.png")
+print("V179_BURGER_2_BREAD_1_STEAK_ADDITIVE_FOOD_ASSETS_PASS")
