@@ -335,3 +335,14 @@ source=source[:pos]+r'''
 assert source.count("xsxV179ReverseIngredient(")==2
 p.write_text(source,"utf8")
 print("V179_FURNACE_COBBLESTONE_REVERSE_PASS")
+
+# Network Wrench: preserve shape and three iron ingots, exchange exactly
+# two amethyst shards for two iron nuggets (verified against v10 jar).
+path=recipe_root/"network_wrench.json"
+recipe=json.loads(path.read_text("utf8"))
+assert recipe["type"]=="minecraft:crafting_shaped" and recipe["pattern"]==[" II"," AI","A  "]
+assert recipe["key"]=={"I":"minecraft:iron_ingot","A":"minecraft:amethyst_shard"}
+assert recipe["result"]=={"id":"obsidiannetwork:network_wrench","count":1}
+recipe["key"]["A"]="minecraft:iron_nugget"
+put(path,recipe)
+print("V179_NETWORK_WRENCH_IRON_NUGGETS_PASS")
