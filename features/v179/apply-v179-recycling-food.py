@@ -103,14 +103,32 @@ be="refinery/V179OreRefineryBE.java"
 edit(be,"private int energy,redstone,inputMask,cursor;",
 """private int energy,redstone,inputMask,cursor;
  private boolean sortEnabled,sortDirty=true;
+ private long sortNextCheck=Long.MIN_VALUE;
+ private final ItemStack[] sortObserved=new ItemStack[18];
+ private boolean sortInventoryChanged(){
+  for(int i=0;i<18;i++)if(sortObserved[i]==null||!ItemStack.matches(sortObserved[i],stacks[i]))return true;
+  return false;
+ }
+ private void rememberSortedInventory(){
+  for(int i=0;i<18;i++)if(sortObserved[i]==null||!ItemStack.matches(sortObserved[i],stacks[i]))
+   sortObserved[i]=stacks[i].copy();
+ }
  public boolean sortEnabled(){return sortEnabled;}
- public void toggleSort(){sortEnabled=!sortEnabled;sortDirty=true;setChanged();}
+ public void toggleSort(){sortEnabled=!sortEnabled;sortDirty=true;sortNextCheck=Long.MIN_VALUE;setChanged();}
  // Preserve existing lane identities/progress; allocate only empty lanes
  // whose output is empty. Never modify output, upgrades, or energy.
- private void sortInputs(){
-  if(!sortEnabled||!sortDirty)return;
+ private void sortInputs(ServerLevel world){
+  if(!sortEnabled)return;
+  long now=world.getGameTime();
+  // Committed edits are serviced on the next tick. The cheap periodic
+  // comparison also detects in-place changes by other inventory handlers.
+  if(!sortDirty){
+   if(now<sortNextCheck)return;
+   if(!sortInventoryChanged()){sortNextCheck=now+5;return;}
+  }
+  sortNextCheck=now+5;
   sortDirty=false;
-  if(inputMask==0)return;
+  if(inputMask==0){rebuildInventoryHints();sortDirty=false;if(inputMask==0){rememberSortedInventory();return;}}
   ItemStack[] types=new ItemStack[9];
   int[] totals=new int[9],lanes=new int[9],group=new int[9];
   Arrays.fill(group,-1);
@@ -123,11 +141,18 @@ edit(be,"private int energy,redstone,inputMask,cursor;",
    if(g==groups){types[g]=stack.copyWithCount(1);groups++;}
    group[i]=g;totals[g]+=stack.getCount();lanes[g]++;
   }
+  ItemStack[] products=new ItemStack[groups];
   for(int i=0;i<9;i++){
-   if(group[i]>=0||!stacks[i+9].isEmpty())continue;
+   if(group[i]>=0)continue;
    int best=-1;
    for(int g=0;g<groups;g++){
     if(totals[g]<=lanes[g])continue;
+    // Existing output is not a reason to disable a processing lane if
+    // the next product matches and there is still space for it.
+    if(!stacks[i+9].isEmpty()){
+     if(products[g]==null)products[g]=resolve(world,types[g]);
+     if(products[g].isEmpty()||!hasOutputRoom(i,products[g]))continue;
+    }
     if(best<0||totals[g]*lanes[best]>totals[best]*lanes[g])best=g;
    }
    if(best>=0){group[i]=best;lanes[best]++;}
@@ -144,11 +169,12 @@ edit(be,"private int energy,redstone,inputMask,cursor;",
    inventoryChanged(i);changed=true;
   }
   sortDirty=false;
+  rememberSortedInventory();
   if(changed)setChanged();
  }""")
 edit(be,"private void inventoryChanged(int i){","private void inventoryChanged(int i){\n  if(i<18)sortDirty=true;")
 edit(be,"if(!(level instanceof ServerLevel world))return;\n  if(be.inputMask==0)",
-     "if(!(level instanceof ServerLevel world))return;\n  be.sortInputs();\n  if(be.inputMask==0)")
+     "if(!(level instanceof ServerLevel world))return;\n  be.sortInputs(world);\n  if(be.inputMask==0)")
 edit(be,'super.saveAdditional(out);out.putInt("refineryEnergy",energy);',
      'super.saveAdditional(out);out.putInt("refinerySort",sortEnabled?1:0);out.putInt("refineryEnergy",energy);')
 edit(be,'super.loadAdditional(in);\n  energy=',
