@@ -218,7 +218,7 @@ put(R/"data/obsidiannetwork/recipe/burger.json",{"type":"minecraft:crafting_shap
     "ingredients":["obsidiannetwork:baked_bread","obsidiannetwork:baked_bread","obsidiannetwork:grilled_steak"],
     "result":{"id":"obsidiannetwork:burger","count":1}})
 for locale in ("en_us","de_de"):
-    p=A/"lang"/(locale+".json");v=json.loads(p.read_text("utf8"));v["item.obsidiannetwork.burger"]="Burger";put(p,v)
+    p=A/"lang"/(locale+".json");v=json.loads(p.read_text("utf8"));v["item.obsidiannetwork.burger"]="Beef Burger";put(p,v)
 # Static 16px sprite: toasted golden top and bottom bread, thick grilled steak.
 im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
 d.polygon([(1,6),(1,5),(3,3),(5,2),(10,2),(13,3),(14,5),(14,6),(13,7),(2,7)],fill="#66351e")
@@ -236,3 +236,71 @@ d.line([(3,10),(12,10)],fill="#f3bc68")
 d.line([(4,12),(11,12)],fill="#ad5928")
 im.save(A/"textures/item/burger.png")
 print("V179_BURGER_2_BREAD_1_STEAK_ADDITIVE_FOOD_ASSETS_PASS")
+
+# Preserve the original burger registry ID for existing test worlds.
+# New meat items are ordinary furnace recipes, shared with Electric Furnace.
+# Cod and salmon converge to a single Grilled Fish item.
+from decimal import Decimal
+meats=[
+ ("grilled_porkchop","Grilled Porkchop",("cooked_porkchop",),16,"0.8","porkchop_burger","Porkchop Burger"),
+ ("grilled_chicken","Grilled Chicken",("cooked_chicken",),12,"0.6","chicken_burger","Chicken Burger"),
+ ("grilled_fish","Grilled Fish",("cooked_cod","cooked_salmon"),12,"0.8","fish_burger","Fish Burger"),
+]
+def register_food(name,label,nutrition,modifier):
+    field="V179_"+name.upper()
+    edit("ObsidianNetwork.java",anchor,f'''   public static final DeferredItem<net.minecraft.world.item.Item> {field} =
+     ITEMS.registerSimpleItem("{name}",props->props.stacksTo(64).food(
+       new net.minecraft.world.food.FoodProperties.Builder().nutrition({nutrition}).saturationModifier({modifier}).build()));
+'''+anchor)
+    edit("ObsidianNetwork.java",tab,tab+"\n            output.accept((ItemLike)"+field+".get());")
+    put(A/"models/item"/(name+".json"),{"parent":"minecraft:item/generated","textures":{"layer0":"obsidiannetwork:item/"+name}})
+    put(A/"items"/(name+".json"),{"model":{"type":"minecraft:model","model":"obsidiannetwork:item/"+name}})
+    for locale in ("en_us","de_de"):
+        p=A/"lang"/(locale+".json");v=json.loads(p.read_text("utf8"));v["item.obsidiannetwork."+name]=label;put(p,v)
+for meat,label,ingredients,nutrition,modifier,burger,burger_label in meats:
+    register_food(meat,label,nutrition,modifier+"F")
+    total=nutrition+20
+    saturation=Decimal(24)+2*nutrition*Decimal(modifier)
+    register_food(burger,burger_label,total,f"{saturation}F/{2*total}F")
+    for ingredient in ingredients:
+        recipe_name=meat+"_smelting" if len(ingredients)==1 else meat+"_from_"+ingredient
+        put(recipe_root/(recipe_name+".json"),{"type":"minecraft:smelting","category":"food","ingredient":"minecraft:"+ingredient,"result":"obsidiannetwork:"+meat,"experience":0.1,"cookingtime":200})
+    put(recipe_root/(burger+".json"),{"type":"minecraft:crafting_shapeless","category":"misc",
+        "ingredients":["obsidiannetwork:baked_bread","obsidiannetwork:baked_bread","obsidiannetwork:"+meat],
+        "result":{"id":"obsidiannetwork:"+burger,"count":1}})
+# Different 16x16 icons, with separate silhouettes and filling colors.
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+d.polygon([(2,4),(6,2),(11,2),(14,5),(15,9),(12,13),(8,14),(5,11),(2,11),(0,8)],fill="#633328")
+d.polygon([(2,5),(6,3),(11,3),(13,5),(14,9),(11,12),(8,13),(5,10),(2,10),(1,8)],fill="#d18b6a")
+d.line([(2,5),(6,3),(11,3),(13,5)],fill="#f5c49a",width=2)
+for x,y in [(4,5),(7,4),(10,4)]:d.line([(x,y),(x+3,y+5)],fill="#985039",width=1)
+d.line([(7,12),(10,12),(13,9)],fill="#a85b43")
+im.save(A/"textures/item/grilled_porkchop.png")
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+d.polygon([(2,13),(1,11),(3,9),(5,10),(7,7),(8,3),(11,1),(14,2),(15,5),(13,8),(9,10),(6,11),(5,14),(3,15)],fill="#683719")
+d.polygon([(3,13),(2,11),(4,10),(5,11),(8,8),(9,4),(11,2),(13,3),(14,5),(12,7),(9,9),(6,10),(4,14)],fill="#dc9b48")
+d.line([(3,12),(5,11),(7,9)],fill="#f4d3a1",width=2)
+d.line([(9,4),(11,3),(13,4)],fill="#ffd387")
+d.line([(10,5),(12,6)],fill="#985025")
+im.save(A/"textures/item/grilled_chicken.png")
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+d.polygon([(0,4),(4,6),(7,3),(11,3),(15,6),(15,9),(12,12),(8,12),(4,9),(0,12),(1,8)],fill="#503b2d")
+d.polygon([(1,5),(4,7),(8,4),(11,4),(14,6),(14,9),(11,11),(8,11),(4,8),(1,11),(2,8)],fill="#c99868")
+d.line([(7,5),(10,4),(13,6)],fill="#f7d3a0")
+d.line([(7,6),(9,10)],fill="#92623d")
+d.line([(10,6),(11,10)],fill="#92623d")
+d.point((13,7),fill="#3c2c24")
+im.save(A/"textures/item/grilled_fish.png")
+for burger,colors in (
+ ("porkchop_burger",("#783c29","#d28b68","#bd7655","#945038")),
+ ("chicken_burger",("#8b4a23","#e5b469","#c59147","#a16b32")),
+ ("fish_burger",("#66503b","#e3c79a","#c6aa7d","#8b7959")),
+):
+    im=Image.open(A/"textures/item/burger.png").convert("RGBA")
+    d=ImageDraw.Draw(im)
+    d.polygon([(1,7),(3,6),(12,6),(14,7),(14,9),(12,10),(3,10),(1,9)],fill=colors[0])
+    d.line([(2,7),(13,7)],fill=colors[1])
+    d.line([(2,8),(13,8)],fill=colors[2])
+    for x in (3,7,11):d.line([(x,7),(x+1,9)],fill=colors[3])
+    im.save(A/"textures/item"/(burger+".png"))
+print("V179_FOUR_BURGER_VARIANTS_AND_GRILLED_MEATS_PASS")
