@@ -5657,3 +5657,5 @@ jobs:
 # v179-v8: validate foliage-aware AUTO, lossless reverse recipes, and cached mob heads.
 
 # v179-v9: supersede 1994; validate copper starter recipes and shared machine SORT.
+
+# Explicit v10 build: real backpack Q/CTRL+Q withdrawal, strict planter input slots and adjacent cave cache.
