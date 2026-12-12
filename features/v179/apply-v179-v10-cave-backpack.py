@@ -318,6 +318,38 @@ assert s.count("private long xsxLastSearchPacketTick=Long.MIN_VALUE;")==1
 assert m.index("!storage.source.save(candidate)",m.index("if(type==ContainerInput.THROW)"))<m.index("server.drop(output,false);")
 assert "return size()>9;" in c and "if(active&&!Arrays.equals(old,layer.pending))revision++;" in c
 assert "world.hasChunk(layer.pendingX,layer.pendingZ)" in c
+# Replaced vanilla Slot instances must retain their protocol index. Without
+# this, their default index is 0 (magnet), including vanilla release handling.
+def repair_slot_indices(src,needle):
+    a=src.index(needle)
+    b=src.index("});",a)+3
+    return src[:b]+"\n   "+("this.menu." if needle.startswith("this.menu.") else "")+"slots.get(i).index=i;"+src[b:]
+m=repair_slot_indices(m,"slots.set(i,new Slot(storage,i,sx,sy){")
+s=repair_slot_indices(s,"this.menu.slots.set(i,new net.minecraft.world.inventory.Slot(")
+# Module removal is explicit pickup only. Virtual list operations cannot
+# perform vanilla drag/quick-move/throw/pickup-all on the module container.
+m=once(m,"  // Only actual detached side-slot clicks may touch module 0..3.",
+"""  if(slotId>=0&&slotId<4&&type!=ContainerInput.PICKUP)return;
+  if(slotId>=49&&slotId<54)return;
+  // Only actual detached side-slot clicks may touch module 0..3.""")
+s=once(s," private boolean xsxDropHeld=false;"," private boolean xsxDropHeld=false;\n private boolean xsxListGesture=false;")
+s=once(s,"  if(!event.hasShiftDown() || button!=0)xsxShiftVisited.clear();",
+"""  xsxListGesture=false;
+  if(!event.hasShiftDown() || button!=0)xsxShiftVisited.clear();""")
+s=once(s,"    if(id>=4&&id<49)xsxShiftVisited.add(id);",
+"""    if(id>=4&&id<49){xsxListGesture=true;xsxShiftVisited.add(id);}""")
+s=once(s,"     int id=4+row*9+col;\n     var game=",
+"""     int id=4+row*9+col;
+     xsxListGesture=true;
+     var game=""")
+s=once(s,"  return super.mouseDragged(event,dx,dy);",
+"""  if(xsxListGesture)return true;
+  return super.mouseDragged(event,dx,dy);""")
+s=once(s,"  return super.mouseReleased(event);",
+"""  if(xsxListGesture){xsxListGesture=false;return true;}
+  return super.mouseReleased(event);""")
+assert "slots.get(i).index=i;" in m and "this.menu.slots.get(i).index=i;" in s
+assert "if(xsxListGesture)return true;" in s
 cave.write_text(c,"utf8")
 menu.write_text(m,"utf8")
 screen.write_text(s,"utf8")
