@@ -275,6 +275,35 @@ public final class V179RefineryGameTests {
     monitor.program(ItemStack.EMPTY);
     if(!monitor.sample().isEmpty())throw new IllegalStateException("monitor reset");
     System.out.println("V179_STANDALONE_CRAFTER_CONSERVATION_PASS");
+    // Both shared machines: automatic balance on multiple insertions without
+    // touching the toggle again. Existing compatible products stay untouched.
+    for(boolean electric:new boolean[]{false,true}){
+     var machineBlock=electric?ObsidianNetwork.V179_ELECTRIC_FURNACE.get():ObsidianNetwork.V179_ORE_REFINERY.get();
+     w.setBlock(p,machineBlock.defaultBlockState(),3);
+     var sorted=(V179OreRefineryBE)w.getBlockEntity(p);
+     for(int i=0;i<19;i++)sorted.setItem(i,ItemStack.EMPTY);
+     if(sorted.sortEnabled())sorted.toggleSort();
+     var input=electric?Items.RAW_IRON:Items.COBBLESTONE;
+     var product=electric?Items.IRON_INGOT:Items.GRAVEL;
+     for(int i=9;i<18;i++)sorted.setItem(i,new ItemStack(product,1));
+     sorted.setItem(0,new ItemStack(input,18));
+     sorted.toggleSort();
+     V179OreRefineryBE.tick(w,p,w.getBlockState(p),sorted);
+     for(int i=0;i<9;i++)if(sorted.getItem(i).getCount()!=2)throw new IllegalStateException("SORT first balance "+electric+" "+i);
+     var itemPort=w.getCapability(Capabilities.Item.BLOCK,p,Direction.NORTH);
+     try(var tx=Transaction.openRoot()){
+      if(itemPort.insert(ItemResource.of(new ItemStack(input)),9,tx)!=9)throw new IllegalStateException("SORT refill");
+      tx.commit();
+     }
+     V179OreRefineryBE.tick(w,p,w.getBlockState(p),sorted);
+     for(int i=0;i<9;i++)if(sorted.getItem(i).getCount()!=3||sorted.getItem(i+9).getCount()!=1)throw new IllegalStateException("SORT continuous balance "+electric+" "+i);
+     sorted.toggleSort();
+     for(int i=0;i<9;i++)sorted.setItem(i,ItemStack.EMPTY);
+     sorted.setItem(0,new ItemStack(input,18));
+     V179OreRefineryBE.tick(w,p,w.getBlockState(p),sorted);
+     if(sorted.getItem(0).getCount()!=18||!sorted.getItem(1).isEmpty())throw new IllegalStateException("SORT OFF moved items "+electric);
+    }
+    System.out.println("V179_REAL_BOTH_MACHINE_CONTINUOUS_SORT_PASS");
    }).thenSucceed();
   }
  }
