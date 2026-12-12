@@ -350,6 +350,18 @@ s=once(s,"  return super.mouseReleased(event);",
   return super.mouseReleased(event);""")
 assert "slots.get(i).index=i;" in m and "this.menu.slots.get(i).index=i;" in s
 assert "if(xsxListGesture)return true;" in s
+# v11: custom list mouse presses already send their complete transaction.
+# With corrected native slot indices, forwarding a normal release to
+# ContainerScreen can send another PICKUP for that same real list index.
+# This returns the just-withdrawn cursor stack to storage. Own the complete
+# gesture for both ordinary buttons as well as Shift-Drag.
+s=once(s,"    int entry=row*9+col;",
+"""    int entry=row*9+col;
+    xsxListGesture=true;""")
+# Guard against a later change reintroducing native release for this gesture.
+assert s.index("xsxListGesture=true;",s.index("int entry=row*9+col;")) < s.index("boolean shifting=event.hasShiftDown();")
+assert "if(xsxListGesture){xsxListGesture=false;return true;}" in s
+print("V179_V11_BACKPACK_NORMAL_CURSOR_PICKUP_SINGLE_GESTURE_PASS")
 cave.write_text(c,"utf8")
 menu.write_text(m,"utf8")
 screen.write_text(s,"utf8")
