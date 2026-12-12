@@ -5690,3 +5690,5 @@ jobs:
 # Explicit v10 build: additive Burger recipe and all previous fixes.
 
 # Explicit v11 build: consume custom backpack list releases after ordinary cursor pickup.
+
+# Explicit v11 build: four burger variants, furnace cobblestone recovery, iron nugget wrench.
