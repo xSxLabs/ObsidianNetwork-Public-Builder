@@ -147,12 +147,31 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   data=z.read(j+cls+".class")
   for marker in markers:assert marker.encode() in data,(cls,marker)
  print("V179_SHARED_MACHINE_SORT_FINAL_JAR_PASS")
- assert en["item.obsidiannetwork.burger"]==de["item.obsidiannetwork.burger"]=="Burger"
+ assert en["item.obsidiannetwork.burger"]==de["item.obsidiannetwork.burger"]=="Beef Burger"
  assert json.loads(z.read(d+"recipe/burger.json"))=={"type":"minecraft:crafting_shapeless","category":"misc","ingredients":["obsidiannetwork:baked_bread","obsidiannetwork:baked_bread","obsidiannetwork:grilled_steak"],"result":{"id":"obsidiannetwork:burger","count":1}}
  assert json.loads(z.read(a+"items/burger.json"))["model"]["model"]=="obsidiannetwork:item/burger"
  assert json.loads(z.read(a+"models/item/burger.json"))["textures"]["layer0"]=="obsidiannetwork:item/burger"
  with Image.open(io.BytesIO(z.read(a+"textures/item/burger.png"))) as im:
   assert im.size==(16,16) and im.convert("RGBA").getchannel("A").getextrema()==(0,255)
  assert b"V179_BURGER" in z.read(j+"ObsidianNetwork.class")
+ for meat,label,ingredients,burger,burger_label in (
+  ("grilled_porkchop","Grilled Porkchop",("cooked_porkchop",),"porkchop_burger","Porkchop Burger"),
+  ("grilled_chicken","Grilled Chicken",("cooked_chicken",),"chicken_burger","Chicken Burger"),
+  ("grilled_fish","Grilled Fish",("cooked_cod","cooked_salmon"),"fish_burger","Fish Burger"),
+ ):
+  for name,display in ((meat,label),(burger,burger_label)):
+   assert en["item.obsidiannetwork."+name]==de["item.obsidiannetwork."+name]==display
+   assert ("V179_"+name.upper()).encode() in z.read(j+"ObsidianNetwork.class")
+   assert json.loads(z.read(a+"items/"+name+".json"))["model"]["model"]=="obsidiannetwork:item/"+name
+   assert json.loads(z.read(a+"models/item/"+name+".json"))["textures"]["layer0"]=="obsidiannetwork:item/"+name
+   with Image.open(io.BytesIO(z.read(a+"textures/item/"+name+".png"))) as im:
+    assert im.size==(16,16) and im.convert("RGBA").getchannel("A").getextrema()==(0,255)
+  for ingredient in ingredients:
+   recipe_name=meat+"_smelting" if len(ingredients)==1 else meat+"_from_"+ingredient
+   rec=json.loads(z.read(d+"recipe/"+recipe_name+".json"))
+   assert rec["type"]=="minecraft:smelting" and rec["ingredient"]=="minecraft:"+ingredient and rec["result"]=="obsidiannetwork:"+meat
+  assert json.loads(z.read(d+"recipe/"+burger+".json"))=={"type":"minecraft:crafting_shapeless","category":"misc","ingredients":["obsidiannetwork:baked_bread","obsidiannetwork:baked_bread","obsidiannetwork:"+meat],"result":{"id":"obsidiannetwork:"+burger,"count":1}}
+ assert len({z.read(a+"textures/item/"+name+".png") for name in ("burger","porkchop_burger","chicken_burger","fish_burger")})==4
+ print("V179_FOUR_BURGER_VARIANTS_FINAL_JAR_PASS")
  print("V179_BURGER_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
