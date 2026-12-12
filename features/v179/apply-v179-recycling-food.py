@@ -304,3 +304,34 @@ for burger,colors in (
     for x in (3,7,11):d.line([(x,7),(x+1,9)],fill=colors[3])
     im.save(A/"textures/item"/(burger+".png"))
 print("V179_FOUR_BURGER_VARIANTS_AND_GRILLED_MEATS_PASS")
+
+# Furnace deconstruction: prefer cobblestone only when the actual crafting
+# ingredient accepts it. Retain reverse recipe validation, counts and costs.
+# Applies to preview, single and Shift batch through the shared base plan.
+import re
+p=J/"menu/DeconstructionTerminalMenu.java"
+source=p.read_text("utf8")
+signature=re.search(r"\bcomputeBasePlan\s*\(\s*(?:[\w.]+\.)?ServerLevel\s+\w+\s*,\s*(?:[\w.]+\.)?ItemStack\s+(\w+)\s*\)\s*\{",source)
+assert signature is not None,"V179_FURNACE_REVERSE_PLAN_DRIFT"
+start=signature.end()
+# The existing method uses exactly one cheapest(ingredient) call.
+match=re.search(r"\bcheapest\(\s*([^();]+?)\s*\)",source[start:])
+assert match is not None and match.start()<12000,"V179_FURNACE_REVERSE_INGREDIENT_DRIFT"
+expr=match.group(1)
+before=source[start:start+match.start()]
+assert "ingredients3x3(" in before and "xsxDeclaredResult(" in before
+source=source[:start+match.start()]+f"xsxV179ReverseIngredient({signature.group(1)}, {expr})"+source[start+match.end():]
+pos=source.rfind("}")
+source=source[:pos]+r'''
+ // V179_FURNACE_COBBLESTONE_REVERSE: no changes to any other recipe.
+ private static ItemStack xsxV179ReverseIngredient(ItemStack input,net.minecraft.world.item.crafting.Ingredient ingredient){
+  if(input.is(net.minecraft.world.item.Items.FURNACE)){
+   ItemStack cobble=new ItemStack(net.minecraft.world.item.Items.COBBLESTONE);
+   if(ingredient.test(cobble))return cobble;
+  }
+  return cheapest(ingredient);
+ }
+'''+source[pos:]
+assert source.count("xsxV179ReverseIngredient(")==2
+p.write_text(source,"utf8")
+print("V179_FURNACE_COBBLESTONE_REVERSE_PASS")
