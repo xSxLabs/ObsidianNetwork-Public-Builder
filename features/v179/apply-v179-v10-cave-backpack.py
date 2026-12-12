@@ -26,7 +26,11 @@ c=once(c,"new LinkedHashMap<>(4,.75f,true){","new LinkedHashMap<>(12,.75f,true){
 c=once(c,"return size()>2;","return size()>9;")
 c=once(c,"private static int slice=Integer.MIN_VALUE,revision,cursor,refresh,centerX,centerZ;",
 """private static int slice=Integer.MIN_VALUE,revision,prefetchPhase,switchWait;
- private static int travelDirection=1;""")
+ private static int travelDirection=-1;
+ private static int observedY=Integer.MIN_VALUE;
+ // Always service both immediate neighbors; favor descent even while idle.
+ private static final int[] PREFETCH_DOWN={-1,1,-1,-2,1,-3,2,-4,-1,1,-2,3,-3,2,-4,4};
+ private static final int[] PREFETCH_UP={1,-1,1,2,-1,-2,3,-3,1,-1,2,-2,4,-4,3,-3};""")
 c=once(c," private static int pendingX,pendingZ,pendingColumn;\n private static int[] pending;\n","")
 c=once(c,"private static int color(ClientLevel world,int x,int z){","private static int color(ClientLevel world,int x,int z,int sampleY){")
 a=c.index("private static int color(")
@@ -40,6 +44,13 @@ c=c[:a]+r''' private static boolean start(ClientLevel w,Layer layer,int x,int z,
   layer.pending=new int[256];layer.pendingX=x;layer.pendingZ=z;layer.pendingColumn=0;return true;
  }
  private static Layer layerAt(int y){return LAYERS.computeIfAbsent(y,k->new Layer());}
+ private static boolean visibleReady(Layer layer,int x,int z,int crop){
+  int left=x-crop/2,top=z-crop/2;
+  for(int cz=top>>4;cz<=((top+crop-1)>>4);cz++)
+   for(int cx=left>>4;cx<=((left+crop-1)>>4);cx++)
+    if(!layer.containsKey(key(cx,cz)))return false;
+  return true;
+ }
  // Never read live ClientLevel from a worker. Active and background
  // layers share the original 1.2ms target; background cannot dirty the GPU raster.
  private static void sample(ClientLevel world,Layer layer,int y,int cx,int cz,int count,
@@ -90,7 +101,7 @@ c=c[:a]+r''' private static boolean start(ClientLevel w,Layer layer,int x,int z,
   if(newWorld){
    LAYERS.clear();TILES=new Layer();slice=Integer.MIN_VALUE;
    candidateY=Integer.MIN_VALUE;candidateTicks=0;lastSampleTick=Long.MIN_VALUE;
-   prefetchPhase=switchWait=0;travelDirection=1;owner=new WeakReference<>(world);
+   prefetchPhase=switchWait=0;travelDirection=-1;observedY=Integer.MIN_VALUE;owner=new WeakReference<>(world);
   }
   if(!newWorld&&tick==lastSampleTick)return false;
   lastSampleTick=tick;
@@ -102,10 +113,18 @@ c=c[:a]+r''' private static boolean start(ClientLevel w,Layer layer,int x,int z,
   boolean largeTravel=slice!=Integer.MIN_VALUE&&Math.abs(y-slice)>=6;
   boolean changed=newWorld||slice==Integer.MIN_VALUE||
       (y!=slice&&(stableGround||stableAir||largeTravel));
-  if(slice!=Integer.MIN_VALUE&&y!=slice)travelDirection=y>slice?1:-1;
+  // Do not let a normal jump change descent prediction. Descending or
+  // climbing grounded steps update the direction; idle starts with down.
+  if(observedY!=Integer.MIN_VALUE&&y!=observedY&&(grounded||y<observedY||largeTravel))
+   travelDirection=y>observedY?1:-1;
+  observedY=y;
   int radius=Math.max(2,Math.min(20,(V178MiniPreferences.requestedCropPixels()+31)/32+2));
   int count=(radius*2+1)*(radius*2+1);
-  long begin=System.nanoTime(),deadline=begin+BUDGET_NS,activeDeadline=begin+750_000L;
+  long begin=System.nanoTime(),deadline=begin+BUDGET_NS;
+  // Reserve more of the existing budget for nearby layers when the
+  // visible active crop is already available. Never increase total work.
+  long activeDeadline=begin+(visibleReady(TILES,player.blockPosition().getX(),
+        player.blockPosition().getZ(),V178MiniPreferences.requestedCropPixels())?400_000L:750_000L);
   if(slice!=Integer.MIN_VALUE)LAYERS.get(slice);
   if(changed){
    Layer next=layerAt(y);
@@ -118,22 +137,40 @@ c=c[:a]+r''' private static boolean start(ClientLevel w,Layer layer,int x,int z,
     slice=y;TILES=next;switchWait=0;revision++;return true;
    }
    slice=y;TILES=next;switchWait=0;revision++;
+   // A shaft may have just been excavated since the prefetched sample.
+   TILES.lastRefresh=Long.MIN_VALUE;TILES.refresh=0;
   }else switchWait=0;
-  sample(world,TILES,slice,cx,cz,count,tick,activeDeadline,768,192,true);
-  // Alternate the nearest layer in the direction of travel with a full
-  // round-robin across all eight neighbors. Retain their partial work.
+  sample(world,TILES,slice,cx,cz,count,tick,activeDeadline,512,128,true);
+  // Prefetch the current player's next levels in BOTH directions, even
+  // when stationary. Start at the closest missing tiles, especially below.
   int phase=prefetchPhase++&15;
-  int offset=(phase&1)==0?travelDirection:
-       ((phase>>>1)/2+1)*(((phase>>>1)&1)==0?travelDirection:-travelDirection);
+  int offset=(travelDirection<0?PREFETCH_DOWN:PREFETCH_UP)[phase];
   int nextY=slice+offset;
   if(nextY>=world.getMinY()&&nextY<world.getMinY()+world.getHeight()&&System.nanoTime()<deadline){
    Layer next=layerAt(nextY);
-   sample(world,next,nextY,cx,cz,count,tick,deadline,256,64,false);
+   sample(world,next,nextY,cx,cz,count,tick,deadline,512,128,false);
   }
   return changed;
  }
 }
 '''
+# Missing tiles on a cold vertical transition may temporarily reuse actual
+# same-world cached terrain from the nearest adjacent layer (max 2 blocks).
+# Never discard the user's crop/zoom or pull surface terrain into cave mode.
+c=once(c,"public static int[] pixels(int x,int z){return TILES.get(key(x,z));}",
+r'''public static int[] pixels(int x,int z){
+  long k=key(x,z);
+  int[] current=TILES.get(k);
+  if(current!=null)return current;
+  int distance=3;int[] fallback=null;
+  for(var entry:LAYERS.entrySet()){
+   int d=Math.abs(entry.getKey()-slice);
+   if(d==0||d>=distance)continue;
+   int[] tile=entry.getValue().get(k);
+   if(tile!=null){distance=d;fallback=tile;}
+  }
+  return fallback;
+ }''')
 # Server validates the virtual list slot and commits to the real cells first.
 anchor="   if(type==ContainerInput.QUICK_MOVE){shiftWithdraw(server,slotId);return;}"
 m=once(m,anchor,'''   if(type==ContainerInput.THROW){
