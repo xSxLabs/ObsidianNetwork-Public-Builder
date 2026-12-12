@@ -147,4 +147,12 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   data=z.read(j+cls+".class")
   for marker in markers:assert marker.encode() in data,(cls,marker)
  print("V179_SHARED_MACHINE_SORT_FINAL_JAR_PASS")
+ assert en["item.obsidiannetwork.burger"]==de["item.obsidiannetwork.burger"]=="Burger"
+ assert json.loads(z.read(d+"recipe/burger.json"))=={"type":"minecraft:crafting_shapeless","category":"misc","ingredients":["obsidiannetwork:baked_bread","obsidiannetwork:baked_bread","obsidiannetwork:grilled_steak"],"result":{"id":"obsidiannetwork:burger","count":1}}
+ assert json.loads(z.read(a+"items/burger.json"))["model"]["model"]=="obsidiannetwork:item/burger"
+ assert json.loads(z.read(a+"models/item/burger.json"))["textures"]["layer0"]=="obsidiannetwork:item/burger"
+ with Image.open(io.BytesIO(z.read(a+"textures/item/burger.png"))) as im:
+  assert im.size==(16,16) and im.convert("RGBA").getchannel("A").getextrema()==(0,255)
+ assert b"V179_BURGER" in z.read(j+"ObsidianNetwork.class")
+ print("V179_BURGER_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
