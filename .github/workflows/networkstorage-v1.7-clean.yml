@@ -5659,3 +5659,5 @@ jobs:
 # v179-v9: supersede 1994; validate copper starter recipes and shared machine SORT.
 
 # Explicit v10 build: real backpack Q/CTRL+Q withdrawal, strict planter input slots and adjacent cave cache.
+
+# Explicit v10 rebuild: downward cave prefetch, module slot isolation, continuous machine sorting and strict planter substrate.
