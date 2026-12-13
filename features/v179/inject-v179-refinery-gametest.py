@@ -52,6 +52,41 @@ public final class V179RefineryGameTests {
   }
   @Override public void run(GameTestHelper h){
    var w=(ServerLevel)h.getLevel();
+   // Invoke the exact shared server preview/action plan with real loaded recipes.
+   try{
+    var menu=dev.obsidiannetwork.menu.DeconstructionTerminalMenu.class;
+    var plan=menu.getDeclaredMethod("plan",ServerLevel.class,ItemStack.class);
+    plan.setAccessible(true);
+    var railPlan=((java.util.Optional<?>)plan.invoke(null,w,new ItemStack(Items.RAIL,16))).orElseThrow();
+    var out=railPlan.getClass().getDeclaredMethod("out");out.setAccessible(true);
+    var consume=railPlan.getClass().getDeclaredMethod("consume");consume.setAccessible(true);
+    int iron=0;
+    for(ItemStack item:(ItemStack[])out.invoke(railPlan)){
+     if(item.isEmpty())continue;
+     if(!item.is(Items.IRON_INGOT))throw new IllegalStateException("non-vanilla rail recovery");
+     iron+=item.getCount();
+    }
+    if(iron!=6||((Integer)consume.invoke(railPlan))!=16)throw new IllegalStateException("rail recovery count");
+    for(var material:new net.minecraft.world.item.Item[]{Items.IRON_CHESTPLATE,Items.IRON_PICKAXE,Items.IRON_SWORD}){
+     int full=material==Items.IRON_CHESTPLATE?8:material==Items.IRON_PICKAXE?3:2;
+     var worn=new ItemStack(material);
+     int max=worn.getMaxDamage();
+     for(int damage:new int[]{1,max/2,max-1,0}){
+      worn.setDamageValue(damage);
+      var recovery=((java.util.Optional<?>)plan.invoke(null,w,worn)).orElseThrow();
+      int ingots=0,all=0;
+      for(ItemStack item:(ItemStack[])out.invoke(recovery)){
+       if(item.isEmpty())continue;
+       all+=item.getCount();
+       if(item.is(Items.IRON_INGOT))ingots+=item.getCount();
+      }
+      int expected=(int)(((long)full*(max-damage)+max/2L)/max);
+      if(all==0||ingots<expected||ingots>full||damage==0&&ingots!=full)
+       throw new IllegalStateException("durability recovery "+material+" "+damage+" "+ingots+" expected "+expected);
+     }
+    }
+    System.out.println("V179_REAL_RAIL_AND_DURABILITY_RECOVERY_PASS");
+   }catch(ReflectiveOperationException ex){throw new IllegalStateException("deconstruction plan access",ex);}
    // Exercise the exact placement callback with missing, malformed and valid dropped filter tags.
    for(boolean importing:new boolean[]{true,false}){
     var block=importing?ObsidianNetwork.IMPORTER.get():ObsidianNetwork.EXPORTER.get();
