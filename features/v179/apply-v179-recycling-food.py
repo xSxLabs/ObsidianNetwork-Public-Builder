@@ -346,3 +346,145 @@ assert recipe["result"]=={"id":"obsidiannetwork:network_wrench","count":1}
 recipe["key"]["A"]="minecraft:iron_nugget"
 put(path,recipe)
 print("V179_NETWORK_WRENCH_IRON_NUGGETS_PASS")
+
+# v12: deterministic vanilla rail recycling and aggregate durability scaling.
+p=J/"menu/DeconstructionTerminalMenu.java"
+source=p.read_text("utf8")
+sig=re.search(r"\bcomputeBasePlan\s*\(\s*(?:[\w.]+\.)?ServerLevel\s+(\w+)\s*,\s*(?:[\w.]+\.)?ItemStack\s+(\w+)\s*\)\s*\{",source)
+assert sig is not None,"V179_RAIL_PLAN_DRIFT"
+world,item=sig.groups()
+source=source[:sig.end()]+f"""
+      if ({item}.is(net.minecraft.world.item.Items.RAIL))
+         return xsxVanillaRailPlan({world},{item});
+"""+source[sig.end():]
+# Only ordinary minecraft:rail uses the iron-only output. Verify that the
+# actual recipe manager still contains a 16-rail recipe with six iron and
+# one stick before enabling the reverse plan. Never reverse osmium recipes.
+# For other ingredients, use vanilla iron whenever it is a legal alternative.
+needle="  return cheapest(ingredient);"
+assert source.count(needle)==1
+source=source.replace(needle,"""  ItemStack iron=new ItemStack(net.minecraft.world.item.Items.IRON_INGOT);
+  if(ingredient.test(iron))return iron;
+  return cheapest(ingredient);""",1)
+sig=re.search(r"\bapplyDurability\s*\(\s*Plan\s+(\w+)\s*,\s*(?:[\w.]+\.)?ItemStack\s+(\w+)\s*\)\s*\{",source)
+assert sig is not None,"V179_DURABILITY_PLAN_DRIFT"
+start=sig.end()
+# Locate the next method signature; the previous method is completely replaced.
+following=re.search(r"\bprivate\s+static\s+(?:[\w.]+\.)?Ingredient\s*\[\s*\]\s+ingredients3x3\s*\(",source[start:])
+assert following is not None,"V179_DURABILITY_END_DRIFT"
+end=start+following.start()
+close=source.rfind("}",start,end)
+assert close>start and "Math.floor" in source[start:close]
+plan,stack=sig.groups()
+body=r'''
+      if(!STACK.isDamageableItem()||STACK.getMaxDamage()<=0||STACK.getDamageValue()<=0)return PLAN;
+      final int max=STACK.getMaxDamage();
+      final int remaining=Math.max(0,max-STACK.getDamageValue());
+      ItemStack[] out=new ItemStack[PLAN.out.length];
+      java.util.Arrays.fill(out,ItemStack.EMPTY);
+      // A smithing reverse plan has an actual damageable base, not merely
+      // three nonempty crafting grid slots. Preserve that item's wear.
+      int smithBase=-1;
+      if(out.length>=4&&(PLAN.out[3]==null||PLAN.out[3].isEmpty())){
+       for(int i=0;i<2;i++){
+        ItemStack base=PLAN.out[i];
+        if(base!=null&&!base.isEmpty()&&base.isDamageableItem()
+           &&PLAN.out[2]!=null&&!PLAN.out[2].isEmpty()){
+         smithBase=i;break;
+        }
+       }
+      }
+      if(smithBase>=0&&remaining>0){
+       ItemStack base=PLAN.out[smithBase].copy();
+       int damage=(int)Math.min(base.getMaxDamage()-1L,
+           ((long)base.getMaxDamage()*(max-remaining))/max);
+       base.setDamageValue(Math.max(0,damage));
+       out[smithBase]=base;
+       // Never refund a consumed smithing template from worn equipment.
+       for(int i=smithBase+1;i<out.length;i++){
+        ItemStack material=PLAN.out[i];
+        if(material==null||material.isEmpty())continue;
+        int count=xsxDurabilityCount(material.getCount(),remaining,max);
+        if(count>0)out[i]=material.copyWithCount(count);
+       }
+       return new Plan(out,PLAN.consume,PLAN.cost,PLAN.score);
+      }
+      // Group equal materials across the entire recipe before rounding.
+      // Keep the original grid layout and split the recovered quantity over
+      // existing cells, so preview and both action paths use the same plan.
+      boolean[] seen=new boolean[out.length];
+      int recovered=0,best=-1,bestValue=-1;
+      for(int i=0;i<out.length;i++){
+       ItemStack sample=PLAN.out[i];
+       if(seen[i]||sample==null||sample.isEmpty())continue;
+       int total=0;
+       for(int k=i;k<out.length;k++){
+        ItemStack part=PLAN.out[k];
+        if(part!=null&&!part.isEmpty()&&ItemStack.isSameItemSameComponents(sample,part)){
+         seen[k]=true;total+=part.getCount();
+        }
+       }
+       int score=value(sample);
+       if(score>bestValue){best=i;bestValue=score;}
+       int left=xsxDurabilityCount(total,remaining,max);
+       recovered+=left;
+       for(int k=i;k<out.length&&left>0;k++){
+        ItemStack part=PLAN.out[k];
+        if(part!=null&&!part.isEmpty()&&ItemStack.isSameItemSameComponents(sample,part)){
+         int count=Math.min(left,part.getCount());
+         out[k]=part.copyWithCount(count);
+         left-=count;
+        }
+       }
+      }
+      // A still-existing item must not be consumed for an empty output.
+      if(recovered==0&&remaining>0&&best>=0)out[best]=PLAN.out[best].copyWithCount(1);
+      return new Plan(out,PLAN.consume,PLAN.cost,PLAN.score);
+   '''
+body=re.sub(r"\bPLAN\b",plan,body)
+body=re.sub(r"\bSTACK\b",stack,body)
+source=source[:start]+body+source[close:]
+pos=source.rfind("}")
+source=source[:pos]+r'''
+ // V179_RAIL_DURABILITY_RECOVERY: integer arithmetic, no extra tick work.
+ private static int xsxDurabilityCount(int total,int remaining,int maximum){
+  if(total<=0||remaining<=0||maximum<=0)return 0;
+  return (int)Math.min(total,((long)total*remaining+maximum/2L)/maximum);
+ }
+ private static java.util.Optional<Plan> xsxVanillaRailPlan(
+       net.minecraft.server.level.ServerLevel world,ItemStack input){
+  for(var holder:world.recipeAccess().recipeMap().byType(net.minecraft.world.item.crafting.RecipeType.CRAFTING)){
+   var recipe=holder.value();
+   ItemStack declared=xsxDeclaredResult(recipe);
+   if(declared.isEmpty()||!declared.is(net.minecraft.world.item.Items.RAIL)||declared.getCount()!=16)continue;
+   var ingredients=ingredients3x3(recipe);
+   if(ingredients==null)continue;
+   ItemStack[] grid=new ItemStack[9];
+   java.util.Arrays.fill(grid,ItemStack.EMPTY);
+   int iron=0,sticks=0;
+   boolean valid=true;
+   for(int i=0;i<9;i++){
+    var ingredient=ingredients[i];
+    if(ingredient==null||ingredient.isEmpty())continue;
+    var ingot=new ItemStack(net.minecraft.world.item.Items.IRON_INGOT);
+    var stick=new ItemStack(net.minecraft.world.item.Items.STICK);
+    if(ingredient.test(ingot)){grid[i]=ingot;iron++;}
+    else if(ingredient.test(stick)){grid[i]=stick;sticks++;}
+    else{valid=false;break;}
+   }
+   if(!valid||iron!=6||sticks!=1)continue;
+   ItemStack result;
+   try{result=recipe.assemble(net.minecraft.world.item.crafting.CraftingInput.of(3,3,java.util.Arrays.asList(grid)));}
+   catch(RuntimeException failure){continue;}
+   if(result.isEmpty()||!result.is(net.minecraft.world.item.Items.RAIL)||result.getCount()!=16)continue;
+   // Only return the six actual vanilla iron ingots, never wood or mod metal.
+   for(int i=0;i<9;i++)if(!grid[i].is(net.minecraft.world.item.Items.IRON_INGOT))grid[i]=ItemStack.EMPTY;
+   return java.util.Optional.of(new Plan(grid,16,2,6*value(new ItemStack(net.minecraft.world.item.Items.IRON_INGOT))));
+  }
+  return java.util.Optional.empty();
+ }
+'''+source[pos:]
+assert source.count("xsxVanillaRailPlan(")==2
+assert source.count("xsxDurabilityCount(")==3
+p.write_text(source,"utf8")
+print("V179_RAIL_VANILLA_IRON_AND_AGGREGATE_DURABILITY_RECOVERY_PASS")
