@@ -377,7 +377,7 @@ assert source.count(needle)==1
 source=source.replace(needle,"""  ItemStack iron=new ItemStack(net.minecraft.world.item.Items.IRON_INGOT);
   if(ingredient.test(iron))return iron;
   return cheapest(ingredient);""",1)
-sig=re.search(r"\bapplyDurability\s*\(\s*Plan\s+(\w+)\s*,\s*(?:[\w.]+\.)?ItemStack\s+(\w+)\s*\)\s*\{",source)
+sig=re.search(r"\bapplyDurability\s*\(\s*(?:DeconstructionTerminalMenu\.)?Plan\s+(\w+)\s*,\s*(?:[\w.]+\.)?ItemStack\s+(\w+)\s*\)\s*\{",source)
 assert sig is not None,"V179_DURABILITY_PLAN_DRIFT"
 start=sig.end()
 # Locate the next method signature; the previous method is completely replaced.
@@ -395,30 +395,19 @@ body=r'''
       java.util.Arrays.fill(out,ItemStack.EMPTY);
       // A smithing reverse plan has an actual damageable base, not merely
       // three nonempty crafting grid slots. Preserve that item's wear.
-      int smithBase=-1;
-      if(out.length>=4&&(PLAN.out[3]==null||PLAN.out[3].isEmpty())){
-       for(int i=0;i<2;i++){
-        ItemStack base=PLAN.out[i];
-        if(base!=null&&!base.isEmpty()&&base.isDamageableItem()
-           &&PLAN.out[2]!=null&&!PLAN.out[2].isEmpty()){
-         smithBase=i;break;
-        }
-       }
-      }
-      if(smithBase>=0&&remaining>0){
-       ItemStack base=PLAN.out[smithBase].copy();
-       int damage=(int)Math.min(base.getMaxDamage()-1L,
+      // Preserve the original smithing template and worn base behavior.
+      if(out.length>=4&&PLAN.out[0]!=null&&!PLAN.out[0].isEmpty()
+         &&PLAN.out[1]!=null&&!PLAN.out[1].isEmpty()&&PLAN.out[1].isDamageableItem()
+         &&PLAN.out[2]!=null&&!PLAN.out[2].isEmpty()&&PLAN.out[3].isEmpty()){
+       if(remaining>0){
+        out[0]=PLAN.out[0].copy();
+        ItemStack base=PLAN.out[1].copy();
+        int damage=(int)Math.min(base.getMaxDamage()-1L,
            ((long)base.getMaxDamage()*(max-remaining))/max);
-       base.setDamageValue(Math.max(0,damage));
-       out[smithBase]=base;
-       // Never refund a consumed smithing template from worn equipment.
-       for(int i=smithBase+1;i<out.length;i++){
-        ItemStack material=PLAN.out[i];
-        if(material==null||material.isEmpty())continue;
-        int count=xsxDurabilityCount(material.getCount(),remaining,max);
-        if(count>0)out[i]=material.copyWithCount(count);
+        base.setDamageValue(Math.max(0,damage));
+        out[1]=base;
        }
-       return new Plan(out,PLAN.consume,PLAN.cost,PLAN.score);
+       return new DeconstructionTerminalMenu.Plan(out,PLAN.consume,PLAN.cost,PLAN.score);
       }
       // Group equal materials across the entire recipe before rounding.
       // Keep the original grid layout and split the recovered quantity over
@@ -450,7 +439,7 @@ body=r'''
       }
       // A still-existing item must not be consumed for an empty output.
       if(recovered==0&&remaining>0&&best>=0)out[best]=PLAN.out[best].copyWithCount(1);
-      return new Plan(out,PLAN.consume,PLAN.cost,PLAN.score);
+      return new DeconstructionTerminalMenu.Plan(out,PLAN.consume,PLAN.cost,PLAN.score);
    '''
 body=re.sub(r"\bPLAN\b",plan,body)
 body=re.sub(r"\bSTACK\b",stack,body)
@@ -465,7 +454,7 @@ source=source[:pos]+r'''
  private static java.util.Optional<Plan> xsxVanillaRailPlan(
        net.minecraft.server.level.ServerLevel world,ItemStack input){
   for(var holder:world.recipeAccess().recipeMap().byType(net.minecraft.world.item.crafting.RecipeType.CRAFTING)){
-   var recipe=holder.value();
+   var recipe=(net.minecraft.world.item.crafting.CraftingRecipe)holder.value();
    ItemStack declared=xsxDeclaredResult(recipe);
    if(declared.isEmpty()||!declared.is(net.minecraft.world.item.Items.RAIL)||declared.getCount()!=16)continue;
    var ingredients=ingredients3x3(recipe);
@@ -496,6 +485,6 @@ source=source[:pos]+r'''
  }
 '''+source[pos:]
 assert source.count("xsxVanillaRailPlan(")==2
-assert source.count("xsxDurabilityCount(")==3
+assert source.count("xsxDurabilityCount(")==2
 p.write_text(source,"utf8")
 print("V179_RAIL_VANILLA_IRON_AND_AGGREGATE_DURABILITY_RECOVERY_PASS")
