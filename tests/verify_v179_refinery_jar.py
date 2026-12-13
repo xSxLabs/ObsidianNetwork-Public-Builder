@@ -158,6 +158,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   ("grilled_porkchop","Grilled Porkchop",("cooked_porkchop",),"porkchop_burger","Porkchop Burger"),
   ("grilled_chicken","Grilled Chicken",("cooked_chicken",),"chicken_burger","Chicken Burger"),
   ("grilled_fish","Grilled Fish",("cooked_cod","cooked_salmon"),"fish_burger","Fish Burger"),
+  ("grilled_mutton","Grilled Mutton",("cooked_mutton",),"lamb_burger","Lamb Burger"),
  ):
   for name,display in ((meat,label),(burger,burger_label)):
    assert en["item.obsidiannetwork."+name]==de["item.obsidiannetwork."+name]==display
@@ -171,7 +172,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
    rec=json.loads(z.read(d+"recipe/"+recipe_name+".json"))
    assert rec["type"]=="minecraft:smelting" and rec["ingredient"]=="minecraft:"+ingredient and rec["result"]=="obsidiannetwork:"+meat
   assert json.loads(z.read(d+"recipe/"+burger+".json"))=={"type":"minecraft:crafting_shapeless","category":"misc","ingredients":["obsidiannetwork:baked_bread","obsidiannetwork:baked_bread","obsidiannetwork:"+meat],"result":{"id":"obsidiannetwork:"+burger,"count":1}}
- assert len({z.read(a+"textures/item/"+name+".png") for name in ("burger","porkchop_burger","chicken_burger","fish_burger")})==4
+ assert len({z.read(a+"textures/item/"+name+".png") for name in ("burger","porkchop_burger","chicken_burger","fish_burger","lamb_burger")})==5
  print("V179_FOUR_BURGER_VARIANTS_FINAL_JAR_PASS")
  print("V179_BURGER_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
