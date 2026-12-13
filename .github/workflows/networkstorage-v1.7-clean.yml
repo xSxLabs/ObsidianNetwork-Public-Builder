@@ -5696,3 +5696,5 @@ jobs:
 # Explicit user-requested v11 rebuild; existing multiplayer backpack access retained.
 
 # Explicit v12 build: vanilla rail iron recovery, proportional worn gear recovery and Lamb Burger.
+
+# v12 retry: qualified deconstruction Plan signature and typed recipe iteration.
