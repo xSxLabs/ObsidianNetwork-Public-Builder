@@ -245,6 +245,7 @@ meats=[
  ("grilled_porkchop","Grilled Porkchop",("cooked_porkchop",),16,"0.8","porkchop_burger","Porkchop Burger"),
  ("grilled_chicken","Grilled Chicken",("cooked_chicken",),12,"0.6","chicken_burger","Chicken Burger"),
  ("grilled_fish","Grilled Fish",("cooked_cod","cooked_salmon"),12,"0.8","fish_burger","Fish Burger"),
+ ("grilled_mutton","Grilled Mutton",("cooked_mutton",),12,"0.8","lamb_burger","Lamb Burger"),
 ]
 def register_food(name,label,nutrition,modifier):
     field="V179_"+name.upper()
@@ -291,10 +292,20 @@ d.line([(7,6),(9,10)],fill="#92623d")
 d.line([(10,6),(11,10)],fill="#92623d")
 d.point((13,7),fill="#3c2c24")
 im.save(A/"textures/item/grilled_fish.png")
+# Grilled mutton: browned cut with a pale rib bone and dark grill marks.
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+d.polygon([(1,10),(3,9),(4,5),(7,2),(11,2),(14,4),(15,7),(13,10),(10,12),(6,11),(4,14),(1,14),(0,12)],fill="#582b21")
+d.polygon([(2,11),(4,10),(6,10),(4,13),(1,13)],fill="#e8c99f")
+d.polygon([(4,6),(7,3),(11,3),(13,4),(14,7),(12,10),(9,11),(6,9)],fill="#b96f50")
+d.line([(5,5),(7,3),(11,3),(13,5)],fill="#ecc199")
+for x,y in [(6,5),(9,4),(11,5)]:d.line([(x,y),(x+2,y+4)],fill="#713429")
+d.point((10,9),fill="#d79166")
+im.save(A/"textures/item/grilled_mutton.png")
 for burger,colors in (
  ("porkchop_burger",("#783c29","#d28b68","#bd7655","#945038")),
  ("chicken_burger",("#8b4a23","#e5b469","#c59147","#a16b32")),
  ("fish_burger",("#66503b","#e3c79a","#c6aa7d","#8b7959")),
+ ("lamb_burger",("#663027","#b57054","#9e5140","#5e3027")),
 ):
     im=Image.open(A/"textures/item/burger.png").convert("RGBA")
     d=ImageDraw.Draw(im)
