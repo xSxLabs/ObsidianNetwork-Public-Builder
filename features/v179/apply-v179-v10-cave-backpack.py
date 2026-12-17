@@ -711,3 +711,134 @@ d.rectangle((4,6,11,9),fill="#442b20")
 d.rectangle((5,7,10,8),fill="#ffe2ac")
 im.save(asset/"textures/item"/(name+".png"))
 print("V179_BATTERY_REMOVAL_TEMPLATE_SMITHING_COMPONENT_ONLY_PASS")
+
+# Idle item cables: validate REAL, loaded item targets BEFORE querying any
+# source slot. Endpoint topology includes air/solid blocks in CONNECTED mode,
+# so a nonempty endpoint list is not proof of a usable destination.
+# Keep all filters, stack upgrades, exact extraction/rollback and fluid/FE
+# transport unchanged. A bounded cursor prevents a rejected huge source from
+# scanning thousands of slots in a single failed transfer.
+idle=root/"conduit/V179ItemCableIdleGuard.java"
+assert not idle.exists()
+idle.write_text(r'''package dev.obsidiannetwork.conduit;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
+import dev.obsidiannetwork.backpack.NetworkBackpackBlockEntity;
+
+public final class V179ItemCableIdleGuard {
+ private V179ItemCableIdleGuard(){}
+ public static final int MAX_FAILED_SOURCE_PROBES=64;
+ public static boolean realTarget(Level world,BlockPos cable,Direction side){
+  BlockPos target=cable.relative(side);
+  if(!world.hasChunkAt(target))return false;
+  var raw=world.getCapability(Capabilities.Item.BLOCK,target,side.getOpposite());
+  return raw!=null&&IItemHandler.of(raw).getSlots()>0;
+ }
+ public static boolean backpackSource(Level world,BlockPos cable,Direction side){
+  BlockPos target=cable.relative(side);
+  return world.hasChunkAt(target)&&world.getBlockEntity(target) instanceof NetworkBackpackBlockEntity;
+ }
+ // For native Backpack only, the cached resource/amount view is sufficient
+ // to reject a candidate. Never simulate a real cell mutation just to learn
+ // an item type. Before actual extraction, confirm with the original API.
+ public static ItemStack preview(IItemHandler source,int slot,boolean backpack){
+  if(!backpack)return source.extractItem(slot,64,true);
+  ItemStack peek=source.getStackInSlot(slot);
+  return peek.isEmpty()?ItemStack.EMPTY:peek.copyWithCount(Math.min(64,peek.getCount()));
+ }
+ public static int confirmedAmount(IItemHandler source,int slot,ItemStack sample,int accepted,boolean backpack){
+  if(!backpack)return accepted;
+  ItemStack exact=source.extractItem(slot,accepted,true);
+  return exact.isEmpty()||!ItemStack.isSameItemSameComponents(sample,exact)?0:Math.min(accepted,exact.getCount());
+ }
+}
+''',"utf8")
+p=root/"blockentity/LogisticsCableBlockEntity.java"
+src=p.read_text("utf8")
+a=src.index(" private void transferItem(Direction in){")
+b=src.index(" private void transferFluid(Direction in){",a)
+body=src[a:b]
+old=r'''  var sourceRaw=level.getCapability(Capabilities.Item.BLOCK,
+       worldPosition.relative(in),in.getOpposite());
+  IItemHandler src=sourceRaw==null?null:IItemHandler.of(sourceRaw);
+  if(src==null||src.getSlots()<=0)return;
+  java.util.List<Endpoint> destinations=exports();
+  if(destinations.isEmpty())return;'''
+new=r'''  java.util.List<Endpoint> destinations=new java.util.ArrayList<>(exports());
+  destinations.removeIf(e->!dev.obsidiannetwork.conduit.V179ItemCableIdleGuard.realTarget(level,e.pos,e.side));
+  if(destinations.isEmpty())return; // V179_NO_ITEM_TARGET_NO_SOURCE_PROBES
+  var sourceRaw=level.getCapability(Capabilities.Item.BLOCK,
+       worldPosition.relative(in),in.getOpposite());
+  IItemHandler src=sourceRaw==null?null:IItemHandler.of(sourceRaw);
+  if(src==null||src.getSlots()<=0)return;
+  boolean backpackSource=dev.obsidiannetwork.conduit.V179ItemCableIdleGuard.backpackSource(level,worldPosition,in);'''
+body=once(body,old,new)
+body=once(body,"   for(int j=0;j<nslots&&!progressed;j++){",
+'''   if(nslots<=0)break;
+   int probeLimit=Math.min(nslots,dev.obsidiannetwork.conduit.V179ItemCableIdleGuard.MAX_FAILED_SOURCE_PROBES);
+   for(int j=0;j<probeLimit&&!progressed;j++){''')
+# floorMod is currently evaluated together with getSlots; move it after guard.
+body=once(body,"   int nslots=src.getSlots(),offset=Math.floorMod(xsxItemInputCursor[side],nslots);\n   if(nslots<=0)break;",
+'''   int nslots=src.getSlots();
+   if(nslots<=0)break;
+   int offset=Math.floorMod(xsxItemInputCursor[side],nslots);''')
+body=once(body,"ItemStack sample=src.extractItem(si,64,true);",
+    "ItemStack sample=dev.obsidiannetwork.conduit.V179ItemCableIdleGuard.preview(src,si,backpackSource);")
+body=once(body,"     ItemStack taken=src.extractItem(si,accepted,false);",
+'''     accepted=dev.obsidiannetwork.conduit.V179ItemCableIdleGuard.confirmedAmount(src,si,sample,accepted,backpackSource);
+     if(accepted<=0)continue;
+     ItemStack taken=src.extractItem(si,accepted,false);''')
+body=once(body,"   if(!progressed)break;",
+'''   if(!progressed){
+    xsxItemInputCursor[side]=(offset+probeLimit)%nslots;
+    break;
+   }''')
+assert body.index("destinations.isEmpty()")<body.index("src.getSlots()")<body.index("IdleGuard.preview(")
+standalone=src[:a]+body+src[b:]
+p2=root/"conduit/ItemConduitTicker.java"
+src=p2.read_text("utf8")
+# Copy live endpoint list; never mutate ConduitNetwork's cached topology.
+match=re.search(r"(?m)^([ \t]*)for\(var src:sources\)\{",src)
+assert match is not None,"V179_IDLE_BUNDLE_SOURCE_LOOP_DRIFT"
+prefix=r'''   var validTargets=new java.util.ArrayList<>(targets);
+   validTargets.removeIf(dst->!V179ItemCableIdleGuard.realTarget(level,dst.pos(),dst.side()));
+   if(validTargets.isEmpty())return; // V179_NO_ITEM_TARGET_NO_SOURCE_PROBES
+   for(var src:sources){
+    if(!src.config().selfFeed()&&validTargets.stream().noneMatch(dst->
+        !dst.pos().equals(src.pos())||dst.side()!=src.side()))continue;
+'''
+src=src[:match.start()]+prefix.rstrip("\n")+src[match.end():]
+a=src.index("   for(var src:sources){")
+# Only replace target iteration inside source loop; existing scan stays.
+head,body=src[:a],src[a:]
+body=once(body,"    if(from==null||from.getSlots()<=0)continue;",
+'''    if(from==null||from.getSlots()<=0)continue;
+    boolean backpackSource=V179ItemCableIdleGuard.backpackSource(level,src.pos(),src.side());''')
+body=once(body,"     int nslots=from.getSlots();",
+'''     int nslots=from.getSlots();
+     if(nslots<=0)break;
+     int probeLimit=Math.min(nslots,V179ItemCableIdleGuard.MAX_FAILED_SOURCE_PROBES);''')
+body=once(body,"     for(int offset=0;offset<nslots&&!progressed;offset++){",
+    "     for(int offset=0;offset<probeLimit&&!progressed;offset++){")
+body=once(body,"ItemStack sample=from.extractItem(si,64,true);",
+    "ItemStack sample=V179ItemCableIdleGuard.preview(from,si,backpackSource);")
+assert body.count("targets.size()")==4 and body.count("targets.get(")==1
+body=body.replace("targets.size()","validTargets.size()").replace("targets.get(","validTargets.get(")
+body=once(body,"       ItemStack taken=from.extractItem(si,accepted,false);",
+'''       accepted=V179ItemCableIdleGuard.confirmedAmount(from,si,sample,accepted,backpackSource);
+       if(accepted<=0)continue;
+       ItemStack taken=from.extractItem(si,accepted,false);''')
+body=once(body,"     if(!progressed)break;",
+'''     if(!progressed){
+      sourceSlotCursor.put(slotKey,(firstSlot+probeLimit)%nslots);
+      break;
+     }''')
+bundled=head+body
+assert bundled.index("validTargets.isEmpty()")<bundled.index("from.getSlots()")<bundled.index("IdleGuard.preview(")
+p.write_text(standalone,"utf8")
+p2.write_text(bundled,"utf8")
+print("V179_IDLE_ITEM_CABLE_REAL_TARGET_BEFORE_SOURCE_BOUNDED_PROBES_PASS")
