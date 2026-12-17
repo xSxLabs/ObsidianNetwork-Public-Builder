@@ -426,3 +426,158 @@ t=t[:end]+r'''
 assert t.count("xsxPickupTank(")==3
 tank.write_text(t,"utf8")
 print("V179_TANK_SELECTED_HOTBAR_TYPED_DATA_PICKUP_PASS")
+
+# V179: Action Wheel magnet toggle shares the real persisted backpack state.
+# No new tick listener, no packet traffic except an explicit action, and no
+# changes to storage cells, whitelist/blacklist filters or placed backpacks.
+compat=root/"backpack/V176BackpackCuriosCompat.java"
+cs=compat.read_text("utf8")
+needle=" public static void save(ServerPlayer player,int index,ItemStack expected,ItemStack bag){"
+cs=once(cs,needle,r''' public static Found firstInstalledMagnet(net.minecraft.world.entity.player.Player player){
+  var opt=CuriosApi.getCuriosInventory(player);
+  if(opt.isEmpty())return null;
+  var handler=opt.get().getStacksHandler("back");
+  if(handler.isEmpty())return null;
+  var slots=handler.get().getStacks();
+  for(int i=0;i<slots.getSlots();i++){
+   ItemStack candidate=slots.getStackInSlot(i);
+   if(V179BackpackMagnetWheel.hasMagnet(candidate))return new Found(i,candidate);
+  }
+  return null;
+ }
+'''+needle)
+compat.write_text(cs,"utf8")
+helper=root/"backpack/V179BackpackMagnetWheel.java"
+assert not helper.exists()
+helper.write_text(r'''package dev.obsidiannetwork.backpack;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.fml.ModList;
+import dev.obsidiannetwork.backpack.V176BackpackEquipped.Located;
+import dev.obsidiannetwork.backpack.V176BackpackEquipped.Where;
+
+/** Shared client display/server-owned mutation of the existing module. */
+public final class V179BackpackMagnetWheel {
+ private V179BackpackMagnetWheel(){}
+ public static boolean hasMagnet(ItemStack bag){
+  return bag.getItem() instanceof NetworkBackpackItem&&!V176BackpackCells.magnet(bag).isEmpty();
+ }
+ // Stable priority, including OFF magnets so they can be re-enabled.
+ // Chest > Curios back > main hand > offhand > inventory.
+ public static Located target(Player player){
+  if(player==null||!player.isAlive()||player.isSpectator())return null;
+  ItemStack bag=player.getItemBySlot(EquipmentSlot.CHEST);
+  if(hasMagnet(bag))return new Located(Where.CHEST,-1,bag);
+  if(ModList.get().isLoaded("curios")){
+   try{
+    var found=V176BackpackCuriosCompat.firstInstalledMagnet(player);
+    if(found!=null)return new Located(Where.CURIOS_BACK,found.index(),found.stack());
+   }catch(LinkageError|RuntimeException ignored){
+    // Optional Curios can be absent; continue with ordinary inventory.
+   }
+  }
+  bag=player.getItemInHand(InteractionHand.MAIN_HAND);
+  if(hasMagnet(bag))return new Located(Where.MAIN_HAND,-1,bag);
+  bag=player.getItemInHand(InteractionHand.OFF_HAND);
+  if(hasMagnet(bag))return new Located(Where.OFF_HAND,-1,bag);
+  var inventory=player.getInventory();
+  for(int i=0;i<inventory.getContainerSize();i++){
+   bag=inventory.getItem(i);
+   if(hasMagnet(bag))return new Located(Where.INVENTORY,i,bag);
+  }
+  return null;
+ }
+ public static int toggle(ServerPlayer player){
+  // The wheel is used outside menus; never invalidate an open menu snapshot.
+  if(player.containerMenu!=player.inventoryMenu)return 0;
+  var location=target(player);
+  if(location==null){
+   player.sendOverlayMessage(Component.literal("Backpack Magnet unavailable"));
+   return 0;
+  }
+  var original=location.stack();
+  boolean enabled=!V176BackpackCells.magnetEnabled(original);
+  ItemStack updated=original.copy();
+  V176BackpackCells.magnetSettings(updated,enabled,V176BackpackCells.magnetWhitelist(original));
+  try{location.persist(player,updated);}
+  catch(RuntimeException failure){return 0;}
+  player.getInventory().setChanged();
+  player.sendOverlayMessage(Component.literal(enabled?"Backpack Magnet ON":"Backpack Magnet OFF"));
+  return 1;
+ }
+}
+''',"utf8")
+commands=root/"backpack/V176BackpackCommands.java"
+cs=commands.read_text("utf8")
+needle='    .then(Commands.literal("magnet")'
+cs=once(cs,needle,'''    .then(Commands.literal("magnettoggle").executes(ctx->
+       V179BackpackMagnetWheel.toggle(ctx.getSource().getPlayerOrException())))
+'''+needle)
+commands.write_text(cs,"utf8")
+client=root/"client/V179BackpackMagnetWheelClient.java"
+assert not client.exists()
+client.write_text(r'''package dev.obsidiannetwork.client;
+import net.minecraft.client.Minecraft;
+import dev.obsidiannetwork.backpack.V179BackpackMagnetWheel;
+import dev.obsidiannetwork.backpack.V176BackpackCells;
+public final class V179BackpackMagnetWheelClient {
+ public static final int ACTION=13;
+ private V179BackpackMagnetWheelClient(){}
+ public static int[] withMagnet(int[] order){
+  if(V179BackpackMagnetWheel.target(Minecraft.getInstance().player)==null)return order;
+  int[] extended=java.util.Arrays.copyOf(order,order.length+1);
+  extended[order.length]=ACTION;
+  return extended;
+ }
+ public static String label(){
+  var target=V179BackpackMagnetWheel.target(Minecraft.getInstance().player);
+  return target==null?"MAGNET LOCKED":V176BackpackCells.magnetEnabled(target.stack())?"MAGNET OFF":"MAGNET ON";
+ }
+ public static void toggle(){
+  var player=Minecraft.getInstance().player;
+  if(player!=null&&player.connection!=null&&V179BackpackMagnetWheel.target(player)!=null)
+   player.connection.sendCommand("networkbackpack magnettoggle");
+ }
+}
+''',"utf8")
+wheel=root/"client/NetworkActionWheelClient.java"
+ws=wheel.read_text("utf8")
+ws=once(ws,"return V178WheelPreferences.customize(V178FlyModuleClient.withFly(V177JarvisClient.withJarvis(base)));",
+    "return V178WheelPreferences.customize(V179BackpackMagnetWheelClient.withMagnet(V178FlyModuleClient.withFly(V177JarvisClient.withJarvis(base))));")
+sig=re.search(r"private\s+static\s+void\s+activate\s*\(\s*int\s+(\w+)\s*\)\s*\{",ws)
+assert sig is not None
+ws=ws[:sig.end()]+f"""
+  if({sig.group(1)}==13){{V179BackpackMagnetWheelClient.toggle();return;}}
+"""+ws[sig.end():]
+ws=once(ws,'i==12?"WHEEL SETTINGS":ACTIONS[i];',
+    'i==12?"WHEEL SETTINGS":i==13?V179BackpackMagnetWheelClient.label():ACTIONS[i];')
+# With hidden actions the four-sector shortcut must return the actual ID,
+# not a hard-coded legacy armor/portal ID.
+ws,n=re.subn(r"return\s+Math\.abs\(dx\)>Math\.abs\(dy\)\?\(dx>0\?1:3\):\(dy>0\?2:0\);",
+             "return order[Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0)];",ws)
+assert n==1,("V179_WHEEL_FOUR_SECTOR_DRIFT",n)
+wheel.write_text(ws,"utf8")
+prefs=root/"client/V178WheelPreferences.java"
+ps=prefs.read_text("utf8")
+ps=once(ps,'"JARVIS Settings","FlyModule","Wheel Settings"','"JARVIS Settings","FlyModule","Wheel Settings","Backpack Magnet"')
+assert ps.count("for(int i=0;i<12;i++)")==2
+ps=ps.replace("for(int i=0;i<12;i++)","for(int i=0;i<LABELS.length;i++)")
+ps=once(ps,'if(!Boolean.parseBoolean(p.getProperty("action."+i,"true")))','if(i!=12&&!Boolean.parseBoolean(p.getProperty("action."+i,"true")))')
+ps=once(ps,'p.setProperty("action."+i,Boolean.toString(!hidden.contains(i)));','if(i!=12)p.setProperty("action."+i,Boolean.toString(!hidden.contains(i)));')
+ps=once(ps,"ensure();return action>=12||!hidden.contains(action);","ensure();return action==12||!hidden.contains(action);")
+ps=once(ps,"ensure();if(action<0||action>=12)return;","ensure();if(action<0||action>=LABELS.length||action==12)return;")
+prefs.write_text(ps,"utf8")
+settings=root/"client/V178WheelSettingsScreen.java"
+ss=settings.read_text("utf8")
+ss=once(ss,"for(int id=0;id<12;id++){\n   final int action=id;",
+        "for(int id=0;id<13;id++){\n   final int action=id==12?13:id;")
+ss=once(ss,"by=top+(id/2)*25;","by=top+(id/2)*22;")
+ss=once(ss,"V178WheelPreferences.enabled(id)","V178WheelPreferences.enabled(action)")
+ss=once(ss,"V178WheelPreferences.LABELS[id]","V178WheelPreferences.LABELS[action]")
+settings.write_text(ss,"utf8")
+print("V179_ACTION_WHEEL_BACKPACK_MAGNET_SERVER_PERSIST_AND_SETTINGS_PASS")
