@@ -198,4 +198,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   for marker in (b"V179ItemCableIdleGuard",b"realTarget",b"preview",b"confirmedAmount"):
    assert marker in data,(cls,marker)
  print("V179_ITEM_CABLE_IDLE_GUARD_BOTH_PATHS_FINAL_JAR_PASS")
+ bag=z.read(j+"backpack/NetworkBackpackBlockEntity.class")
+ for marker in (b"xsxCableHasFreeCapacity",b"xsxRejectedIngress",b"xsxCableUsed",b"xsxCableCapacity"):
+  assert marker in bag,marker
+ assert b"xsxCableHasFreeCapacity" in guard
+ print("V179_FULL_BACKPACK_INGRESS_IDLE_FINAL_JAR_PASS")
+
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
