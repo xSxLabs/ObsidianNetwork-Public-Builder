@@ -175,4 +175,15 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert len({z.read(a+"textures/item/"+name+".png") for name in ("burger","porkchop_burger","chicken_burger","fish_burger","lamb_burger")})==5
  print("V179_FOUR_BURGER_VARIANTS_FINAL_JAR_PASS")
  print("V179_BURGER_FINAL_JAR_PASS")
+ for cls,markers in (
+  ("backpack/V179BackpackMagnetWheel",("target","magnetSettings","magnetWhitelist","persist","Backpack Magnet ON","Backpack Magnet OFF")),
+  ("backpack/V176BackpackCommands",("magnettoggle","V179BackpackMagnetWheel")),
+  ("backpack/V176BackpackCuriosCompat",("firstInstalledMagnet",)),
+  ("client/V179BackpackMagnetWheelClient",("withMagnet","MAGNET ON","MAGNET OFF","networkbackpack magnettoggle")),
+  ("client/NetworkActionWheelClient",("V179BackpackMagnetWheelClient","withMagnet")),
+  ("client/V178WheelPreferences",("Backpack Magnet",)),
+ ):
+  data=z.read(j+cls+".class")
+  for marker in markers:assert marker.encode() in data,(cls,marker)
+ print("V179_ACTION_WHEEL_BACKPACK_MAGNET_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
