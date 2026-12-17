@@ -581,3 +581,35 @@ ss=once(ss,"V178WheelPreferences.enabled(id)","V178WheelPreferences.enabled(acti
 ss=once(ss,"V178WheelPreferences.LABELS[id]","V178WheelPreferences.LABELS[action]")
 settings.write_text(ss,"utf8")
 print("V179_ACTION_WHEEL_BACKPACK_MAGNET_SERVER_PERSIST_AND_SETTINGS_PASS")
+
+# Power Suit upgrade tooltips: use the very same limit queried by both
+# Armor Station insertion paths. No second table of balancing values.
+station=(root/"powerarmor/ArmorStationMenu.java").read_text("utf8")
+assert "public static int maxCardCount(" in station
+assert station.count("maxCardCount(")>=3
+assert "ArmorStationMenu.maxCardCount(" in (root/"powerarmor/ArmorStationBlock.java").read_text("utf8")
+tooltip=root/"powerarmor/V179PowerSuitUpgradeTooltip.java"
+assert not tooltip.exists()
+tooltip.write_text(r'''package dev.obsidiannetwork.powerarmor;
+
+import net.minecraft.network.chat.Component;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+
+/** Always-visible limit for the entire suit, not for each armor piece. */
+@EventBusSubscriber(modid="obsidiannetwork")
+public final class V179PowerSuitUpgradeTooltip {
+ private V179PowerSuitUpgradeTooltip(){}
+ @SubscribeEvent public static void itemTooltip(ItemTooltipEvent event){
+  if(!(event.getItemStack().getItem() instanceof UpgradeCardItem card))return;
+  int maximum="blank".equals(card.upgradeId)?0:ArmorStationMenu.maxCardCount(card.upgradeId);
+  event.getToolTip().add(Component.literal("Max. per Power Suit: "+maximum)
+      .withStyle(style->style.withColor(0x9dcfe5)));
+  if(maximum==0)
+   event.getToolTip().add(Component.literal("Not installable")
+       .withStyle(style->style.withColor(0xb5b5b5)));
+ }
+}
+''',"utf8")
+print("V179_POWER_SUIT_CARD_TOOLTIP_SHARED_INSTALL_LIMIT_PASS")
