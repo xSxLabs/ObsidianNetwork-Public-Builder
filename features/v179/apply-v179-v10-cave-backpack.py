@@ -899,3 +899,55 @@ src=once(src,"  pose.scale(.66F,.66F,.66F);",
   pose.scale(.66F,.66F,.66F);''')
 p.write_text(src,"utf8")
 print("V179_WORN_BACKPACK_LOCAL_YAW_180_PASS")
+
+# v14: standalone Tesseract item relay. Preserve the legacy powered-storage
+# importer, but use the receiver's real nine-slot buffer when no network is
+# available or the network cannot accept everything. Both sides commit together.
+p=root/"blockentity/TesseractBlockEntity.java"
+src=p.read_text("utf8")
+src=once(src,'''  if(be.channels[0].isBlank())return;
+  NetworkRuntime net=WorldTopologyBridge.runtimeForTesseract(level,p);if(net==null||!net.powered())return;
+  ImporterRuntime importer=new ImporterRuntime(net,TransferFilter.allowAll());
+  if(!be.receiveMode)return;
+  for(TesseractBlockEntity src:List.copyOf(all)){
+   if(src==be||!be.sameOwner(src)||src.isRemoved()||src.receiveMode||!be.channels[0].equals(src.channels[0]))continue;
+   importer.runCycle(new MinecraftExternalItemPort(src.items,new MinecraftItemStackCodec(level.registryAccess())),9,576);
+  }
+ }''',
+r'''  if(!be.receiveMode||be.channels[0].isBlank())return;
+  NetworkRuntime net=WorldTopologyBridge.runtimeForTesseract(level,p);
+  ImporterRuntime importer=net!=null&&net.powered()?new ImporterRuntime(net,TransferFilter.allowAll()):null;
+  int remaining=576;
+  for(TesseractBlockEntity src:all){
+   if(src==be||!be.sameOwner(src)||src.isRemoved()||src.receiveMode||!be.channels[0].equalsIgnoreCase(src.channels[0]))continue;
+   if(importer!=null)
+    importer.runCycle(new MinecraftExternalItemPort(src.items,new MinecraftItemStackCodec(level.registryAccess())),9,576);
+   if(remaining>0)remaining-=relayItemsToBuffer(src,be,remaining);
+  }
+ }
+ // No additional ticker, chunk ticket or item-stack copies; a rejected
+ // destination never consumes the source. Existing FE/fluid paths unchanged.
+ private static int relayItemsToBuffer(TesseractBlockEntity src,TesseractBlockEntity dst,int budget){
+  int moved=0;
+  for(int i=0;i<src.items.size()&&moved<budget;i++){
+   var resource=src.items.getResource(i);
+   int available=Math.min(src.items.getAmountAsInt(i),budget-moved);
+   if(resource.isEmpty()||available<=0)continue;
+   try(var tx=net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()){
+    int accepted=0;
+    for(int j=0;j<dst.items.size()&&accepted<available;j++){
+     var existing=dst.items.getResource(j);
+     if(!existing.isEmpty()&&!existing.equals(resource))continue;
+     accepted+=dst.items.insert(j,resource,available-accepted,tx);
+    }
+    if(accepted<=0)continue;
+    if(src.items.extract(i,resource,accepted,tx)!=accepted)continue;
+    tx.commit();
+    moved+=accepted;
+   }
+  }
+  return moved;
+ }''')
+assert "be.sameOwner(src)" in src and "relayItemsToBuffer" in src
+p.write_text(src,"utf8")
+print("V179_TESSERACT_TRANSACTIONAL_RECEIVER_BUFFER_PASS")
