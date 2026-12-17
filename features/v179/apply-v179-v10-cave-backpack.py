@@ -842,3 +842,50 @@ assert bundled.index("validTargets.isEmpty()")<bundled.index("from.getSlots()")<
 p.write_text(standalone,"utf8")
 p2.write_text(bundled,"utf8")
 print("V179_IDLE_ITEM_CABLE_REAL_TARGET_BEFORE_SOURCE_BOUNDED_PROBES_PASS")
+
+# Full backpack ingress: reject using the existing exact committed view
+# before touching cells. Remember resource-specific zero-accept results
+# only for the same item/container/revision; bound memory per backpack.
+p=root/"backpack/NetworkBackpackBlockEntity.java"
+src=p.read_text("utf8")
+src=once(src," private void xsxRefreshCableView(){",
+r''' private record XsxRejectedIngress(net.neoforged.neoforge.transfer.item.ItemResource resource,int count){}
+ private final java.util.Set<XsxRejectedIngress> xsxRejectedIngress=new java.util.HashSet<>();
+ public boolean xsxCableHasFreeCapacity(){
+  if(level==null||backpack.isEmpty())return false;
+  xsxRefreshCableView();
+  return xsxCableUsed<xsxCableCapacity;
+ }
+ private void xsxRefreshCableView(){''')
+src=once(src,"      &&xsxCableCacheRevision==xsxCableCommitRevision)return;",
+'''      &&xsxCableCacheRevision==xsxCableCommitRevision)return;
+  xsxRejectedIngress.clear();''')
+src=once(src,"     if(requested<=0)return 0;\n     ItemStack before=backpack;",
+'''     if(requested<=0||!xsxCableHasFreeCapacity())return 0;
+     var rejected=new XsxRejectedIngress(item,requested);
+     if(xsxRejectedIngress.contains(rejected))return 0;
+     ItemStack before=backpack;''')
+src=once(src,"      if(accepted<=0)return 0; // no storage or no remaining capacity",
+'''      if(accepted<=0){
+       if(xsxRejectedIngress.size()>=128)xsxRejectedIngress.clear();
+       xsxRejectedIngress.add(rejected);
+       return 0;
+      }
+      xsxRejectedIngress.clear();''')
+src=once(src,"     xsxIngressRuntimeCache.invalidate();\n    }",
+'''     xsxIngressRuntimeCache.invalidate();
+     xsxRejectedIngress.clear();
+    }''')
+assert src.index("xsxRejectedIngress.contains(rejected)")<src.index("V176BackpackCells.insertWithRuntime(")
+p.write_text(src,"utf8")
+# Filter full native backpack endpoints before any source slots are queried.
+# Other mods' handlers keep their existing capability contract.
+p=root/"conduit/V179ItemCableIdleGuard.java"
+src=p.read_text("utf8")
+src=once(src,"  if(!world.hasChunkAt(target))return false;\n  var raw=world.getCapability",
+'''  if(!world.hasChunkAt(target))return false;
+  if(world.getBlockEntity(target) instanceof NetworkBackpackBlockEntity bag
+     &&!bag.xsxCableHasFreeCapacity())return false;
+  var raw=world.getCapability''')
+p.write_text(src,"utf8")
+print("V179_FULL_BACKPACK_IDLE_INGRESS_AND_BOUNDED_REJECT_CACHE_PASS")
