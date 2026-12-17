@@ -190,4 +190,12 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for marker in (b"ItemTooltipEvent",b"UpgradeCardItem",b"ArmorStationMenu",b"maxCardCount",b"Max. per Power Suit: ",b"Not installable",b"SubscribeEvent"):
   assert marker in tooltip,marker
  print("V179_POWER_SUIT_CARD_TOOLTIP_SHARED_LIMIT_FINAL_JAR_PASS")
+ guard=z.read(j+"conduit/V179ItemCableIdleGuard.class")
+ for marker in (b"realTarget",b"hasChunkAt",b"getCapability",b"backpackSource",b"getStackInSlot",b"confirmedAmount",b"MAX_FAILED_SOURCE_PROBES"):
+  assert marker in guard,marker
+ for cls in ("blockentity/LogisticsCableBlockEntity","conduit/ItemConduitTicker"):
+  data=z.read(j+cls+".class")
+  for marker in (b"V179ItemCableIdleGuard",b"realTarget",b"preview",b"confirmedAmount"):
+   assert marker in data,(cls,marker)
+ print("V179_ITEM_CABLE_IDLE_GUARD_BOTH_PATHS_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
