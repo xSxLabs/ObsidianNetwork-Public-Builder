@@ -613,3 +613,101 @@ public final class V179PowerSuitUpgradeTooltip {
 }
 ''',"utf8")
 print("V179_POWER_SUIT_CARD_TOOLTIP_SHARED_INSTALL_LIMIT_PASS")
+
+# Battery Removal Template: clone the working smithing API/codec contract,
+# but remove exactly the energy component from a copy of an upgraded tool.
+import re,json
+from PIL import Image, ImageDraw
+resource=Path(os.environ["V1_RESOURCE_ROOT"])
+asset=resource/"assets/obsidiannetwork"
+recipes=resource/"data/obsidiannetwork/recipe"
+p=root/"ObsidianNetwork.java"
+src=p.read_text("utf8")
+field=re.search(r"(?m)^[ \t]*public static final DeferredItem<[^;\n]+>\s+BATTERY_UPGRADE\s*=[^;]+;",src)
+assert field is not None,"V179_BATTERY_REMOVE_REGISTRY_DRIFT"
+src=src[:field.end()]+'''
+   public static final DeferredItem<net.minecraft.world.item.Item> BATTERY_REMOVAL_TEMPLATE =
+      ITEMS.registerSimpleItem("battery_removal_template",props->props.stacksTo(64));
+'''+src[field.end():]
+tab=re.search(r"(?m)^[ \t]*output\.accept\([^;\n]*\bBATTERY_UPGRADE\.get\(\)[^;\n]*\);",src)
+assert tab is not None,"V179_BATTERY_REMOVE_TAB_DRIFT"
+src=src[:tab.end()]+"\n            output.accept((ItemLike)BATTERY_REMOVAL_TEMPLATE.get());"+src[tab.end():]
+p.write_text(src,"utf8")
+p=root/"registry/ModRecipes.java"
+src=p.read_text("utf8")
+pos=src.rfind("}")
+assert pos>=0 and "SERIALIZERS.register(" in src
+src=src[:pos]+'''
+   public static final net.neoforged.neoforge.registries.DeferredHolder<
+       net.minecraft.world.item.crafting.RecipeSerializer<?>,
+       net.minecraft.world.item.crafting.RecipeSerializer<dev.obsidiannetwork.recipe.BatteryRemovalSmithingRecipe>>
+      BATTERY_REMOVAL=SERIALIZERS.register("battery_removal_smithing",
+          ()->dev.obsidiannetwork.recipe.BatteryRemovalSmithingRecipe.SERIALIZER);
+'''+src[pos:]
+p.write_text(src,"utf8")
+original=(root/"recipe/BatteryUpgradeSmithingRecipe.java").read_text("utf8")
+src=original.replace("BatteryUpgradeSmithingRecipe","BatteryRemovalSmithingRecipe").replace(
+    "ObsidianNetwork.BATTERY_UPGRADE","ObsidianNetwork.BATTERY_REMOVAL_TEMPLATE").replace(
+    "ModRecipes.BATTERY_UPGRADE","ModRecipes.BATTERY_REMOVAL").replace(
+    "ObsidianNetwork.BATTERY.get()","net.minecraft.world.item.Items.IRON_NUGGET")
+def replace_method_body(source,pattern,body):
+    m=re.search(pattern,source)
+    assert m is not None,("V179_BATTERY_REMOVE_METHOD_DRIFT",pattern)
+    depth=1
+    for i in range(m.end(),len(source)):
+        if source[i]=="{":depth+=1
+        elif source[i]=="}":
+            depth-=1
+            if depth==0:return source[:m.end()]+"\n"+body+"\n }"+source[i+1:]
+    raise AssertionError("V179_BATTERY_REMOVE_BRACES")
+src=replace_method_body(src,r"public\s+boolean\s+matches\s*\(\s*SmithingRecipeInput\s+(\w+)\s*,\s*Level\s+\w+\s*\)\s*\{",
+    '''  return validRemoval(INPUT);'''.replace("INPUT",re.search(r"public\s+boolean\s+matches\s*\(\s*SmithingRecipeInput\s+(\w+)",src).group(1)))
+m=re.search(r"public\s+ItemStack\s+assemble\s*\(\s*SmithingRecipeInput\s+(\w+)\s*\)\s*\{",src)
+assert m is not None
+src=replace_method_body(src,r"public\s+ItemStack\s+assemble\s*\(\s*SmithingRecipeInput\s+\w+\s*\)\s*\{",'''
+  if(!validRemoval(INPUT))return ItemStack.EMPTY;
+  ItemStack result=INPUT.base().copyWithCount(1);
+  result.remove(dev.obsidiannetwork.registry.ModDataComponents.ENERGY_TOOL_FE.get());
+  return result;'''.replace("INPUT",m.group(1)))
+pos=src.rfind("}")
+src=src[:pos]+'''
+ private static boolean validRemoval(SmithingRecipeInput in){
+  return in.template().is(ObsidianNetwork.BATTERY_REMOVAL_TEMPLATE.get())
+    &&EnergyTool.eligible(in.base())&&EnergyTool.upgraded(in.base())
+    &&!(in.base().getItem() instanceof dev.obsidiannetwork.powerarmor.PowerArmorItem)
+    &&in.addition().is(net.minecraft.world.item.Items.IRON_NUGGET);
+ }
+'''+src[pos:]
+p=root/"recipe/BatteryRemovalSmithingRecipe.java"
+assert not p.exists()
+p.write_text(src,"utf8")
+def battery_json(path,data):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(json.dumps(data,indent=2,ensure_ascii=False)+"\n","utf8")
+name="battery_removal_template"
+battery_json(recipes/"battery_removal_smithing.json",{"type":"obsidiannetwork:battery_removal_smithing"})
+battery_json(recipes/(name+".json"),{"type":"minecraft:crafting_shaped",
+  "pattern":[" R ","IPI"," R "],"key":{"R":"minecraft:redstone","I":"minecraft:iron_ingot","P":"minecraft:paper"},
+  "result":{"id":"obsidiannetwork:"+name,"count":1}})
+battery_json(asset/"items"/(name+".json"),{"model":{"type":"minecraft:model","model":"obsidiannetwork:item/"+name}})
+battery_json(asset/"models/item"/(name+".json"),{"parent":"minecraft:item/generated","textures":{"layer0":"obsidiannetwork:item/"+name}})
+for locale in ("en_us","de_de"):
+    p=asset/"lang"/(locale+".json")
+    data=json.loads(p.read_text("utf8"))
+    data["item.obsidiannetwork."+name]="Battery Removal Template"
+    battery_json(p,data)
+# Reuse the network template silhouette, recolor its active cyan/green
+# accents to warning orange and add a bright minus glyph.
+im=Image.open(asset/"textures/item/battery_upgrade.png").convert("RGBA")
+assert im.size==(16,16)
+for y in range(16):
+    for x in range(16):
+        rr,gg,bb,aa=im.getpixel((x,y))
+        if aa and (gg>rr+20 or bb>rr+20):
+            light=max(rr,gg,bb)
+            im.putpixel((x,y),(light,int(light*.54),int(light*.20),aa))
+d=ImageDraw.Draw(im)
+d.rectangle((4,6,11,9),fill="#442b20")
+d.rectangle((5,7,10,8),fill="#ffe2ac")
+im.save(asset/"textures/item"/(name+".png"))
+print("V179_BATTERY_REMOVAL_TEMPLATE_SMITHING_COMPONENT_ONLY_PASS")
