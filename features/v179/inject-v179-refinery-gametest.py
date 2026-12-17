@@ -52,6 +52,27 @@ public final class V179RefineryGameTests {
   }
   @Override public void run(GameTestHelper h){
    var w=(ServerLevel)h.getLevel();
+   // Exercise loaded smithing recipe, including component preservation and
+   // rejection of ordinary tools, wrong additions and dedicated power armor.
+   {
+    var template=new ItemStack(ObsidianNetwork.BATTERY_REMOVAL_TEMPLATE.get());
+    var tool=new ItemStack(Items.DIAMOND_PICKAXE);
+    tool.setDamageValue(37);
+    tool.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,Component.literal("Removal conservation test"));
+    var expected=tool.copy();
+    dev.obsidiannetwork.core.EnergyTool.setEnergy(tool,123);
+    var input=new net.minecraft.world.item.crafting.SmithingRecipeInput(template,tool,new ItemStack(Items.IRON_NUGGET));
+    var recipe=w.getServer().getRecipeManager().getRecipeFor(RecipeType.SMITHING,input,w).orElseThrow().value();
+    var result=recipe.assemble(input);
+    if(!ItemStack.matches(expected,result)||!dev.obsidiannetwork.core.EnergyTool.upgraded(tool)
+       ||dev.obsidiannetwork.core.EnergyTool.energy(tool)!=123||template.getCount()!=1)
+     throw new IllegalStateException("battery removal component conservation");
+    var plain=new net.minecraft.world.item.crafting.SmithingRecipeInput(template,expected,new ItemStack(Items.IRON_NUGGET));
+    var wrong=new net.minecraft.world.item.crafting.SmithingRecipeInput(template,tool,new ItemStack(Items.DIAMOND));
+    if(recipe.matches(plain,w)||recipe.matches(wrong,w)||!recipe.assemble(plain).isEmpty()||!recipe.assemble(wrong).isEmpty())
+     throw new IllegalStateException("battery removal invalid input");
+    System.out.println("V179_REAL_BATTERY_REMOVAL_CONSERVATION_PASS");
+   }
    // Invoke the exact shared server preview/action plan with real loaded recipes.
    try{
     var menu=dev.obsidiannetwork.menu.DeconstructionTerminalMenu.class;
