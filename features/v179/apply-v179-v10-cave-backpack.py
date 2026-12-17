@@ -917,8 +917,17 @@ src=once(src,'''  if(be.channels[0].isBlank())return;
 r'''  if(!be.receiveMode||be.channels[0].isBlank())return;
   NetworkRuntime net=WorldTopologyBridge.runtimeForTesseract(level,p);
   ImporterRuntime importer=net!=null&&net.powered()?new ImporterRuntime(net,TransferFilter.allowAll()):null;
+  // Also drain buffered items into the attached network when it becomes available.
+  if(importer!=null){
+   for(int i=0;i<be.items.size();i++){
+    if(be.items.getAmountAsInt(i)>0){
+     importer.runCycle(new MinecraftExternalItemPort(be.items,new MinecraftItemStackCodec(level.registryAccess())),9,576);
+     break;
+    }
+   }
+  }
   int remaining=576;
-  for(TesseractBlockEntity src:all){
+  for(TesseractBlockEntity src:List.copyOf(all)){
    if(src==be||!be.sameOwner(src)||src.isRemoved()||src.receiveMode||!be.channels[0].equalsIgnoreCase(src.channels[0]))continue;
    if(importer!=null)
     importer.runCycle(new MinecraftExternalItemPort(src.items,new MinecraftItemStackCodec(level.registryAccess())),9,576);
