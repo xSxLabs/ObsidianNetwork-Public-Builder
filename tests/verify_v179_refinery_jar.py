@@ -204,4 +204,13 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert b"xsxCableHasFreeCapacity" in guard
  print("V179_FULL_BACKPACK_INGRESS_IDLE_FINAL_JAR_PASS")
 
+ tesseract=z.read(j+"blockentity/TesseractBlockEntity.class")
+ for marker in (b"relayItemsToBuffer",b"sameOwner",b"equalsIgnoreCase",b"getResource",b"getAmountAsInt",b"openRoot",b"commit",b"runCycle"):
+  assert marker in tesseract,marker
+ print("V179_TESSERACT_RECEIVER_BUFFER_FINAL_JAR_PASS")
+ worn=z.read(j+"client/V176BackpackWornRenderer.class")
+ for marker in (b"rotationDegrees",b"translate",b"scale"):
+  assert marker in worn,marker
+ print("V179_WORN_BACKPACK_RENDERER_FINAL_JAR_PRESENT")
+
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
