@@ -889,3 +889,13 @@ src=once(src,"  if(!world.hasChunkAt(target))return false;\n  var raw=world.getC
   var raw=world.getCapability''')
 p.write_text(src,"utf8")
 print("V179_FULL_BACKPACK_IDLE_INGRESS_AND_BOUNDED_REJECT_CACHE_PASS")
+
+# v14: turn only the worn backpack around its own vertical axis after
+# translating it onto the back. Keep player-facing offset and item/block models.
+p=root/"client/V176BackpackWornRenderer.java"
+src=p.read_text("utf8")
+src=once(src,"  pose.scale(.66F,.66F,.66F);",
+'''  pose.mulPose(Axis.YP.rotationDegrees(180.0F));
+  pose.scale(.66F,.66F,.66F);''')
+p.write_text(src,"utf8")
+print("V179_WORN_BACKPACK_LOCAL_YAW_180_PASS")
