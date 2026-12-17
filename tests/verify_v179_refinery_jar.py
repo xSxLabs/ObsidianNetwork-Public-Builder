@@ -186,4 +186,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   data=z.read(j+cls+".class")
   for marker in markers:assert marker.encode() in data,(cls,marker)
  print("V179_ACTION_WHEEL_BACKPACK_MAGNET_FINAL_JAR_PASS")
+ tooltip=z.read(j+"powerarmor/V179PowerSuitUpgradeTooltip.class")
+ for marker in (b"ItemTooltipEvent",b"UpgradeCardItem",b"ArmorStationMenu",b"maxCardCount",b"Max. per Power Suit: ",b"Not installable",b"SubscribeEvent"):
+  assert marker in tooltip,marker
+ print("V179_POWER_SUIT_CARD_TOOLTIP_SHARED_LIMIT_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
