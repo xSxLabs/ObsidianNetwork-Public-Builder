@@ -10,6 +10,8 @@ class V179BuildingWorldControls(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    base=Path(tmp);j=base/"java/dev/obsidiannetwork";r=base/"res";a=r/"assets/obsidiannetwork";d=r/"data/obsidiannetwork"
    (j/"schematic").mkdir(parents=True)
+   (j/"registry").mkdir()
+   (j/"registry/ModMenus.java").write_text("   public static final DeferredHolder<Example,Example> EXAMPLE = null;\n","utf8")
    (j/"ObsidianNetwork.java").write_text(
     "   public static final DeferredBlock<dev.obsidiannetwork.refinery.V179OreRefineryBlock> V179_ORE_REFINERY =\n"
     "   public static final DeferredItem<net.minecraft.world.item.Item> V179_BAKED_BREAD =\n"
@@ -28,14 +30,17 @@ class V179BuildingWorldControls(unittest.TestCase):
    self.assertEqual(lang,json.loads((a/"lang/de_de.json").read_text()))
    for name,label,n in (("network_weather_controller","Network Weather Controller",3),("network_time_controller","Network Time Controller",4)):
     self.assertEqual(lang["block.obsidiannetwork."+name],label)
-    self.assertEqual(len(json.loads((a/"blockstates"/(name+".json")).read_text())["variants"]),n)
+    self.assertEqual(len(json.loads((a/"blockstates"/(name+".json")).read_text())["variants"]),n*4)
     for k in range(n):
      self.assertTrue((a/"textures/block"/(name+"_"+str(k)+".png")).is_file())
     self.assertTrue((d/"loot_table/blocks"/(name+".json")).is_file())
+    for face in ("side","back","top"):
+     self.assertTrue((a/"textures/block"/(name+"_"+face+".png")).is_file())
    for name,label in (("network_building_wand","Network Building Wand"),("network_exchanger","Network Exchanger"),("network_copy_paster","Network Copy Paster")):
     self.assertEqual(lang["item.obsidiannetwork."+name],label)
     model=json.loads((a/"models/item"/(name+".json")).read_text())
-    self.assertLessEqual(len(model["elements"]),7)
+    self.assertLessEqual(len(model["elements"]),24 if name=="network_building_wand" else 7)
+    if name=="network_building_wand":self.assertGreaterEqual(len(model["elements"]),18)
     for texture in model["textures"].values():
      self.assertTrue((a/"textures"/(texture.split(":")[1]+".png")).is_file(),texture)
     self.assertEqual(json.loads((d/"recipe"/(name+".json")).read_text())["result"]["id"],"obsidiannetwork:"+name)
@@ -43,13 +48,24 @@ class V179BuildingWorldControls(unittest.TestCase):
     s=(j/"worldcontrol"/(cls+".java")).read_text()
     self.assertIn("Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)",s)
     self.assertIn("performPrefixedCommand(source,COMMANDS[mode])",s)
+    self.assertIn("neighborChanged(",s)
+    self.assertIn("if(signal==state.getValue(POWERED))return;",s)
+    self.assertIn("new V179WorldControlMenu",s)
+    self.assertIn("(redstone==1&&signal)||(redstone==2&&!signal)",s)
     self.assertIn("V178Claims.mayModify",s)
     self.assertNotIn("getTicker(",s)
     self.assertNotIn("withPermission(",s)
+   menu=(j/"worldcontrol/V179WorldControlMenu.java").read_text()
+   self.assertIn("clickMenuButton",menu)
+   screen=(j/"client/V179WorldControlScreen.java").read_text()
+   self.assertIn("Redstone: Rising Edge",screen)
+   self.assertIn("Redstone: Falling Edge",screen)
    s=(j/"building/V179BuilderJobs.java").read_text()
    for contract in ("PER_TICK=16","if(JOBS.isEmpty())return;","V178Claims.mayModify","w.hasChunkAt(pos)","ItemAccess.forStack","EventHooks.onBlockPlace","restore(w,snapshots)","tx.commit()","j.missing.contains(required)"):
     self.assertIn(contract,s,contract)
-   self.assertLess(s.index("if(!accepted){restore(w,snapshots);return false;}"),s.index("tx.commit()"))
+   self.assertLess(s.index("if(!accepted){restore(w,snapshots);"),s.index("tx.commit()"))
+   self.assertIn("if(!exchange&&!w.isUnobstructed",s)
+   self.assertIn("ItemStack.matches(j.player.getMainHandItem(),j.tool)",s)
    t=(j/"building/V179BuildingTool.java").read_text()
    self.assertIn("FACE_LIMIT=64,COPY_LIMIT=512",t)
    self.assertIn("Selection contains unsupported blocks.",t)
