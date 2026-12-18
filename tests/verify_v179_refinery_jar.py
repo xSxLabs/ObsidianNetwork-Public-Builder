@@ -213,4 +213,15 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert marker in worn,marker
  print("V179_WORN_BACKPACK_RENDERER_FINAL_JAR_PRESENT")
 
+ assert en["item.obsidiannetwork.fried_egg"]==de["item.obsidiannetwork.fried_egg"]=="Fried Egg"
+ assert b"V179_FRIED_EGG" in z.read(j+"ObsidianNetwork.class")
+ assert json.loads(z.read(a+"items/fried_egg.json"))["model"]["model"]=="obsidiannetwork:item/fried_egg"
+ assert json.loads(z.read(a+"models/item/fried_egg.json"))["textures"]["layer0"]=="obsidiannetwork:item/fried_egg"
+ with Image.open(io.BytesIO(z.read(a+"textures/item/fried_egg.png"))) as im:
+  assert im.size==(16,16) and im.convert("RGBA").getchannel("A").getextrema()==(0,255)
+ for egg in ("egg","brown_egg","blue_egg"):
+  name="fried_egg_smelting" if egg=="egg" else "fried_egg_from_"+egg
+  assert json.loads(z.read(d+"recipe/"+name+".json"))=={"type":"minecraft:smelting","category":"food","ingredient":"minecraft:"+egg,"result":"obsidiannetwork:fried_egg","experience":0.1,"cookingtime":200}
+ print("V179_FRIED_EGG_FURNACE_FINAL_JAR_PASS")
+
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
