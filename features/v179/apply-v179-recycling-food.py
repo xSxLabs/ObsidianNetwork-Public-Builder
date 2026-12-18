@@ -507,3 +507,24 @@ d.line([(7,6),(9,6)],fill="#fff1a3")
 d.point((10,9),fill="#ef9c1d")
 im.save(A/"textures/item/fried_egg.png")
 print("V179_FRIED_EGG_FURNACE_FOOD_ASSETS_PASS")
+
+# French Fries: one vanilla Baked Potato makes four portions.
+# Vanilla potato provides 5 hunger and 6 saturation. FoodProperties accepts
+# integer nutrition only: round 1.25 down to 1; preserve 1.5 saturation.
+register_food("french_fries","French Fries",1,"0.75F")
+put(recipe_root/"french_fries.json",{"type":"minecraft:crafting_shapeless","category":"misc",
+    "ingredients":["minecraft:baked_potato"],
+    "result":{"id":"obsidiannetwork:french_fries","count":4}})
+# Original static 16px sprite, three golden fries with crisp shaded edges.
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+d.polygon([(2,13),(1,11),(4,3),(6,2),(8,4),(5,13),(4,15)],fill="#a66b23")
+d.polygon([(2,11),(5,3),(7,4),(4,13),(3,13)],fill="#f2bd50")
+d.line([(5,4),(3,10)],fill="#ffe398")
+d.polygon([(6,13),(7,2),(9,0),(11,2),(10,13),(8,15)],fill="#a66b23")
+d.polygon([(7,12),(8,2),(10,2),(9,13),(8,14)],fill="#f8cb62")
+d.line([(9,2),(8,10)],fill="#fff0ad")
+d.polygon([(9,12),(12,5),(14,4),(15,6),(13,14),(11,15)],fill="#9d6322")
+d.polygon([(10,12),(13,5),(14,6),(12,13),(11,14)],fill="#eeb346")
+d.line([(13,6),(11,11)],fill="#ffe39a")
+im.save(A/"textures/item/french_fries.png")
+print("V179_FRENCH_FRIES_FOUR_PER_BAKED_POTATO_PASS")
