@@ -894,9 +894,16 @@ print("V179_FULL_BACKPACK_IDLE_INGRESS_AND_BOUNDED_REJECT_CACHE_PASS")
 # translating it onto the back. Keep player-facing offset and item/block models.
 p=root/"client/V176BackpackWornRenderer.java"
 src=p.read_text("utf8")
-src=once(src,"  pose.scale(.66F,.66F,.66F);",
-'''  pose.mulPose(Axis.YP.rotationDegrees(180.0F));
-  pose.scale(.66F,.66F,.66F);''')
+# Match the final render submission rather than an earlier scale literal.
+# All existing translations and scaling stay intact; the local 180-degree
+# yaw is applied inside the renderer's existing pushed pose.
+import re
+matches=list(re.finditer(r"(?m)^([ \t]*)\w+\.submit\(\s*(\w+)\s*,",src))
+assert len(matches)==1,("V179_WORN_BACKPACK_SUBMIT_DRIFT",len(matches),src)
+match=matches[0]
+indent,pose_name=match.groups()
+assert re.search(r"\b"+re.escape(pose_name)+r"\.translate\s*\(",src[:match.start()]),("V179_WORN_BACKPACK_TRANSLATE_MISSING",src)
+src=src[:match.start()]+indent+pose_name+".mulPose(com.mojang.math.Axis.YP.rotationDegrees(180.0F));\n"+src[match.start():]
 p.write_text(src,"utf8")
 print("V179_WORN_BACKPACK_LOCAL_YAW_180_PASS")
 
