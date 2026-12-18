@@ -251,4 +251,30 @@ with zipfile.ZipFile(sys.argv[1]) as z:
    assert im.size==(16,16) and im.convert("RGBA").getchannel("A").getextrema()==(0,255)
  print("V179_SEVEN_EXTRA_FOOD_RECIPES_FINAL_JAR_PASS")
 
+ for name,label,count,cls in (
+  ("network_weather_controller","Network Weather Controller",3,"V179WeatherControllerBlock"),
+  ("network_time_controller","Network Time Controller",4,"V179TimeControllerBlock"),
+ ):
+  assert en["block.obsidiannetwork."+name]==de["block.obsidiannetwork."+name]==label
+  assert ("V179_"+name.upper()).encode() in z.read(j+"ObsidianNetwork.class")
+  assert len(json.loads(z.read(a+"blockstates/"+name+".json"))["variants"])==count
+  data=z.read(j+"worldcontrol/"+cls+".class")
+  for token in (b"performPrefixedCommand",b"hasPermission",b"LEVEL_GAMEMASTERS",b"mayModify"):assert token in data,(cls,token)
+  assert b"getTicker" not in data
+ for name,label in (
+  ("network_building_wand","Network Building Wand"),
+  ("network_exchanger","Network Exchanger"),
+  ("network_copy_paster","Network Copy Paster"),
+ ):
+  assert en["item.obsidiannetwork."+name]==de["item.obsidiannetwork."+name]==label
+  assert ("V179_"+name.upper()).encode() in z.read(j+"ObsidianNetwork.class")
+  model=json.loads(z.read(a+"models/item/"+name+".json"))
+  assert 1<=len(model["elements"])<=7
+  for texture in model["textures"].values():
+   assert a+"textures/"+texture.split(":")[1]+".png" in z.namelist(),texture
+  assert json.loads(z.read(d+"recipe/"+name+".json"))["result"]["id"]=="obsidiannetwork:"+name
+ jobs=z.read(j+"building/V179BuilderJobs.class")
+ for token in (b"mayModify",b"hasChunkAt",b"onBlockPlace",b"fireBlockBreak",b"restore",b"commit",b"V176BackpackBuilderSupply",b"missing"):assert token in jobs,token
+ print("V179_WORLD_CONTROLLERS_AND_NATIVE_BUILDING_TOOLS_FINAL_JAR_PASS")
+
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
