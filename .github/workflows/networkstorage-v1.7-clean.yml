@@ -1,3 +1,4 @@
+# User-approved v1.7.9 v15: restore exact v12 JARVIS voice only; preserve existing functionality.
 # User-approved v1.7.9 v14: controller GUI/redstone, industrial controller textures, detailed Wand and Exchanger corrections.
 # User-approved v1.7.9 v13: nine foods, three building tools and two world controllers.
 # B1760: B1758 overlays pass; fix B1725 test indentation and build Java.
@@ -5122,12 +5123,12 @@ jobs:
 
           mkdir -p dist
           if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
-            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.9-v14.jar
-            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.9-v14.jar
-            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v14.jar
-            python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v14.jar
-            python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v14.jar
-            python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v14.jar
+            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.9-v15.jar
+            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.9-v15.jar
+            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v15.jar
+            python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v15.jar
+            python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v15.jar
+            python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v15.jar
           elif [ "$GITHUB_REF_NAME" = "1.7.8" ]; then
             cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v25.jar
             python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.8-v25.jar
@@ -5455,7 +5456,7 @@ jobs:
         if: github.ref != 'refs/heads/v1.7.6' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '_EXPLICIT_BUILD_')
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref == 'refs/heads/1.7.9' && 'xsxlabs-network-storage-1.7.9-v14' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
+          name: ${{ github.ref == 'refs/heads/1.7.9' && 'xsxlabs-network-storage-1.7.9-v15' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
