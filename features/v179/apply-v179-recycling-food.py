@@ -488,3 +488,22 @@ assert source.count("xsxVanillaRailPlan(")==2
 assert source.count("xsxDurabilityCount(")==2
 p.write_text(source,"utf8")
 print("V179_RAIL_VANILLA_IRON_AND_AGGREGATE_DURABILITY_RECOVERY_PASS")
+
+# Fried Egg: ordinary furnace recipes, no new machine or tick workload.
+register_food("fried_egg","Fried Egg",4,"0.6F")
+for egg in ("egg","brown_egg","blue_egg"):
+    name="fried_egg_smelting" if egg=="egg" else "fried_egg_from_"+egg
+    put(recipe_root/(name+".json"),{"type":"minecraft:smelting","category":"food",
+        "ingredient":"minecraft:"+egg,"result":"obsidiannetwork:fried_egg",
+        "experience":0.1,"cookingtime":200})
+# Original static 16x16 fried egg: crisp golden rim, white and sunny yolk.
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+d.polygon([(1,6),(3,3),(6,2),(9,3),(12,3),(14,5),(15,8),(14,11),(11,13),(8,14),(5,13),(2,12),(0,9)],fill="#b77b42")
+d.polygon([(1,7),(4,4),(6,3),(9,4),(12,4),(14,6),(14,9),(12,11),(9,13),(5,12),(2,11),(1,9)],fill="#fff1d3")
+d.polygon([(3,6),(6,4),(9,5),(12,5),(13,7),(12,10),(9,12),(5,11),(3,10)],fill="#fffdf4")
+d.ellipse((5,5,11,11),fill="#ca761b")
+d.ellipse((6,5,11,10),fill="#ffc23c")
+d.line([(7,6),(9,6)],fill="#fff1a3")
+d.point((10,9),fill="#ef9c1d")
+im.save(A/"textures/item/fried_egg.png")
+print("V179_FRIED_EGG_FURNACE_FOOD_ASSETS_PASS")
