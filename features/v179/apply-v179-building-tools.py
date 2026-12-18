@@ -142,7 +142,7 @@ public final class V179BuildingTool extends Item {
    changes.add(new V179BuilderJobs.Change(dest,world.getBlockState(dest),replacement,face));
    for(Direction direction:DIRS){
     if(direction.getAxis()==face.getAxis())continue;
-    Direction.Axis axis=face.getAxis().isVertical()?p.getDirection().getAxis():Direction.Axis.Y;
+    Direction.Axis axis=face.getAxis()==Direction.Axis.Y?p.getDirection().getAxis():Direction.Axis.Y;
     if(mode==1&&direction.getAxis()==axis)continue;
     if(mode==2&&direction.getAxis()!=axis)continue;
     BlockPos next=at.relative(direction);
