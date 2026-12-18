@@ -5726,3 +5726,5 @@ jobs:
 # Explicit v13 build: backpack magnet wheel, power suit upgrade limits, battery removal template.
 
 # Explicit v14 build: worn backpack yaw, Tesseract receiver relay and powered-network drain, idle cable performance.
+
+# v14 rebuild: apply backpack yaw at final render submission, retaining existing scale.
