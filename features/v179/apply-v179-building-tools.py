@@ -260,6 +260,8 @@ public final class V179BuilderJobs {
  private static final class Job {
   final ServerPlayer player;final ServerLevel world;final ItemStack tool;
   final List<Change> changes;int index,moved;
+  final Set<net.minecraft.world.item.Item> missing=new HashSet<>();
+  final Map<ItemStack,V176BackpackBuilderSupply> supplies=new IdentityHashMap<>();
   Job(ServerPlayer p,ServerLevel w,ItemStack t,List<Change> c){player=p;world=w;tool=t;changes=List.copyOf(c);}
  }
  public static boolean allowed(ServerLevel w,ServerPlayer p,BlockPos pos){
@@ -288,12 +290,18 @@ public final class V179BuilderJobs {
    if(j.player.isRemoved()||j.player.level()!=j.world||j.player.getMainHandItem()!=j.tool||!j.player.getAbilities().mayBuild)continue;
    Change c=j.changes.get(j.index++);
    budget--;
-   if(apply(j,c))j.moved++;
+   try{if(apply(j,c))j.moved++;}
+   catch(RuntimeException ex){
+    System.err.println("[xSxLabs] Building operation stopped: "+ex);
+    j.player.sendOverlayMessage(Component.literal("Building operation stopped due to an error."));
+    continue;
+   }
    if(j.index<j.changes.size())JOBS.addLast(j);
    else j.player.sendOverlayMessage(Component.literal("Built "+j.moved+" / "+j.changes.size()+" blocks."));
   }
  }
- private static BooleanSupplier reserve(ServerPlayer p,ItemStack wanted,Transaction tx){
+ private static BooleanSupplier reserve(Job j,ItemStack wanted,Transaction tx){
+  ServerPlayer p=j.player;
   if(p.isCreative())return ()->true;
   var inv=p.getInventory();
   for(int i=0;i<inv.getContainerSize();i++){
@@ -306,13 +314,14 @@ public final class V179BuilderJobs {
   for(int i=0;i<inv.getContainerSize();i++){
    final int slot=i;ItemStack bag=inv.getItem(slot);
    if(!(bag.getItem() instanceof NetworkBackpackItem))continue;
-   var access=new V176BackpackBuilderSupply(ItemAccess.forStack(bag));
+   var access=j.supplies.computeIfAbsent(bag,s->new V176BackpackBuilderSupply(ItemAccess.forStack(s)));
    int size=access.size();
    for(int k=0;k<size;k++){
     if(!resource.equals(access.getResource(k)))continue;
     ItemStack before=bag.copy();
     if(access.extract(k,resource,1,tx)==1)
      return ()->inv.getItem(slot)==bag&&ItemStack.matches(bag,before);
+    return null; // abort the root rather than reuse a rejected transaction
    }
   }
   return null;
@@ -331,19 +340,27 @@ public final class V179BuilderJobs {
   boolean exchange=!c.old().isAir();
   if(exchange&&(!supported(w,pos,c.old())||CommonHooks.fireBlockBreak(w,p.gameMode(),p,pos,c.old()).isCanceled()))return false;
   if(w.captureBlockSnapshots||!w.capturedBlockSnapshots.isEmpty())return false;
+  var required=c.replacement().getBlock().asItem();
+  if(j.missing.contains(required))return false;
   try(var tx=Transaction.openRoot()){
-   var material=reserve(p,new ItemStack(c.replacement().getBlock().asItem()),tx);
-   if(material==null)return false;
+   var material=reserve(j,new ItemStack(required),tx);
+   if(material==null){j.missing.add(required);return false;}
    boolean placed;
    w.captureBlockSnapshots=true;
    try{placed=w.setBlock(pos,c.replacement(),3);}
+   catch(RuntimeException ex){
+    w.captureBlockSnapshots=false;
+    var failed=List.copyOf(w.capturedBlockSnapshots);w.capturedBlockSnapshots.clear();
+    restore(w,failed);throw ex;
+   }
    finally{w.captureBlockSnapshots=false;}
    List<BlockSnapshot> snapshots=List.copyOf(w.capturedBlockSnapshots);w.capturedBlockSnapshots.clear();
-   if(!placed||snapshots.size()!=1||w.getBlockState(pos)!=c.replacement()||
-      EventHooks.onBlockPlace(p,snapshots.getFirst(),c.face())||w.getBlockState(pos)!=c.replacement()||
-      !material.getAsBoolean()){
-    restore(w,snapshots);return false;
-   }
+   boolean accepted;
+   try{accepted=placed&&snapshots.size()==1&&w.getBlockState(pos)==c.replacement()&&
+      !EventHooks.onBlockPlace(p,snapshots.getFirst(),c.face())&&w.getBlockState(pos)==c.replacement()&&
+      material.getAsBoolean();}
+   catch(RuntimeException ex){restore(w,snapshots);throw ex;}
+   if(!accepted){restore(w,snapshots);return false;}
    tx.commit();p.getInventory().setChanged();
    // The exchange conserves one ordinary block item; no XP or special NBT.
    if(exchange&&!p.isCreative())p.getInventory().placeItemBackInInventory(new ItemStack(c.old().getBlock().asItem()));
