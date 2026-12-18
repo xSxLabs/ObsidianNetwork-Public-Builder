@@ -161,7 +161,7 @@ concurrency:
   group: clean-v1.7-${{ github.ref }}
   cancel-in-progress: true
 
-permissions: {contents: read, issues: write}
+permissions: {contents: read, issues: write, actions: read}
 # Build 214 energy API trigger
 # Build 212 explicit trigger
 # Build 215 expanded conduit test trigger
@@ -414,6 +414,47 @@ jobs:
             ~/.gradle/caches/jars-9
             ~/.gradle/wrapper
           key: xsxlabs-neoforge-26-1-2-jdk25-linux-deps-v1
+      - name: Restore exact delivered v12 JARVIS voice cache
+        if: github.ref == 'refs/heads/1.7.9'
+        id: jarvis_v12_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/xsxlabs/jarvis-v12
+          key: xsxlabs-jarvis-v12-530b80dc67a26be85
+      - name: Restore and validate immutable v12 JARVIS reference
+        if: github.ref == 'refs/heads/1.7.9'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VOICE="$HOME/.cache/xsxlabs/jarvis-v12"
+          if ! python3 features/v179/freeze-v179-jarvis-v12.py --source "$VOICE"; then
+            mkdir -p "$(dirname "$VOICE")"
+            archive="$(mktemp)"
+            trap 'rm -f "$archive"' EXIT
+            # Original Build 2013, regardless of its historical artifact label.
+            # If expired, use the latest renewed voice-only archive.
+            if ! gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17216336337/zip" > "$archive"; then
+              artifact_id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=xsxlabs-jarvis-v12-frozen&per_page=100" --jq '.artifacts[] | select(.expired == false) | .id' | sed -n '1p')"
+              test -n "$artifact_id" || { echo "Exact v12 voice archive unavailable; refusing to synthesize a different voice." >&2; exit 1; }
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" > "$archive"
+            fi
+            python3 features/v179/freeze-v179-jarvis-v12.py --artifact "$archive" --output "$VOICE"
+          fi
+      - name: Save verified v12 JARVIS reference cache
+        if: github.ref == 'refs/heads/1.7.9' && steps.jarvis_v12_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/xsxlabs/jarvis-v12
+          key: xsxlabs-jarvis-v12-530b80dc67a26be85
+      - name: Renew exact v12 voice-only reference artifact
+        if: github.ref == 'refs/heads/1.7.9'
+        uses: actions/upload-artifact@v4
+        with:
+          name: xsxlabs-jarvis-v12-frozen
+          path: ~/.cache/xsxlabs/jarvis-v12/
+          retention-days: 90
+          if-no-files-found: error
       - name: Reconstruct v1.0.5 baseline and inspect Importer
         run: |
           set -euo pipefail
@@ -4616,8 +4657,12 @@ jobs:
               # One-time BUILD-TIME voice rendering: the shipped mod is fully offline.
               # Fail closed if neural assets are unavailable; NEVER package narrator
               # as a substitute for the promised male DE/EN voice.
-              python3 -m pip install --user --quiet edge-tts num2words imageio-ffmpeg
-              python3 features/v177/generate-v177-natural-voice.py
+              if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
+                python3 features/v179/freeze-v179-jarvis-v12.py --source "$HOME/.cache/xsxlabs/jarvis-v12" --output work/src/main/resources/assets/obsidiannetwork/jarvis_audio
+              else
+                python3 -m pip install --user --quiet edge-tts num2words imageio-ffmpeg
+                python3 features/v177/generate-v177-natural-voice.py
+              fi
               test -s work/src/main/resources/assets/obsidiannetwork/jarvis_audio/catalog.tsv
             fi
             # B1234: audit ALL reconstructed mod command emitters; never relax the server spam guard.
@@ -5082,6 +5127,7 @@ jobs:
             python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v14.jar
             python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v14.jar
             python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v14.jar
+            python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v14.jar
           elif [ "$GITHUB_REF_NAME" = "1.7.8" ]; then
             cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v25.jar
             python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.8-v25.jar
