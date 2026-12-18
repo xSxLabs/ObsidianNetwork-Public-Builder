@@ -4665,6 +4665,9 @@ jobs:
               python3 features/v179/apply-v179-recycling-food.py
               python3 -m py_compile features/v179/apply-v179-world-controllers.py
               python3 features/v179/apply-v179-world-controllers.py
+              python3 -m py_compile features/v179/apply-v179-building-tools.py
+              python3 -m unittest discover -s tests -p 'test_v179_building_world_controls.py' -v
+              python3 features/v179/apply-v179-building-tools.py
               python3 features/v179/apply-v179-standalone-monitor.py
               python3 features/v179/inject-v179-refinery-gametest.py
               python3 features/v179/apply-v179-cave-minimap.py
