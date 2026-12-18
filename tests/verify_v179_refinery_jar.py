@@ -257,9 +257,11 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  ):
   assert en["block.obsidiannetwork."+name]==de["block.obsidiannetwork."+name]==label
   assert ("V179_"+name.upper()).encode() in z.read(j+"ObsidianNetwork.class")
-  assert len(json.loads(z.read(a+"blockstates/"+name+".json"))["variants"])==count
+  assert len(json.loads(z.read(a+"blockstates/"+name+".json"))["variants"])==count*4
+  for face in ("side","back","top"):
+   assert a+"textures/block/"+name+"_"+face+".png" in z.namelist()
   data=z.read(j+"worldcontrol/"+cls+".class")
-  for token in (b"performPrefixedCommand",b"hasPermission",b"LEVEL_GAMEMASTERS",b"mayModify"):assert token in data,(cls,token)
+  for token in (b"performPrefixedCommand",b"hasPermission",b"LEVEL_GAMEMASTERS",b"mayModify",b"neighborChanged",b"POWERED",b"REDSTONE",b"V179WorldControlMenu"):assert token in data,(cls,token)
   assert b"getTicker" not in data
  for name,label in (
   ("network_building_wand","Network Building Wand"),
@@ -269,12 +271,16 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert en["item.obsidiannetwork."+name]==de["item.obsidiannetwork."+name]==label
   assert ("V179_"+name.upper()).encode() in z.read(j+"ObsidianNetwork.class")
   model=json.loads(z.read(a+"models/item/"+name+".json"))
-  assert 1<=len(model["elements"])<=7
+  assert 1<=len(model["elements"])<=(24 if name=="network_building_wand" else 7)
+  if name=="network_building_wand":assert len(model["elements"])>=18
   for texture in model["textures"].values():
    assert a+"textures/"+texture.split(":")[1]+".png" in z.namelist(),texture
   assert json.loads(z.read(d+"recipe/"+name+".json"))["result"]["id"]=="obsidiannetwork:"+name
+ menu=z.read(j+"worldcontrol/V179WorldControlMenu.class")
+ screen=z.read(j+"client/V179WorldControlScreen.class")
+ assert b"clickMenuButton" in menu and b"Redstone: Rising Edge" in screen and b"Redstone: Falling Edge" in screen
  jobs=z.read(j+"building/V179BuilderJobs.class")
- for token in (b"mayModify",b"hasChunkAt",b"onBlockPlace",b"fireBlockBreak",b"restore",b"commit",b"V176BackpackBuilderSupply",b"missing"):assert token in jobs,token
+ for token in (b"mayModify",b"hasChunkAt",b"onBlockPlace",b"fireBlockBreak",b"restore",b"commit",b"V176BackpackBuilderSupply",b"missing",b"matches",b"Missing replacement materials."):assert token in jobs,token
  print("V179_WORLD_CONTROLLERS_AND_NATIVE_BUILDING_TOOLS_FINAL_JAR_PASS")
 
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
