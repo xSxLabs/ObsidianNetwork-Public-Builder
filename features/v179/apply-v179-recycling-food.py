@@ -528,3 +528,76 @@ d.polygon([(10,12),(13,5),(14,6),(12,13),(11,14)],fill="#eeb346")
 d.line([(13,6),(11,11)],fill="#ffe39a")
 im.save(A/"textures/item/french_fries.png")
 print("V179_FRENCH_FRIES_FOUR_PER_BAKED_POTATO_PASS")
+
+# v13 food additions. Preserve additive nutrition for combined meals.
+# Single-ingredient conversions retain the original food totals.
+# Milk buckets use vanilla crafting remainder (empty bucket).
+extra_foods=[
+ ("cheese","Cheese",4,"0.6F",["minecraft:milk_bucket"],1),
+ ("cheeseburger","Cheeseburger",40,"54.4F/80F",["obsidiannetwork:burger","obsidiannetwork:cheese"],1),
+ ("double_beef_burger","Double Beef Burger",52,"75.2F/104F",["obsidiannetwork:grilled_steak","obsidiannetwork:grilled_steak","obsidiannetwork:baked_bread","obsidiannetwork:baked_bread"],1),
+ ("chicken_nuggets","Chicken Nuggets",3,"0.6F",["obsidiannetwork:grilled_chicken"],4),
+ ("fish_fingers","Fish Fingers",3,"0.8F",["obsidiannetwork:grilled_fish"],4),
+ ("chocolate","Chocolate",4,"0.4F",["minecraft:cocoa_beans","minecraft:sugar","minecraft:milk_bucket"],1),
+ ("donut","Donut",10,"0.6F",["obsidiannetwork:baked_bread","minecraft:sugar"],1),
+]
+for name,label,nutrition,modifier,ingredients,count in extra_foods:
+    register_food(name,label,nutrition,modifier)
+    put(recipe_root/(name+".json"),{"type":"minecraft:crafting_shapeless","category":"misc",
+        "ingredients":ingredients,"result":{"id":"obsidiannetwork:"+name,"count":count}})
+# Reuse the existing burger bread silhouette, but draw distinct fillings.
+im=Image.open(A/"textures/item/burger.png").convert("RGBA");d=ImageDraw.Draw(im)
+d.polygon([(2,7),(13,7),(14,8),(10,8),(9,10),(7,8),(2,8)],fill="#f5bd36")
+d.line([(3,7),(12,7)],fill="#ffe17a")
+im.save(A/"textures/item/cheeseburger.png")
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+base=Image.open(A/"textures/item/burger.png").convert("RGBA")
+im.paste(base.crop((0,2,16,7)),(0,1))
+im.paste(base.crop((0,7,16,10)),(0,6))
+im.paste(base.crop((0,7,16,10)),(0,9))
+im.paste(base.crop((0,10,16,14)),(0,12))
+d.line([(2,9),(13,9)],fill="#d18a51")
+im.save(A/"textures/item/double_beef_burger.png")
+# Cheese: wedge with top and side faces and small holes.
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+d.polygon([(1,7),(11,2),(14,5),(15,11),(3,14),(1,12)],fill="#9c651e")
+d.polygon([(2,7),(11,3),(14,6),(4,10)],fill="#ffdc64")
+d.polygon([(3,10),(14,6),(14,11),(3,13)],fill="#e9aa2e")
+for x,y in [(7,7),(10,5),(5,11),(11,9)]:d.rectangle((x,y,x+1,y+1),fill="#c98520")
+d.line([(3,7),(11,3)],fill="#fff09a")
+im.save(A/"textures/item/cheese.png")
+# Breaded chicken nuggets.
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+for x,y in [(1,2),(7,5),(2,9)]:
+    d.polygon([(x,y+2),(x+2,y),(x+5,y),(x+7,y+3),(x+5,y+5),(x+1,y+5)],fill="#86501e")
+    d.polygon([(x+1,y+2),(x+3,y+1),(x+5,y+1),(x+6,y+3),(x+4,y+4),(x+1,y+4)],fill="#dfa84d")
+    d.point((x+3,y+1),fill="#ffdb88");d.point((x+4,y+3),fill="#ac6d2b")
+im.save(A/"textures/item/chicken_nuggets.png")
+# Breaded fish fingers with pale interior.
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+for x,y in [(1,3),(5,6),(2,10)]:
+    d.polygon([(x,y),(x+8,y),(x+10,y+2),(x+8,y+4),(x,y+4),(x-1,y+2)],fill="#885623")
+    d.polygon([(x,y+1),(x+8,y+1),(x+9,y+2),(x+8,y+3),(x,y+3)],fill="#dfa447")
+    d.line([(x+1,y+1),(x+7,y+1)],fill="#ffe0a0")
+    d.point((x+8,y+2),fill="#fff0d4")
+im.save(A/"textures/item/fish_fingers.png")
+# Segmented chocolate bar.
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+d.polygon([(3,0),(12,0),(14,2),(14,14),(12,15),(3,15),(1,13),(1,2)],fill="#3c2018")
+for y in (1,6,11):
+    for x in (2,8):
+        d.rectangle((x,y,x+4,y+3),fill="#81462c")
+        d.line([(x,y),(x+4,y)],fill="#b7774b")
+        d.line([(x,y),(x,y+3)],fill="#a05a36")
+        d.line([(x,y+3),(x+4,y+3)],fill="#582d20")
+im.save(A/"textures/item/chocolate.png")
+# Sugar-glazed ring donut.
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+d.ellipse((0,2,15,14),fill="#80471e")
+d.ellipse((1,2,14,13),fill="#d79747")
+d.ellipse((2,3,13,11),fill="#f4e3d0")
+d.ellipse((5,5,10,10),fill="#a7672c")
+d.ellipse((6,6,9,9),fill=(0,0,0,0))
+for xy in [(3,5),(5,3),(10,4),(12,7),(4,10),(10,11)]:d.point(xy,fill="#fff9ed")
+im.save(A/"textures/item/donut.png")
+print("V179_SEVEN_EXTRA_FOOD_RECIPES_AND_SPRITES_PASS")
