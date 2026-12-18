@@ -233,4 +233,22 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert json.loads(z.read(d+"recipe/french_fries.json"))=={"type":"minecraft:crafting_shapeless","category":"misc","ingredients":["minecraft:baked_potato"],"result":{"id":"obsidiannetwork:french_fries","count":4}}
  print("V179_FRENCH_FRIES_CRAFTING_FINAL_JAR_PASS")
 
+ for name,label,ingredients,count in (
+  ("cheese","Cheese",["minecraft:milk_bucket"],1),
+  ("cheeseburger","Cheeseburger",["obsidiannetwork:burger","obsidiannetwork:cheese"],1),
+  ("double_beef_burger","Double Beef Burger",["obsidiannetwork:grilled_steak"]*2+["obsidiannetwork:baked_bread"]*2,1),
+  ("chicken_nuggets","Chicken Nuggets",["obsidiannetwork:grilled_chicken"],4),
+  ("fish_fingers","Fish Fingers",["obsidiannetwork:grilled_fish"],4),
+  ("chocolate","Chocolate",["minecraft:cocoa_beans","minecraft:sugar","minecraft:milk_bucket"],1),
+  ("donut","Donut",["obsidiannetwork:baked_bread","minecraft:sugar"],1),
+ ):
+  assert en["item.obsidiannetwork."+name]==de["item.obsidiannetwork."+name]==label
+  assert ("V179_"+name.upper()).encode() in z.read(j+"ObsidianNetwork.class")
+  assert json.loads(z.read(a+"items/"+name+".json"))["model"]["model"]=="obsidiannetwork:item/"+name
+  assert json.loads(z.read(a+"models/item/"+name+".json"))["textures"]["layer0"]=="obsidiannetwork:item/"+name
+  assert json.loads(z.read(d+"recipe/"+name+".json"))=={"type":"minecraft:crafting_shapeless","category":"misc","ingredients":ingredients,"result":{"id":"obsidiannetwork:"+name,"count":count}}
+  with Image.open(io.BytesIO(z.read(a+"textures/item/"+name+".png"))) as im:
+   assert im.size==(16,16) and im.convert("RGBA").getchannel("A").getextrema()==(0,255)
+ print("V179_SEVEN_EXTRA_FOOD_RECIPES_FINAL_JAR_PASS")
+
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
