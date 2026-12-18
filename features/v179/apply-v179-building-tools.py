@@ -48,7 +48,22 @@ for name,label,mode,ingredient in (
  def cuboid(lo,hi,material,faces=None):
   return {"from":lo,"to":hi,"faces":{f:{"uv":[0,0,16,16],"texture":"#"+(faces or {}).get(f,material)} for f in ("north","south","east","west","up","down")}}
  if mode=="WAND":
-  elements=[cuboid([7,0,7],[9,11,9],"body"),cuboid([6.75,1,6.75],[9.25,3,9.25],"edge"),cuboid([6.75,6,6.75],[9.25,7,9.25],"edge"),cuboid([6,10,6],[10,13,10],"body"),cuboid([7,13,7],[9,16,9],"edge"),cuboid([5.5,11,7],[7,13,9],"edge"),cuboid([9,11,7],[10.5,13,9],"edge")]
+  tile("metal","#5d586b","#a19aad");tile("grip","#201a2c","#483c56")
+  tile("core","#7b1fd1","#f0b3ff")
+  textures.update(metal="obsidiannetwork:item/"+name+"_metal",grip="obsidiannetwork:item/"+name+"_grip",core="obsidiannetwork:item/"+name+"_core")
+  elements=[
+   cuboid([6.8,0,6.8],[9.2,0.8,9.2],"metal"),cuboid([7,0.8,7],[9,8.5,9],"body"),
+   cuboid([6.65,1.1,6.65],[9.35,1.7,9.35],"edge"),
+   *[cuboid([6.8,y,6.8],[9.2,y+.42,9.2],"grip") for y in (2,3,4,5,6)],
+   cuboid([6.5,7,6.5],[9.5,7.6,9.5],"metal"),cuboid([6.6,7.6,6.6],[9.4,8.3,9.4],"edge"),
+   cuboid([6.2,8.3,6.2],[9.8,10,9.8],"body"),cuboid([6,10,6],[10,10.6,10],"metal"),
+   cuboid([7,10.6,7],[9,14.8,9],"core"),cuboid([6.3,14.7,6.3],[9.7,15.2,9.7],"metal"),
+   cuboid([7.3,15.2,7.3],[8.7,16,8.7],"edge"),
+   cuboid([5.4,10.6,7],[6.3,13.7,9],"body"),cuboid([9.7,10.6,7],[10.6,13.7,9],"body"),
+   cuboid([5.4,13.7,7],[7,14.3,9],"edge"),cuboid([9,13.7,7],[10.6,14.3,9],"edge"),
+   cuboid([7,10.6,5.8],[9,13.9,6.5],"metal"),cuboid([7,10.6,9.5],[9,13.9,10.2],"metal"),
+   cuboid([7.5,11,5.5],[8.5,13.3,5.8],"edge"),cuboid([7.5,11,10.2],[8.5,13.3,10.5],"edge")
+  ]
   rotation=[20,20,-35]
  else:
   im=Image.new("RGBA",(16,16),dark);d=ImageDraw.Draw(im)
@@ -126,7 +141,8 @@ public final class V179BuildingTool extends Item {
    String target=read(tool,"replacement");
    if(target.isBlank()||target.length()>1024){tell(p,"Sneak-right-click to select the replacement block.");return InteractionResult.FAIL;}
    replacement=V177SchematicStore.toState(target);
-   if(!V179BuilderJobs.supported(world,hit,replacement)||replacement==sample)return InteractionResult.FAIL;
+   if(!V179BuilderJobs.supported(world,hit,replacement)){tell(p,"Selected replacement is unsupported.");return InteractionResult.FAIL;}
+   if(replacement==sample){tell(p,"Target already matches the selected block.");return InteractionResult.FAIL;}
   }
   int mode=kind==Kind.WAND?mode(tool):0;
   var pending=new ArrayDeque<BlockPos>();var seen=new HashSet<BlockPos>();
@@ -136,7 +152,8 @@ public final class V179BuildingTool extends Item {
    BlockPos at=pending.removeFirst();
    if(!V179BuilderJobs.allowed(world,p,at)||world.getBlockState(at)!=sample)continue;
    BlockPos front=at.relative(face);
-   if(!world.hasChunkAt(front)||!world.isInWorldBounds(front)||!world.getBlockState(front).isAir())continue;
+   if(kind==Kind.WAND&&(!world.hasChunkAt(front)||!world.isInWorldBounds(front)||!world.getBlockState(front).isAir()))continue;
+   if(kind==Kind.EXCHANGER&&!at.equals(hit)&&(!world.hasChunkAt(front)||!world.isInWorldBounds(front)||!world.getBlockState(front).isAir()))continue;
    BlockPos dest=kind==Kind.WAND?front:at;
    if(!V179BuilderJobs.allowed(world,p,dest))continue;
    changes.add(new V179BuilderJobs.Change(dest,world.getBlockState(dest),replacement,face));
@@ -259,10 +276,10 @@ public final class V179BuilderJobs {
  private static final ArrayDeque<Job> JOBS=new ArrayDeque<>();
  private static final class Job {
   final ServerPlayer player;final ServerLevel world;final ItemStack tool;
-  final List<Change> changes;int index,moved;
+  final List<Change> changes;int index,moved;String failure="";
   final Set<net.minecraft.world.item.Item> missing=new HashSet<>();
   final Map<ItemStack,V176BackpackBuilderSupply> supplies=new IdentityHashMap<>();
-  Job(ServerPlayer p,ServerLevel w,ItemStack t,List<Change> c){player=p;world=w;tool=t;changes=List.copyOf(c);}
+  Job(ServerPlayer p,ServerLevel w,ItemStack t,List<Change> c){player=p;world=w;tool=t.copy();changes=List.copyOf(c);}
  }
  public static boolean allowed(ServerLevel w,ServerPlayer p,BlockPos pos){
   return w.isInWorldBounds(pos)&&w.hasChunkAt(pos)&&w.getWorldBorder().isWithinBounds(pos)
@@ -273,7 +290,7 @@ public final class V179BuilderJobs {
  public static boolean supported(ServerLevel w,BlockPos pos,BlockState s){
   Block b=s.getBlock();
   if(s.isAir()||s.hasBlockEntity()||!s.getFluidState().isEmpty()||s.getDestroySpeed(w,pos)<0)return false;
-  if(b.getClass()!=Block.class&&b.getClass()!=RotatedPillarBlock.class)return false;
+  if(b.getClass()!=Block.class&&b.getClass()!=RotatedPillarBlock.class&&!Set.of("GlassBlock","TransparentBlock","StainedGlassBlock","TintedGlassBlock","GlazedTerracottaBlock","GrassBlock","SnowyDirtBlock").contains(b.getClass().getSimpleName()))return false;
   return b.asItem() instanceof BlockItem item&&item.getBlock()==b&&s.isCollisionShapeFullBlock(w,pos);
  }
  public static boolean enqueue(ServerPlayer p,ServerLevel w,ItemStack tool,List<Change> changes){
@@ -287,7 +304,8 @@ public final class V179BuilderJobs {
   int budget=PER_TICK;
   while(budget>0&&!JOBS.isEmpty()){
    Job j=JOBS.removeFirst();
-   if(j.player.isRemoved()||j.player.level()!=j.world||j.player.getMainHandItem()!=j.tool||!j.player.getAbilities().mayBuild)continue;
+   if(j.player.isRemoved()||j.player.level()!=j.world||!j.player.getAbilities().mayBuild)continue;
+   if(!ItemStack.matches(j.player.getMainHandItem(),j.tool)){j.player.sendOverlayMessage(Component.literal("Building cancelled: held tool changed."));continue;}
    Change c=j.changes.get(j.index++);
    budget--;
    try{if(apply(j,c))j.moved++;}
@@ -297,7 +315,7 @@ public final class V179BuilderJobs {
     continue;
    }
    if(j.index<j.changes.size())JOBS.addLast(j);
-   else j.player.sendOverlayMessage(Component.literal("Built "+j.moved+" / "+j.changes.size()+" blocks."));
+   else j.player.sendOverlayMessage(Component.literal("Built "+j.moved+" / "+j.changes.size()+" blocks."+(j.moved<j.changes.size()&&!j.failure.isEmpty()?" "+j.failure:"")));
   }
  }
  private static BooleanSupplier reserve(Job j,ItemStack wanted,Transaction tx){
@@ -334,17 +352,24 @@ public final class V179BuilderJobs {
  }
  private static boolean apply(Job j,Change c){
   ServerLevel w=j.world;ServerPlayer p=j.player;BlockPos pos=c.pos();
-  if(!allowed(w,p,pos)||w.getBlockState(pos)!=c.old()||c.old()==c.replacement()||
-     !supported(w,pos,c.replacement())||!c.replacement().canSurvive(w,pos)||
-     !w.isUnobstructed(c.replacement(),pos,CollisionContext.empty()))return false;
+  if(!allowed(w,p,pos)||w.getBlockState(pos)!=c.old()||c.old()==c.replacement()){
+   j.failure="Target changed or protected.";return false;}
   boolean exchange=!c.old().isAir();
-  if(exchange&&(!supported(w,pos,c.old())||CommonHooks.fireBlockBreak(w,p.gameMode(),p,pos,c.old()).isCanceled()))return false;
-  if(w.captureBlockSnapshots||!w.capturedBlockSnapshots.isEmpty())return false;
+  if(!supported(w,pos,c.replacement())||!c.replacement().canSurvive(w,pos)){
+   j.failure="Unsupported replacement.";return false;}
+  // Exchange substitutes an existing full cube with another full cube. Do not
+  // run empty-space placement collision checks against the occupied old block.
+  if(!exchange&&!w.isUnobstructed(c.replacement(),pos,CollisionContext.empty())){
+   j.failure="Placement obstructed.";return false;}
+  if(exchange&&(!supported(w,pos,c.old())||CommonHooks.fireBlockBreak(w,p.gameMode(),p,pos,c.old()).isCanceled())){
+   j.failure="Block break denied.";return false;}
+  if(w.captureBlockSnapshots||!w.capturedBlockSnapshots.isEmpty()){
+   j.failure="World edit busy.";return false;}
   var required=c.replacement().getBlock().asItem();
   if(j.missing.contains(required))return false;
   try(var tx=Transaction.openRoot()){
    var material=reserve(j,new ItemStack(required),tx);
-   if(material==null){j.missing.add(required);return false;}
+   if(material==null){j.missing.add(required);j.failure="Missing replacement materials.";return false;}
    boolean placed;
    w.captureBlockSnapshots=true;
    try{placed=w.setBlock(pos,c.replacement(),3);}
@@ -360,7 +385,7 @@ public final class V179BuilderJobs {
       !EventHooks.onBlockPlace(p,snapshots.getFirst(),c.face())&&w.getBlockState(pos)==c.replacement()&&
       material.getAsBoolean();}
    catch(RuntimeException ex){restore(w,snapshots);throw ex;}
-   if(!accepted){restore(w,snapshots);return false;}
+   if(!accepted){restore(w,snapshots);j.failure="Block placement rejected.";return false;}
    tx.commit();p.getInventory().setChanged();
    // The exchange conserves one ordinary block item; no XP or special NBT.
    if(exchange&&!p.isCreative())p.getInventory().placeItemBackInInventory(new ItemStack(c.old().getBlock().asItem()));
