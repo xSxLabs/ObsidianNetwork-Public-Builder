@@ -224,4 +224,13 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert json.loads(z.read(d+"recipe/"+name+".json"))=={"type":"minecraft:smelting","category":"food","ingredient":"minecraft:"+egg,"result":"obsidiannetwork:fried_egg","experience":0.1,"cookingtime":200}
  print("V179_FRIED_EGG_FURNACE_FINAL_JAR_PASS")
 
+ assert en["item.obsidiannetwork.french_fries"]==de["item.obsidiannetwork.french_fries"]=="French Fries"
+ assert b"V179_FRENCH_FRIES" in z.read(j+"ObsidianNetwork.class")
+ assert json.loads(z.read(a+"items/french_fries.json"))["model"]["model"]=="obsidiannetwork:item/french_fries"
+ assert json.loads(z.read(a+"models/item/french_fries.json"))["textures"]["layer0"]=="obsidiannetwork:item/french_fries"
+ with Image.open(io.BytesIO(z.read(a+"textures/item/french_fries.png"))) as im:
+  assert im.size==(16,16) and im.convert("RGBA").getchannel("A").getextrema()==(0,255)
+ assert json.loads(z.read(d+"recipe/french_fries.json"))=={"type":"minecraft:crafting_shapeless","category":"misc","ingredients":["minecraft:baked_potato"],"result":{"id":"obsidiannetwork:french_fries","count":4}}
+ print("V179_FRENCH_FRIES_CRAFTING_FINAL_JAR_PASS")
+
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
