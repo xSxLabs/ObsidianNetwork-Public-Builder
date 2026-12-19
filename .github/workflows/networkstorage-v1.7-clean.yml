@@ -4723,6 +4723,8 @@ jobs:
               python3 features/v179/apply-v179-planter-universal-plants.py
               python3 -m py_compile features/v179/apply-v179-v10-cave-backpack.py
               python3 features/v179/apply-v179-v10-cave-backpack.py
+              python3 -m py_compile features/v179/apply-v179-backpack-sort-rejoin.py
+              python3 features/v179/apply-v179-backpack-sort-rejoin.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
