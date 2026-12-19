@@ -281,13 +281,14 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert b"clickMenuButton" in menu and b"Trigger: Redstone pulse" in screen and b"Signal: High - waiting for reset" in screen
  assert b"Falling Edge" not in screen and b"Apply" not in screen
  jobs=z.read(j+"building/V179BuilderJobs.class")
- for token in (b"mayModify",b"hasChunkAt",b"onBlockPlace",b"fireBlockBreak",b"restore",b"commit",b"V176BackpackBuilderSupply",b"missing",b"matches",b"Missing replacement materials."):assert token in jobs,token
+ for token in (b"mayModify",b"hasChunkAt",b"onBlockPlace",b"fireBlockBreak",b"restore",b"commit",b"V176BackpackBuilderSupply",b"missing",b"matches",b"Missing replacement materials.",b"V176BackpackEquipped",b"V176BackpackCells",b"persist",b"HISTORY",b"undo"):assert token in jobs,token
  for cls,tokens in (
-  ("building/V179BuildingTool",(b"configure",b"menuValue",b"rotation",b"mirror")),
-  ("building/V179BuildingMenu",(b"clickMenuButton",b"configure")),
+  ("building/V179BuildingTool",(b"configure",b"menuValue",b"rotation",b"mirror",b"preview",b"facePlan",b"pastePlan")),
+  ("building/V179BuildingMenu",(b"clickMenuButton",b"configure",b"undo")),
   ("building/V179OpenBuildingMenu$Handler",(b"playToServer",)),
   ("client/V179BuildingToolKeys",(b"V179OpenBuildingMenu",b"building_tool_menu")),
-  ("client/V179BuildingToolScreen",(b"Rotate",b"Mirror",b"Clear selection")),
+  ("client/V179BuildingToolScreen",(b"Rotate",b"Mirror",b"Clear selection",b"Undo",b"Preview: On")),
+  ("client/V179BuildingPreviewClient",(b"preview",b"addParticle",b"Preview: ")),
  ):
   data=z.read(j+cls+".class")
   for token in tokens:assert token in data,(cls,token)
