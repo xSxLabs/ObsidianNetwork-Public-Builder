@@ -526,7 +526,6 @@ add("client/V179BuildingToolKeys.java",r'''package dev.obsidiannetwork.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.obsidiannetwork.building.V179BuildingTool;
 import dev.obsidiannetwork.building.V179OpenBuildingMenu;
-import dev.obsidiannetwork.powerarmor.PowerArmorExitKeyClient;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
@@ -538,7 +537,7 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.lwjgl.glfw.GLFW;
 @EventBusSubscriber(modid="obsidiannetwork",value=Dist.CLIENT)
 public final class V179BuildingToolKeys{
- private static final KeyMapping MENU=new KeyMapping("key.obsidiannetwork.building_tool_menu",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_B,PowerArmorExitKeyClient.CATEGORY);
+ private static final KeyMapping MENU=new KeyMapping("key.obsidiannetwork.building_tool_menu",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_H,V178KeybindCategory.XSXLABS);
  @SubscribeEvent public static void register(RegisterKeyMappingsEvent e){e.register(MENU);}
  @SubscribeEvent public static void tick(ClientTickEvent.Post e){
   Minecraft mc=Minecraft.getInstance();
