@@ -131,6 +131,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.player.Player;
+import java.util.function.Predicate;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -172,18 +175,21 @@ public final class V179BuildingTool extends Item {
    if(!V179BuilderJobs.supported(world,hit,replacement)){tell(p,"Selected replacement is unsupported.");return InteractionResult.FAIL;}
    if(replacement==sample){tell(p,"Target already matches the selected block.");return InteractionResult.FAIL;}
   }
+  return submit(p,world,tool,facePlan(world,p,tool,hit,face,sample,replacement,pos->V179BuilderJobs.allowed(world,p,pos)));
+ }
+ private List<V179BuilderJobs.Change> facePlan(Level world,Player p,ItemStack tool,BlockPos hit,Direction face,BlockState sample,BlockState replacement,Predicate<BlockPos> allowed){
   int mode=mode(tool),limit=limit(tool);
   var pending=new ArrayDeque<BlockPos>();var seen=new HashSet<BlockPos>();
   var changes=new ArrayList<V179BuilderJobs.Change>();
   pending.add(hit);seen.add(hit);
   while(!pending.isEmpty()&&changes.size()<limit&&seen.size()<=FACE_LIMIT*6){
    BlockPos at=pending.removeFirst();
-   if(!V179BuilderJobs.allowed(world,p,at)||world.getBlockState(at)!=sample)continue;
+   if(!allowed.test(at)||world.getBlockState(at)!=sample)continue;
    BlockPos front=at.relative(face);
    if(kind==Kind.WAND&&(!world.hasChunkAt(front)||!world.isInWorldBounds(front)||!world.getBlockState(front).isAir()))continue;
    if(kind==Kind.EXCHANGER&&!at.equals(hit)&&(!world.hasChunkAt(front)||!world.isInWorldBounds(front)||!world.getBlockState(front).isAir()))continue;
    BlockPos dest=kind==Kind.WAND?front:at;
-   if(!V179BuilderJobs.allowed(world,p,dest))continue;
+   if(!allowed.test(dest))continue;
    changes.add(new V179BuilderJobs.Change(dest,world.getBlockState(dest),replacement,face));
    if(mode==3)break;
    for(Direction direction:DIRS){
@@ -195,7 +201,7 @@ public final class V179BuildingTool extends Item {
     if(seen.add(next))pending.addLast(next);
    }
   }
-  return submit(p,world,tool,changes);
+  return changes;
  }
  public Kind kind(){return kind;}
  private static int setting(ItemStack tool,String key,int fallback,int max){
@@ -208,9 +214,10 @@ public final class V179BuildingTool extends Item {
  private static int mirror(ItemStack tool){return setting(tool,"mirror",0,1);}
  private static int offset(ItemStack tool){return setting(tool,"y_offset",8,16)-8;}
  public int menuValue(ItemStack tool,int slot){
-  return switch(slot){case 0->kind.ordinal();case 1->mode(tool);case 2->limit(tool);case 3->copyMode(tool);case 4->rotation(tool);case 5->mirror(tool);case 6->offset(tool)+8;case 7->read(tool,"plan").isBlank()?0:1;default->0;};
+  return switch(slot){case 0->kind.ordinal();case 1->mode(tool);case 2->limit(tool);case 3->copyMode(tool);case 4->rotation(tool);case 5->mirror(tool);case 6->offset(tool)+8;case 7->read(tool,"plan").isBlank()?0:1;case 8->setting(tool,"preview",1,1);default->0;};
  }
  public boolean configure(ItemStack tool,int action){
+  if(action==21){write(tool,"preview",Integer.toString(1-setting(tool,"preview",1,1)));return true;}
   if(kind==Kind.COPY_PASTER){
    if(action==0||action==1)write(tool,"copy_mode",Integer.toString(action));
    else if(action==2)write(tool,"rotation",Integer.toString((rotation(tool)+1)%4));
@@ -259,18 +266,23 @@ public final class V179BuildingTool extends Item {
   }
   String plan=read(tool,"plan");
   if(plan.isBlank()||plan.length()>32768){tell(p,"Sneak-right-click two corners to copy a structure.");return InteractionResult.FAIL;}
+  return submit(p,world,tool,pastePlan(world,tool,hit,face,pos->V179BuilderJobs.allowed(world,p,pos)));
+ }
+ private List<V179BuilderJobs.Change> pastePlan(Level world,ItemStack tool,BlockPos hit,Direction face,Predicate<BlockPos> allowed){
+  String plan=read(tool,"plan");
+  if(plan.isBlank()||plan.length()>32768)return List.of();
   try{
    String[] sections=plan.split("\\|",-1);
-   if(sections.length!=3)return InteractionResult.FAIL;
+   if(sections.length!=3)return List.of();
    String[] dims=sections[0].split(",");
-   if(dims.length!=3)return InteractionResult.FAIL;
+   if(dims.length!=3)return List.of();
    int sx=Integer.parseInt(dims[0]),sy=Integer.parseInt(dims[1]),sz=Integer.parseInt(dims[2]);
-   if(sx<1||sy<1||sz<1||sx>COPY_LIMIT||sy>COPY_LIMIT||sz>COPY_LIMIT||(long)sx*sy*sz>COPY_LIMIT)return InteractionResult.FAIL;
+   if(sx<1||sy<1||sz<1||sx>COPY_LIMIT||sy>COPY_LIMIT||sz>COPY_LIMIT||(long)sx*sy*sz>COPY_LIMIT)return List.of();
    String[] keys=sections[1].split(";",-1),cells=sections[2].split(",",-1);
-   if(keys.length>COPY_LIMIT||cells.length!=sx*sy*sz)return InteractionResult.FAIL;
+   if(keys.length>COPY_LIMIT||cells.length!=sx*sy*sz)return List.of();
    var states=new BlockState[keys.length];
    for(int k=0;k<keys.length;k++){
-    if(keys[k].length()>1024)return InteractionResult.FAIL;
+    if(keys[k].length()>1024)return List.of();
     states[k]=V177SchematicStore.toState(keys[k]);
    }
    BlockPos origin=hit.relative(face).offset(0,offset(tool),0);
@@ -279,7 +291,7 @@ public final class V179BuildingTool extends Item {
    int i=0;
    for(int y=0;y<sy;y++)for(int z=0;z<sz;z++)for(int x=0;x<sx;x++){
     int index=Integer.parseInt(cells[i++]);
-    if(index<0||index>=states.length)return InteractionResult.FAIL;
+    if(index<0||index>=states.length)return List.of();
     BlockState state=states[index];
     if(state.isAir())continue;
     int mx=mirrored?sx-1-x:x;
@@ -288,11 +300,31 @@ public final class V179BuildingTool extends Item {
     if(mirrored)state=state.mirror(net.minecraft.world.level.block.Mirror.FRONT_BACK);
     state=state.rotate(switch(turn){case 1->net.minecraft.world.level.block.Rotation.CLOCKWISE_90;case 2->net.minecraft.world.level.block.Rotation.CLOCKWISE_180;case 3->net.minecraft.world.level.block.Rotation.COUNTERCLOCKWISE_90;default->net.minecraft.world.level.block.Rotation.NONE;});
     BlockPos at=origin.offset(px,y,pz);
-    if(!V179BuilderJobs.allowed(world,p,at)||!V179BuilderJobs.supported(world,at,state)||!world.getBlockState(at).isAir())continue;
+    if(!allowed.test(at)||!V179BuilderJobs.supported(world,at,state)||!world.getBlockState(at).isAir())continue;
     changes.add(new V179BuilderJobs.Change(at,world.getBlockState(at),state,face));
    }
-   return submit(p,world,tool,changes);
-  }catch(RuntimeException ex){return InteractionResult.FAIL;}
+   return changes;
+  }catch(RuntimeException ex){return List.of();}
+ }
+ /** Client-only callers use local geometry; server always rechecks claims and stock. */
+ public List<V179BuilderJobs.Change> preview(Level world,Player p,ItemStack tool,BlockPos hit,Direction face){
+  if(setting(tool,"preview",1,1)==0||p.isShiftKeyDown())return List.of();
+  Predicate<BlockPos> loaded=pos->world.isInWorldBounds(pos)&&world.hasChunkAt(pos)&&world.getWorldBorder().isWithinBounds(pos);
+  if(!loaded.test(hit))return List.of();
+  if(kind==Kind.COPY_PASTER){
+   if(copyMode(tool)!=1)return List.of();
+   return pastePlan(world,tool,hit,face,loaded);
+  }
+  BlockState sample=world.getBlockState(hit);
+  if(!V179BuilderJobs.supported(world,hit,sample))return List.of();
+  BlockState replacement=sample;
+  if(kind==Kind.EXCHANGER){
+   String target=read(tool,"replacement");
+   if(target.isBlank()||target.length()>1024)return List.of();
+   replacement=V177SchematicStore.toState(target);
+   if(replacement==sample||!V179BuilderJobs.supported(world,hit,replacement))return List.of();
+  }
+  return facePlan(world,p,tool,hit,face,sample,replacement,loaded);
  }
  private static InteractionResult submit(ServerPlayer p,ServerLevel w,ItemStack tool,List<V179BuilderJobs.Change> changes){
   if(changes.isEmpty()){tell(p,"No eligible blocks.");return InteractionResult.FAIL;}
@@ -304,6 +336,9 @@ public final class V179BuildingTool extends Item {
 add("building/V179BuilderJobs.java",r'''package dev.obsidiannetwork.building;
 import dev.obsidiannetwork.backpack.NetworkBackpackItem;
 import dev.obsidiannetwork.backpack.V176BackpackBuilderSupply;
+import dev.obsidiannetwork.backpack.V176BackpackEquipped;
+import dev.obsidiannetwork.backpack.V176BackpackCells;
+import dev.obsidiannetwork.platform.MinecraftItemStackCodec;
 import dev.obsidiannetwork.claims.V178Claims;
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -335,12 +370,16 @@ public final class V179BuilderJobs {
  private static final int PER_TICK=16,MAX_JOBS=32;
  public record Change(BlockPos pos,BlockState old,BlockState replacement,Direction face){}
  private static final ArrayDeque<Job> JOBS=new ArrayDeque<>();
+ private record HistoryKey(UUID player,V179BuildingTool.Kind kind){}
+ private record History(ServerLevel world,boolean creative,List<Change> changes){}
+ private static final LinkedHashMap<HistoryKey,ArrayDeque<History>> HISTORY=new LinkedHashMap<>();
+ private static final int MAX_HISTORY_KEYS=64,MAX_HISTORY_PER_TOOL=5;
  private static final class Job {
   final ServerPlayer player;final ServerLevel world;final ItemStack tool;
-  final List<Change> changes;int index,moved;String failure="";
+  final List<Change> changes;final boolean undo,creative;final HistoryKey key;final List<Change> done=new ArrayList<>();int index,moved;String failure="";
   final Set<net.minecraft.world.item.Item> missing=new HashSet<>();
   final Map<ItemStack,V176BackpackBuilderSupply> supplies=new IdentityHashMap<>();
-  Job(ServerPlayer p,ServerLevel w,ItemStack t,List<Change> c){player=p;world=w;tool=t.copy();changes=List.copyOf(c);}
+  Job(ServerPlayer p,ServerLevel w,ItemStack t,List<Change> c,boolean u){player=p;world=w;tool=t.copy();changes=List.copyOf(c);undo=u;creative=p.isCreative();key=new HistoryKey(p.getUUID(),((V179BuildingTool)t.getItem()).kind());}
  }
  public static boolean allowed(ServerLevel w,ServerPlayer p,BlockPos pos){
   return w.isInWorldBounds(pos)&&w.hasChunkAt(pos)&&w.getWorldBorder().isWithinBounds(pos)
@@ -348,7 +387,7 @@ public final class V179BuilderJobs {
  }
  // First-stage tools only touch ordinary full cubes and pillars; no containers,
  // machines, multi-blocks, liquids, special block entities, or unbreakable states.
- public static boolean supported(ServerLevel w,BlockPos pos,BlockState s){
+ public static boolean supported(net.minecraft.world.level.Level w,BlockPos pos,BlockState s){
   Block b=s.getBlock();
   if(s.isAir()||s.hasBlockEntity()||!s.getFluidState().isEmpty()||s.getDestroySpeed(w,pos)<0)return false;
   if(b.getClass()!=Block.class&&b.getClass()!=RotatedPillarBlock.class&&!Set.of("GlassBlock","TransparentBlock","StainedGlassBlock","TintedGlassBlock","GlazedTerracottaBlock","GrassBlock","SnowyDirtBlock").contains(b.getClass().getSimpleName()))return false;
@@ -357,26 +396,54 @@ public final class V179BuilderJobs {
  public static boolean enqueue(ServerPlayer p,ServerLevel w,ItemStack tool,List<Change> changes){
   if(changes.size()>512||JOBS.size()>=MAX_JOBS)return false;
   for(Job j:JOBS)if(j.player==p)return false;
-  JOBS.addLast(new Job(p,w,tool,changes));return true;
+  if(!(tool.getItem() instanceof V179BuildingTool)||changes.isEmpty())return false;
+  JOBS.addLast(new Job(p,w,tool,changes,false));return true;
  }
- @SubscribeEvent public static void stopped(ServerStoppedEvent e){JOBS.clear();}
+ public static boolean undo(ServerPlayer p,ItemStack tool){
+  if(!(p.level() instanceof ServerLevel w)||!(tool.getItem() instanceof V179BuildingTool t)||p.isSpectator()||!p.getAbilities().mayBuild)return false;
+  if(JOBS.size()>=MAX_JOBS)return false;
+  for(Job job:JOBS)if(job.player==p){p.sendOverlayMessage(Component.literal("Wait until the current operation finishes."));return false;}
+  HistoryKey key=new HistoryKey(p.getUUID(),t.kind());
+  var stack=HISTORY.get(key);
+  if(stack==null||stack.isEmpty()){p.sendOverlayMessage(Component.literal("Nothing to undo."));return false;}
+  History h=stack.peekLast();
+  if(h.world()!=w||h.creative()!=p.isCreative()){p.sendOverlayMessage(Component.literal("Undo requires the original dimension and game mode."));return false;}
+  var reverse=new ArrayList<Change>();
+  for(int i=h.changes().size()-1;i>=0;i--){
+   Change c=h.changes().get(i);reverse.add(new Change(c.pos(),c.replacement(),c.old(),c.face()));
+  }
+  stack.removeLast();if(stack.isEmpty())HISTORY.remove(key);
+  JOBS.addLast(new Job(p,w,tool,reverse,true));return true;
+ }
+ private static void finish(Job j){
+  if(!j.undo&&!j.done.isEmpty()){
+   var stack=HISTORY.remove(j.key);if(stack==null)stack=new ArrayDeque<>();
+   stack.addLast(new History(j.world,j.creative,List.copyOf(j.done)));
+   while(stack.size()>MAX_HISTORY_PER_TOOL)stack.removeFirst();
+   HISTORY.put(j.key,stack);
+   while(HISTORY.size()>MAX_HISTORY_KEYS)HISTORY.remove(HISTORY.keySet().iterator().next());
+  }
+  if(j.undo&&j.moved<j.changes.size()&&!j.player.isRemoved())
+   j.player.sendOverlayMessage(Component.literal("Undo: "+j.moved+" / "+j.changes.size()+". Changed, protected or unavailable blocks skipped."));
+ }
+ @SubscribeEvent public static void stopped(ServerStoppedEvent e){JOBS.clear();HISTORY.clear();}
  @SubscribeEvent public static void tick(ServerTickEvent.Post e){
   if(JOBS.isEmpty())return;
   int budget=PER_TICK;
   while(budget>0&&!JOBS.isEmpty()){
    Job j=JOBS.removeFirst();
-   if(j.player.isRemoved()||j.player.level()!=j.world||!j.player.getAbilities().mayBuild)continue;
-   if(!ItemStack.matches(j.player.getMainHandItem(),j.tool)){j.player.sendOverlayMessage(Component.literal("Building cancelled: held tool changed."));continue;}
+   if(j.player.isRemoved()||j.player.level()!=j.world||!j.player.getAbilities().mayBuild||j.player.isCreative()!=j.creative){finish(j);continue;}
+   if(!ItemStack.matches(j.player.getMainHandItem(),j.tool)){j.player.sendOverlayMessage(Component.literal("Building cancelled: held tool changed."));finish(j);continue;}
    Change c=j.changes.get(j.index++);
    budget--;
-   try{if(apply(j,c))j.moved++;}
+   try{if(apply(j,c)){j.moved++;j.done.add(c);}}
    catch(RuntimeException ex){
     System.err.println("[xSxLabs] Building operation stopped: "+ex);
     j.player.sendOverlayMessage(Component.literal("Building operation stopped due to an error."));
-    continue;
+    finish(j);continue;
    }
    if(j.index<j.changes.size())JOBS.addLast(j);
-   else j.player.sendOverlayMessage(Component.literal("Built "+j.moved+" / "+j.changes.size()+" blocks."+(j.moved<j.changes.size()&&!j.failure.isEmpty()?" "+j.failure:"")));
+   else {finish(j);if(!j.undo||j.moved==j.changes.size())j.player.sendOverlayMessage(Component.literal((j.undo?"Undone ":"Built ")+j.moved+" / "+j.changes.size()+" blocks."+(j.moved<j.changes.size()&&!j.failure.isEmpty()?" "+j.failure:"")));}
   }
  }
  private static BooleanSupplier reserve(Job j,ItemStack wanted,Transaction tx){
@@ -387,6 +454,30 @@ public final class V179BuilderJobs {
    final int slot=i;ItemStack s=inv.getItem(slot);
    if(!s.isEmpty()&&ItemStack.isSameItemSameComponents(s,wanted))
     return ()->{if(inv.getItem(slot)!=s||s.isEmpty()||!ItemStack.isSameItemSameComponents(s,wanted))return false;s.shrink(1);inv.setChanged();return true;};
+  }
+  // Worn chest or Curios back location: stage exact extraction on a copy,
+  // then commit the real slot with the existing compare-and-swap helper.
+  var worn=V176BackpackEquipped.worn(p);
+  if(worn!=null){
+   ItemStack original=worn.stack().copy();
+   var descriptor=new MinecraftItemStackCodec(j.world.registryAccess()).describe(wanted);
+   if(V176BackpackCells.count(original,descriptor.key())>0){
+    ItemStack updated=original.copy();
+    if(V176BackpackCells.extract(j.world,updated,descriptor,1).accepted()==1)
+     return ()->{
+      var live=V176BackpackEquipped.worn(p);
+      if(live==null||live.where()!=worn.where()||live.index()!=worn.index()||!ItemStack.matches(live.stack(),original))return false;
+      try{live.persist(p,updated);return true;}catch(RuntimeException ex){return false;}
+     };
+   }
+  }
+  // Offhand (not all versions expose it in inventory indexing).
+  ItemStack off=p.getOffhandItem();
+  if(off.getItem() instanceof NetworkBackpackItem){
+   ItemStack original=off.copy(),updated=off.copy();
+   var descriptor=new MinecraftItemStackCodec(j.world.registryAccess()).describe(wanted);
+   if(V176BackpackCells.count(original,descriptor.key())>0&&V176BackpackCells.extract(j.world,updated,descriptor,1).accepted()==1)
+    return ()->{if(!ItemStack.matches(p.getOffhandItem(),original))return false;p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,updated);return true;};
   }
   // Use the existing exact native Cell transaction, not a copied virtual count.
   ItemResource resource=ItemResource.of(wanted);
@@ -416,7 +507,9 @@ public final class V179BuilderJobs {
   if(!allowed(w,p,pos)||w.getBlockState(pos)!=c.old()||c.old()==c.replacement()){
    j.failure="Target changed or protected.";return false;}
   boolean exchange=!c.old().isAir();
-  if(!supported(w,pos,c.replacement())||!c.replacement().canSurvive(w,pos)){
+  boolean removing=c.replacement().isAir();
+  if(removing&&(!j.undo||!exchange))return false;
+  if(!removing&&(!supported(w,pos,c.replacement())||!c.replacement().canSurvive(w,pos))){
    j.failure="Unsupported replacement.";return false;}
   // Exchange substitutes an existing full cube with another full cube. Do not
   // run empty-space placement collision checks against the occupied old block.
@@ -427,9 +520,9 @@ public final class V179BuilderJobs {
   if(w.captureBlockSnapshots||!w.capturedBlockSnapshots.isEmpty()){
    j.failure="World edit busy.";return false;}
   var required=c.replacement().getBlock().asItem();
-  if(j.missing.contains(required))return false;
+  if(!removing&&j.missing.contains(required))return false;
   try(var tx=Transaction.openRoot()){
-   var material=reserve(j,new ItemStack(required),tx);
+   BooleanSupplier material=removing?()->true:reserve(j,new ItemStack(required),tx);
    if(material==null){j.missing.add(required);j.failure="Missing replacement materials.";return false;}
    boolean placed;
    w.captureBlockSnapshots=true;
@@ -443,7 +536,7 @@ public final class V179BuilderJobs {
    List<BlockSnapshot> snapshots=List.copyOf(w.capturedBlockSnapshots);w.capturedBlockSnapshots.clear();
    boolean accepted;
    try{accepted=placed&&snapshots.size()==1&&w.getBlockState(pos)==c.replacement()&&
-      !EventHooks.onBlockPlace(p,snapshots.getFirst(),c.face())&&w.getBlockState(pos)==c.replacement()&&
+      (removing||!EventHooks.onBlockPlace(p,snapshots.getFirst(),c.face()))&&w.getBlockState(pos)==c.replacement()&&
       material.getAsBoolean();}
    catch(RuntimeException ex){restore(w,snapshots);throw ex;}
    if(!accepted){restore(w,snapshots);j.failure="Block placement rejected.";return false;}
@@ -478,16 +571,18 @@ public final class V179BuildingMenu extends AbstractContainerMenu {
  public V179BuildingMenu(int id,Inventory inv){this(id,inv,ItemStack.EMPTY,null);}
  public V179BuildingMenu(int id,Inventory inv,ItemStack stack,V179BuildingTool t){
   super(ModMenus.V179_BUILD_TOOL.get(),id);held=stack;tool=t;
-  data=t==null?new SimpleContainerData(8):new ContainerData(){
+  data=t==null?new SimpleContainerData(9):new ContainerData(){
    public int get(int i){return t.menuValue(held,i);}
    public void set(int i,int v){}
-   public int getCount(){return 8;}
+   public int getCount(){return 9;}
   };addDataSlots(data);
  }
  public int value(int i){return data.get(i);}
  @Override public boolean stillValid(Player p){return tool==null||(!p.isSpectator()&&p.getAbilities().mayBuild&&p.getMainHandItem()==held);}
  @Override public boolean clickMenuButton(Player p,int id){
-  if(tool==null||!stillValid(p)||!tool.configure(held,id))return false;
+  if(tool==null||!stillValid(p))return false;
+  if(id==20)return p instanceof net.minecraft.server.level.ServerPlayer sp&&V179BuilderJobs.undo(sp,held);
+  if(!tool.configure(held,id))return false;
   p.getInventory().setChanged();broadcastChanges();return true;
  }
  @Override public ItemStack quickMoveStack(Player p,int i){return ItemStack.EMPTY;}
@@ -561,8 +656,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 @EventBusSubscriber(modid="obsidiannetwork",value=Dist.CLIENT)
 public final class V179BuildingToolScreen extends AbstractContainerScreen<V179BuildingMenu>{
- private final Button[] modes=new Button[4],limits=new Button[5],copy=new Button[7];
- public V179BuildingToolScreen(V179BuildingMenu m,Inventory i,Component t){super(m,i,t,254,210);}
+ private final Button[] modes=new Button[4],limits=new Button[5],copy=new Button[7];private Button preview,undo;
+ public V179BuildingToolScreen(V179BuildingMenu m,Inventory i,Component t){super(m,i,t,254,238);}
  @SubscribeEvent public static void screens(RegisterMenuScreensEvent e){e.register(ModMenus.V179_BUILD_TOOL.get(),V179BuildingToolScreen::new);}
  private Button button(String text,int id,int x,int y,int w,int h){return addRenderableWidget(Button.builder(Component.literal(text),b->{if(minecraft!=null&&minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);}).bounds(leftPos+x,topPos+y,w,h).build());}
  @Override protected void init(){
@@ -574,10 +669,12 @@ public final class V179BuildingToolScreen extends AbstractContainerScreen<V179Bu
   copy[0]=button("Copy",0,10,31,114,20);copy[1]=button("Paste",1,130,31,114,20);
   copy[2]=button("Rotate",2,10,63,114,20);copy[3]=button("Mirror",3,130,63,114,20);
   copy[4]=button("Y +",4,130,95,114,20);copy[5]=button("Y -",5,10,95,114,20);
-  copy[6]=button("Clear selection",6,10,145,234,20);refresh();
+  copy[6]=button("Clear selection",6,10,145,234,20);
+  preview=button("Preview: On",21,10,207,114,20);undo=button("Undo",20,130,207,114,20);refresh();
  }
  private void refresh(){
   boolean isCopy=menu.value(0)==2;
+  preview.setMessage(Component.literal(menu.value(8)==1?"Preview: On":"Preview: Off"));
   String[] names={"Surface","Row","Column","Single"};
   for(int i=0;i<4;i++){modes[i].visible=!isCopy;modes[i].active=i!=menu.value(1);modes[i].setMessage(Component.literal((i==menu.value(1)?"> ":"")+names[i]));}
   int[] counts={1,8,16,32,64};
@@ -588,7 +685,7 @@ public final class V179BuildingToolScreen extends AbstractContainerScreen<V179Bu
  }
  @Override protected void containerTick(){super.containerTick();refresh();}
  @Override public void extractBackground(GuiGraphicsExtractor g,int mx,int my,float delta){
-  int x=leftPos,y=topPos;g.fill(x-1,y-1,x+255,y+211,0xff8870ac);g.fill(x,y,x+254,y+210,0xff15232f);
+  int x=leftPos,y=topPos;g.fill(x-1,y-1,x+255,y+239,0xff8870ac);g.fill(x,y,x+254,y+238,0xff15232f);
   g.fill(x+6,y+24,x+248,y+124,0xff0a1523);g.fill(x+6,y+129,x+248,y+173,0xff101c2c);
   if(menu.value(0)!=2){g.fill(x+90,y+53,x+164,y+97,0xff423052);g.fill(x+94,y+57,x+160,y+93,0xff1e233b);}
  }
@@ -611,3 +708,58 @@ public final class V179BuildingToolScreen extends AbstractContainerScreen<V179Bu
 for loc in ("en_us","de_de"):
  p=A/"lang"/(loc+".json");v=json.loads(p.read_text("utf8"));v["key.obsidiannetwork.building_tool_menu"]="Building Tool Menu";put(p,v)
 print("V179_BUILD_TOOL_HOTKEY_NATIVE_MENU_MODES_TRANSFORMS_PASS")
+
+# Native client preview uses the exact shared position planner, no server polling.
+add("client/V179BuildingPreviewClient.java",r'''package dev.obsidiannetwork.client;
+import dev.obsidiannetwork.building.V179BuildingTool;
+import dev.obsidiannetwork.building.V179BuilderJobs;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+@EventBusSubscriber(modid="obsidiannetwork",value=Dist.CLIENT)
+public final class V179BuildingPreviewClient {
+ private static final DustParticleOptions MARKER=new DustParticleOptions(0xb479ff,0.65F);
+ private static List<V179BuilderJobs.Change> preview=List.of();
+ private static ClientLevel world;private static ItemStack tool=ItemStack.EMPTY;private static BlockPos hit;private static Direction face,look;private static long last=-1;
+ private static void clear(){preview=List.of();world=null;tool=ItemStack.EMPTY;hit=null;face=null;look=null;last=-1;}
+ @SubscribeEvent public static void tick(ClientTickEvent.Post event){
+  Minecraft mc=Minecraft.getInstance();
+  if(mc.level==null||mc.player==null||mc.screen!=null||mc.player.isSpectator()||mc.player.isShiftKeyDown()||
+     !(mc.player.getMainHandItem().getItem() instanceof V179BuildingTool item)||
+     !(mc.hitResult instanceof BlockHitResult target)||target.getType()!=HitResult.Type.BLOCK){clear();return;}
+  long now=mc.level.getGameTime();ItemStack held=mc.player.getMainHandItem();
+  boolean changed=world!=mc.level||!target.getBlockPos().equals(hit)||face!=target.getDirection()||look!=mc.player.getDirection()||!ItemStack.matches(held,tool);
+  if(!changed&&now-last<5)return;
+  world=mc.level;tool=held.copy();hit=target.getBlockPos();face=target.getDirection();look=mc.player.getDirection();last=now;
+  try{preview=item.preview(world,mc.player,held,hit,face);}catch(RuntimeException invalid){preview=List.of();}
+  // Show a violet marker at each intended block, with bounded particles per
+  // client tick. Large copies cycle through all positions, not world scans.
+  int count=preview.size(),cap=Math.min(64,count);
+  int start=count==0?0:(int)Math.floorMod((now/5)*64L,count);
+  for(int i=0;i<cap;i++){
+   BlockPos p=preview.get((start+i)%count).pos();
+   world.addParticle(MARKER,p.getX()+0.5,p.getY()+1.03,p.getZ()+0.5,0,0,0);
+  }
+ }
+ @SubscribeEvent public static void hud(RenderGuiEvent.Post e){
+  Minecraft mc=Minecraft.getInstance();
+  if(preview.isEmpty()||mc.screen!=null||mc.player==null)return;
+  var g=e.getGuiGraphics();
+  String label="Preview: "+preview.size()+" blocks";
+  int x=(mc.getWindow().getGuiScaledWidth()-mc.font.width(label))/2,y=mc.getWindow().getGuiScaledHeight()/2+20;
+  g.text(mc.font,label,x,y,0xffd7a9ff);
+ }
+}
+''')
+print("V179_UNDO_WORN_BACKPACK_SHARED_PREVIEW_PASS")
