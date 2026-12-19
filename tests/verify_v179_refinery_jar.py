@@ -306,4 +306,13 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   data=z.read(j+cls+".class")
   for token in tokens:assert token in data,(cls,token)
  print("V179_BACKPACK_SORT_REJOIN_FINAL_JAR_PASS")
+ miner=z.read(j+"mining/V178MiningBuilderBE.class")
+ for token in (b"contains",b"isInWorldBounds",b"getDrops",b"effectivePickaxe",b"b1861StoreAll",b"speedUpgrades",b"releaseTarget"):
+  assert token in miner,token
+ bounds=z.read(j+"mining/V178MiningShapeCard$Bounds.class")
+ for token in (b"contains",b"minX",b"maxX",b"minY",b"maxY",b"minZ",b"maxZ",b"chunkAt"):
+  assert token in bounds,token
+ upgrade_storages=[z.read(p) for p in z.namelist() if p.startswith(j+"mining/V178MiningBuilderMenu$") and p.endswith(".class")]
+ assert any(b"installedSpeedUpgrades" in data and b"setSpeedUpgrades" in data and b"setChanged" in data for data in upgrade_storages)
+ print("V179_MINER_LIVE_UPGRADE_SLOT_LOOT_EXACT_BOUNDS_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
