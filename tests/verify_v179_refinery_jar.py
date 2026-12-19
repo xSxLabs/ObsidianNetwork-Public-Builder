@@ -296,4 +296,14 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert j+"worldcontrol/V179WipGate.class" not in z.namelist()
  print("V179_WORLD_CONTROLLERS_AND_NATIVE_BUILDING_TOOLS_FINAL_JAR_PASS")
 
+ for cls,tokens in (
+  ("backpack/V176BackpackMenu",(b"xsxSyncSort",b"V179BackpackSortSync",b"setChanged")),
+  ("backpack/V176BackpackMenu$Storage",(b"xsxSortSnapshot",b"xsx_v176_backpack_sort_count")),
+  ("backpack/V179BackpackSortSync",(b"menuId",b"countSort")),
+  ("client/V179BackpackSortSyncClient",(b"RegisterClientPayloadHandlersEvent",b"xsxApplySortMode")),
+  ("client/V176BackpackScreen",(b"xsxSortRequested",b"xsxSortReceived",b"xsxApplySortMode")),
+ ):
+  data=z.read(j+cls+".class")
+  for token in tokens:assert token in data,(cls,token)
+ print("V179_BACKPACK_SORT_REJOIN_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
