@@ -117,9 +117,7 @@ public record V179BackpackSortSync(int menuId,boolean countSort) implements Cust
  @EventBusSubscriber(modid="obsidiannetwork")
  public static final class Handler{
   @SubscribeEvent public static void register(RegisterPayloadHandlersEvent e){
-   e.registrar("1").playToClient(TYPE,CODEC,(payload,context)->{
-    context.enqueueWork(()->dev.obsidiannetwork.client.V179BackpackSortSyncClient.accept(payload));
-   });
+   e.registrar("1").playToClient(TYPE,CODEC);
   }
  }
 }
@@ -129,8 +127,16 @@ assert not client.exists()
 client.write_text(r'''package dev.obsidiannetwork.client;
 import dev.obsidiannetwork.backpack.V179BackpackSortSync;
 import net.minecraft.client.Minecraft;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+@EventBusSubscriber(modid="obsidiannetwork",value=Dist.CLIENT)
 public final class V179BackpackSortSyncClient{
  private V179BackpackSortSyncClient(){}
+ @SubscribeEvent public static void register(RegisterClientPayloadHandlersEvent event){
+  event.register(V179BackpackSortSync.TYPE,(payload,context)->accept(payload));
+ }
  public static void accept(V179BackpackSortSync payload){
   if(Minecraft.getInstance().screen instanceof V176BackpackScreen screen)
    screen.xsxApplySortMode(payload.menuId(),payload.countSort());
