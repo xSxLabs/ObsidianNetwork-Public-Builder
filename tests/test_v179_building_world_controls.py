@@ -75,4 +75,23 @@ class V179BuildingWorldControls(unittest.TestCase):
    self.assertIn("FACE_LIMIT=64,COPY_LIMIT=512",t)
    self.assertIn("Selection contains unsupported blocks.",t)
    self.assertIn("V177SchematicStore.serialize",t)
+   # Preserve underlying assets but make the shipped devices inert.
+   with patch.dict(os.environ,{"V1_SOURCE_ROOT":str(base/"java"),"V1_RESOURCE_ROOT":str(r)}):
+    runpy.run_path(str(ROOT/"features/v179/apply-v179-wip-hide-building-world.py"))
+   main=(j/"ObsidianNetwork.java").read_text()
+   plugin=(j/"compat/jei/V179WipItemsJeiPlugin.java").read_text()
+   for name in ("network_building_wand","network_exchanger","network_copy_paster","network_weather_controller","network_time_controller"):
+    field="V179_"+name.upper()+("_ITEM" if name.endswith("_controller") else "")
+    self.assertIn(field,main)
+    self.assertNotIn("output.accept((ItemLike)"+field+".get())",main)
+    self.assertIn("ObsidianNetwork."+field+".get()",plugin)
+    self.assertFalse((d/"recipe"/(name+".json")).exists())
+   self.assertIn("removeIngredientsAtRuntime",plugin)
+   self.assertIn("return false;",(j/"worldcontrol/V179WipGate.java").read_text())
+   for cls in ("V179WeatherControllerBlock","V179TimeControllerBlock"):
+    code=(j/"worldcontrol"/(cls+".java")).read_text()
+    self.assertEqual(code.count("!V179WipGate.enabled()"),3)
+   for cls in ("V179BuildingTool","V179BuilderJobs"):
+    self.assertIn("!dev.obsidiannetwork.worldcontrol.V179WipGate.enabled()",(j/"building"/(cls+".java")).read_text())
+   self.assertIn("output.accept((ItemLike)V179_BAKED_BREAD.get())",main)
 if __name__=="__main__":unittest.main()
