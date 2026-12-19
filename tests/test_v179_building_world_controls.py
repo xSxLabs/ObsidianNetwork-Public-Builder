@@ -71,6 +71,8 @@ class V179BuildingWorldControls(unittest.TestCase):
    self.assertLess(s.index("if(!accepted){restore(w,snapshots);"),s.index("tx.commit()"))
    self.assertIn("if(!exchange&&!w.isUnobstructed",s)
    self.assertIn("ItemStack.matches(j.player.getMainHandItem(),j.tool)",s)
+   for token in ("MAX_HISTORY_PER_TOOL=5","new Change(c.pos(),c.replacement(),c.old(),c.face())","h.creative()!=p.isCreative()","j.done.add(c)","V176BackpackEquipped.worn(p)","live.persist(p,updated)","V176BackpackCells.extract(j.world,updated,descriptor,1)","if(removing&&(!j.undo||!exchange))"):
+    self.assertIn(token,s)
    t=(j/"building/V179BuildingTool.java").read_text()
    self.assertIn("FACE_LIMIT=64,COPY_LIMIT=512",t)
    self.assertIn("Selection contains unsupported blocks.",t)
@@ -85,8 +87,15 @@ class V179BuildingWorldControls(unittest.TestCase):
    self.assertIn("p.openMenu(",packet)
    menu=(j/"building/V179BuildingMenu.java").read_text()
    self.assertIn("tool.configure(held,id)",menu)
+   self.assertIn("V179BuilderJobs.undo(sp,held)",menu)
+   preview=(j/"client/V179BuildingPreviewClient.java").read_text()
+   self.assertIn("item.preview(world,mc.player,held,hit,face)",preview)
+   self.assertIn("Math.min(64,count)",preview)
+   self.assertIn("now-last<5",preview)
+   self.assertNotIn("sendToServer",preview)
+   self.assertIn("facePlan(world,p,tool,hit,face,sample,replacement,loaded)",t)
    ui=(j/"client/V179BuildingToolScreen.java").read_text()
-   for label in ("Surface","Row","Column","Single","Rotate","Mirror","Clear selection"):
+   for label in ("Surface","Row","Column","Single","Rotate","Mirror","Clear selection","Undo","Preview: On"):
     self.assertIn(label,ui)
    wand=json.loads((a/"models/item/network_building_wand.json").read_text())
    self.assertLessEqual(max(e["to"][0] for e in wand["elements"])-min(e["from"][0] for e in wand["elements"]),2.81)
