@@ -133,8 +133,8 @@ public final class V179BuildingTool extends Item {
    tell(p,"Replacement: "+sample.getBlock().getName().getString());return InteractionResult.SUCCESS;
   }
   if(kind==Kind.WAND&&p.isShiftKeyDown()){
-   int mode=(mode(tool)+1)%3;write(tool,"mode",Integer.toString(mode));
-   tell(p,"Building Wand: "+new String[]{"Surface","Row","Column"}[mode]);return InteractionResult.SUCCESS;
+   int mode=(mode(tool)+1)%4;write(tool,"mode",Integer.toString(mode));
+   tell(p,"Building Wand: "+new String[]{"Surface","Row","Column","Single"}[mode]);return InteractionResult.SUCCESS;
   }
   BlockState replacement=sample;
   if(kind==Kind.EXCHANGER){
@@ -144,11 +144,11 @@ public final class V179BuildingTool extends Item {
    if(!V179BuilderJobs.supported(world,hit,replacement)){tell(p,"Selected replacement is unsupported.");return InteractionResult.FAIL;}
    if(replacement==sample){tell(p,"Target already matches the selected block.");return InteractionResult.FAIL;}
   }
-  int mode=kind==Kind.WAND?mode(tool):0;
+  int mode=mode(tool),limit=limit(tool);
   var pending=new ArrayDeque<BlockPos>();var seen=new HashSet<BlockPos>();
   var changes=new ArrayList<V179BuilderJobs.Change>();
   pending.add(hit);seen.add(hit);
-  while(!pending.isEmpty()&&changes.size()<FACE_LIMIT&&seen.size()<=FACE_LIMIT*6){
+  while(!pending.isEmpty()&&changes.size()<limit&&seen.size()<=FACE_LIMIT*6){
    BlockPos at=pending.removeFirst();
    if(!V179BuilderJobs.allowed(world,p,at)||world.getBlockState(at)!=sample)continue;
    BlockPos front=at.relative(face);
@@ -157,6 +157,7 @@ public final class V179BuildingTool extends Item {
    BlockPos dest=kind==Kind.WAND?front:at;
    if(!V179BuilderJobs.allowed(world,p,dest))continue;
    changes.add(new V179BuilderJobs.Change(dest,world.getBlockState(dest),replacement,face));
+   if(mode==3)break;
    for(Direction direction:DIRS){
     if(direction.getAxis()==face.getAxis())continue;
     Direction.Axis axis=face.getAxis()==Direction.Axis.Y?p.getDirection().getAxis():Direction.Axis.Y;
@@ -168,15 +169,41 @@ public final class V179BuildingTool extends Item {
   }
   return submit(p,world,tool,changes);
  }
- private static int mode(ItemStack tool){
-  try{return Math.floorMod(Integer.parseInt(read(tool,"mode")),3);}catch(NumberFormatException ex){return 0;}
+ public Kind kind(){return kind;}
+ private static int setting(ItemStack tool,String key,int fallback,int max){
+  try{return Math.clamp(Integer.parseInt(read(tool,key)),0,max);}catch(NumberFormatException ex){return fallback;}
+ }
+ private static int mode(ItemStack tool){return setting(tool,"mode",0,3);}
+ private static int limit(ItemStack tool){return Math.max(1,setting(tool,"limit",FACE_LIMIT,FACE_LIMIT));}
+ private static int copyMode(ItemStack tool){return setting(tool,"copy_mode",1,1);}
+ private static int rotation(ItemStack tool){return setting(tool,"rotation",0,3);}
+ private static int mirror(ItemStack tool){return setting(tool,"mirror",0,1);}
+ private static int offset(ItemStack tool){return setting(tool,"y_offset",8,16)-8;}
+ public int menuValue(ItemStack tool,int slot){
+  return switch(slot){case 0->kind.ordinal();case 1->mode(tool);case 2->limit(tool);case 3->copyMode(tool);case 4->rotation(tool);case 5->mirror(tool);case 6->offset(tool)+8;case 7->read(tool,"plan").isBlank()?0:1;default->0;};
+ }
+ public boolean configure(ItemStack tool,int action){
+  if(kind==Kind.COPY_PASTER){
+   if(action==0||action==1)write(tool,"copy_mode",Integer.toString(action));
+   else if(action==2)write(tool,"rotation",Integer.toString((rotation(tool)+1)%4));
+   else if(action==3)write(tool,"mirror",Integer.toString(1-mirror(tool)));
+   else if(action==4)write(tool,"y_offset",Integer.toString(Math.min(16,offset(tool)+9)));
+   else if(action==5)write(tool,"y_offset",Integer.toString(Math.max(0,offset(tool)+7)));
+   else if(action==6){write(tool,"corner","");write(tool,"plan","");}
+   else return false;
+  }else{
+   if(action>=0&&action<=3)write(tool,"mode",Integer.toString(action));
+   else if(action>=10&&action<=14)write(tool,"limit",Integer.toString(new int[]{1,8,16,32,64}[action-10]));
+   else return false;
+  }
+  return true;
  }
  private InteractionResult copyPaste(ServerLevel world,ServerPlayer p,ItemStack tool,BlockPos hit,Direction face){
-  if(p.isShiftKeyDown()){
+  if(p.isShiftKeyDown()||copyMode(tool)==0){
    String dim=world.dimension().identifier().toString(),first=read(tool,"corner");
    if(!first.startsWith(dim+"|")){
     write(tool,"corner",dim+"|"+hit.getX()+","+hit.getY()+","+hit.getZ());
-    tell(p,"Copy Paster: first corner selected. Sneak-right-click second corner.");return InteractionResult.SUCCESS;
+    tell(p,"Copy Paster: first corner selected. Select second corner in Copy mode.");return InteractionResult.SUCCESS;
    }
    try{
     String[] xyz=first.substring(dim.length()+1).split(",");
@@ -199,7 +226,7 @@ public final class V179BuildingTool extends Item {
     String plan=sx+","+sy+","+sz+"|"+String.join(";",palette.keySet())+"|"+data;
     if(plan.length()>32768){tell(p,"Selection data too large.");return InteractionResult.FAIL;}
     write(tool,"plan",plan);write(tool,"corner","");
-    tell(p,"Copied "+sx+" x "+sy+" x "+sz+". Right-click to paste.");return InteractionResult.SUCCESS;
+    tell(p,"Copied "+sx+" x "+sy+" x "+sz+". Choose Paste in the tool menu.");return InteractionResult.SUCCESS;
    }catch(RuntimeException ex){write(tool,"corner","");return InteractionResult.FAIL;}
   }
   String plan=read(tool,"plan");
@@ -218,7 +245,8 @@ public final class V179BuildingTool extends Item {
     if(keys[k].length()>1024)return InteractionResult.FAIL;
     states[k]=V177SchematicStore.toState(keys[k]);
    }
-   BlockPos origin=hit.relative(face);
+   BlockPos origin=hit.relative(face).offset(0,offset(tool),0);
+   int turn=rotation(tool);boolean mirrored=mirror(tool)==1;
    var changes=new ArrayList<V179BuilderJobs.Change>();
    int i=0;
    for(int y=0;y<sy;y++)for(int z=0;z<sz;z++)for(int x=0;x<sx;x++){
@@ -226,7 +254,12 @@ public final class V179BuildingTool extends Item {
     if(index<0||index>=states.length)return InteractionResult.FAIL;
     BlockState state=states[index];
     if(state.isAir())continue;
-    BlockPos at=origin.offset(x,y,z);
+    int mx=mirrored?sx-1-x:x;
+    int px=switch(turn){case 1->sz-1-z;case 2->sx-1-mx;case 3->z;default->mx;};
+    int pz=switch(turn){case 1->mx;case 2->sz-1-z;case 3->sx-1-mx;default->z;};
+    if(mirrored)state=state.mirror(net.minecraft.world.level.block.Mirror.FRONT_BACK);
+    state=state.rotate(switch(turn){case 1->net.minecraft.world.level.block.Rotation.CLOCKWISE_90;case 2->net.minecraft.world.level.block.Rotation.CLOCKWISE_180;case 3->net.minecraft.world.level.block.Rotation.COUNTERCLOCKWISE_90;default->net.minecraft.world.level.block.Rotation.NONE;});
+    BlockPos at=origin.offset(px,y,pz);
     if(!V179BuilderJobs.allowed(world,p,at)||!V179BuilderJobs.supported(world,at,state)||!world.getBlockState(at).isAir())continue;
     changes.add(new V179BuilderJobs.Change(at,world.getBlockState(at),state,face));
    }
@@ -396,3 +429,158 @@ public final class V179BuilderJobs {
 }
 ''')
 print("V179_NATIVE_BUILDING_TOOLS_BOUNDED_SERVER_AND_STATIC_MODELS_PASS")
+
+# Dedicated native tool menu, opened via a separate configurable key.
+import re
+p=J/"registry/ModMenus.java";src=p.read_text("utf8")
+anchor=re.search(r"(?m)^\s*public static final (?:net\.neoforged\.neoforge\.registries\.)?DeferredHolder<",src)
+assert anchor,"V179_BUILD_TOOL_MENU_ANCHOR"
+src=src[:anchor.start()]+'''
+   public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.inventory.MenuType<?>,net.minecraft.world.inventory.MenuType<dev.obsidiannetwork.building.V179BuildingMenu>> V179_BUILD_TOOL =
+    TYPES.register("building_tool",()->new net.minecraft.world.inventory.MenuType<>(
+     dev.obsidiannetwork.building.V179BuildingMenu::new,net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+'''+src[anchor.start():];p.write_text(src,"utf8")
+add("building/V179BuildingMenu.java",r'''package dev.obsidiannetwork.building;
+import dev.obsidiannetwork.registry.ModMenus;
+import net.minecraft.world.entity.player.*;
+import net.minecraft.world.inventory.*;
+import net.minecraft.world.item.ItemStack;
+public final class V179BuildingMenu extends AbstractContainerMenu {
+ private final ItemStack held;private final V179BuildingTool tool;private final ContainerData data;
+ public V179BuildingMenu(int id,Inventory inv){this(id,inv,ItemStack.EMPTY,null);}
+ public V179BuildingMenu(int id,Inventory inv,ItemStack stack,V179BuildingTool t){
+  super(ModMenus.V179_BUILD_TOOL.get(),id);held=stack;tool=t;
+  data=t==null?new SimpleContainerData(8):new ContainerData(){
+   public int get(int i){return t.menuValue(held,i);}
+   public void set(int i,int v){}
+   public int getCount(){return 8;}
+  };addDataSlots(data);
+ }
+ public int value(int i){return data.get(i);}
+ @Override public boolean stillValid(Player p){return tool==null||(!p.isSpectator()&&p.getAbilities().mayBuild&&p.getMainHandItem()==held);}
+ @Override public boolean clickMenuButton(Player p,int id){
+  if(tool==null||!stillValid(p)||!tool.configure(held,id))return false;
+  p.getInventory().setChanged();broadcastChanges();return true;
+ }
+ @Override public ItemStack quickMoveStack(Player p,int i){return ItemStack.EMPTY;}
+}
+''')
+add("building/V179OpenBuildingMenu.java",r'''package dev.obsidiannetwork.building;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+public record V179OpenBuildingMenu(int action) implements CustomPacketPayload{
+ public static final Type<V179OpenBuildingMenu> TYPE=new Type<>(Identifier.fromNamespaceAndPath("obsidiannetwork","open_building_menu"));
+ public static final StreamCodec<RegistryFriendlyByteBuf,V179OpenBuildingMenu> CODEC=StreamCodec.of((buf,p)->buf.writeVarInt(p.action()),buf->new V179OpenBuildingMenu(buf.readVarInt()));
+ @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
+ @EventBusSubscriber(modid="obsidiannetwork")
+ public static final class Handler{
+  @SubscribeEvent public static void register(RegisterPayloadHandlersEvent e){
+   e.registrar("1").playToServer(TYPE,CODEC,(payload,context)->{
+    if(payload.action()!=0||!(context.player() instanceof ServerPlayer p)||p.isSpectator()||!p.getAbilities().mayBuild)return;
+    ItemStack held=p.getMainHandItem();
+    if(!(held.getItem() instanceof V179BuildingTool t))return;
+    if(p.containerMenu instanceof V179BuildingMenu)return;
+    p.openMenu(new SimpleMenuProvider((id,inv,user)->new V179BuildingMenu(id,inv,held,t),held.getHoverName()));
+   });
+  }
+ }
+}
+''')
+add("client/V179BuildingToolKeys.java",r'''package dev.obsidiannetwork.client;
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.obsidiannetwork.building.V179BuildingTool;
+import dev.obsidiannetwork.building.V179OpenBuildingMenu;
+import dev.obsidiannetwork.powerarmor.PowerArmorExitKeyClient;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.lwjgl.glfw.GLFW;
+@EventBusSubscriber(modid="obsidiannetwork",value=Dist.CLIENT)
+public final class V179BuildingToolKeys{
+ private static final KeyMapping MENU=new KeyMapping("key.obsidiannetwork.building_tool_menu",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_B,PowerArmorExitKeyClient.CATEGORY);
+ @SubscribeEvent public static void register(RegisterKeyMappingsEvent e){e.register(MENU);}
+ @SubscribeEvent public static void tick(ClientTickEvent.Post e){
+  Minecraft mc=Minecraft.getInstance();
+  boolean clicked=false;while(MENU.consumeClick())clicked=true;
+  if(clicked&&mc.player!=null&&mc.screen==null&&mc.player.getMainHandItem().getItem() instanceof V179BuildingTool)
+   ClientPacketDistributor.sendToServer(new V179OpenBuildingMenu(0));
+ }
+}
+''')
+add("client/V179BuildingToolScreen.java",r'''package dev.obsidiannetwork.client;
+import dev.obsidiannetwork.building.V179BuildingMenu;
+import dev.obsidiannetwork.registry.ModMenus;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+@EventBusSubscriber(modid="obsidiannetwork",value=Dist.CLIENT)
+public final class V179BuildingToolScreen extends AbstractContainerScreen<V179BuildingMenu>{
+ private final Button[] modes=new Button[4],limits=new Button[5],copy=new Button[7];
+ public V179BuildingToolScreen(V179BuildingMenu m,Inventory i,Component t){super(m,i,t,254,210);}
+ @SubscribeEvent public static void screens(RegisterMenuScreensEvent e){e.register(ModMenus.V179_BUILD_TOOL.get(),V179BuildingToolScreen::new);}
+ private Button button(String text,int id,int x,int y,int w,int h){return addRenderableWidget(Button.builder(Component.literal(text),b->{if(minecraft!=null&&minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);}).bounds(leftPos+x,topPos+y,w,h).build());}
+ @Override protected void init(){
+  super.init();
+  modes[0]=button("Surface",0,87,31,80,20);modes[1]=button("Row",1,172,65,72,20);
+  modes[2]=button("Column",2,87,99,80,20);modes[3]=button("Single",3,10,65,72,20);
+  int[] counts={1,8,16,32,64};
+  for(int i=0;i<5;i++)limits[i]=button(""+counts[i],10+i,10+i*47,145,44,20);
+  copy[0]=button("Copy",0,10,31,114,20);copy[1]=button("Paste",1,130,31,114,20);
+  copy[2]=button("Rotate",2,10,63,114,20);copy[3]=button("Mirror",3,130,63,114,20);
+  copy[4]=button("Y +",4,130,95,114,20);copy[5]=button("Y -",5,10,95,114,20);
+  copy[6]=button("Clear selection",6,10,145,234,20);refresh();
+ }
+ private void refresh(){
+  boolean isCopy=menu.value(0)==2;
+  String[] names={"Surface","Row","Column","Single"};
+  for(int i=0;i<4;i++){modes[i].visible=!isCopy;modes[i].active=i!=menu.value(1);modes[i].setMessage(Component.literal((i==menu.value(1)?"> ":"")+names[i]));}
+  int[] counts={1,8,16,32,64};
+  for(int i=0;i<5;i++){limits[i].visible=!isCopy;limits[i].active=counts[i]!=menu.value(2);}
+  for(Button b:copy)b.visible=isCopy;
+  copy[0].active=menu.value(3)!=0;copy[1].active=menu.value(3)!=1;
+  copy[2].setMessage(Component.literal("Rotate: "+menu.value(4)*90+"°"));copy[3].setMessage(Component.literal(menu.value(5)==1?"Mirror: On":"Mirror: Off"));
+ }
+ @Override protected void containerTick(){super.containerTick();refresh();}
+ @Override public void extractBackground(GuiGraphicsExtractor g,int mx,int my,float delta){
+  int x=leftPos,y=topPos;g.fill(x-1,y-1,x+255,y+211,0xff8870ac);g.fill(x,y,x+254,y+210,0xff15232f);
+  g.fill(x+6,y+24,x+248,y+124,0xff0a1523);g.fill(x+6,y+129,x+248,y+173,0xff101c2c);
+  if(menu.value(0)!=2){g.fill(x+90,y+53,x+164,y+97,0xff423052);g.fill(x+94,y+57,x+160,y+93,0xff1e233b);}
+ }
+ @Override protected void extractLabels(GuiGraphicsExtractor g,int mx,int my){
+  g.text(font,title,8,7,0xffd8baff);
+  if(menu.value(0)==2){
+   g.text(font,"Copy / Paste options",10,20,0xff9bdce7);
+   g.text(font,"Vertical offset: "+(menu.value(6)-8),10,120,0xffc3d4e4);
+   g.text(font,menu.value(7)==1?"Structure stored":"No structure stored",10,134,0xff9bdce7);
+   g.text(font,"Copy: select two corners",10,179,0xffc3d4e4);
+   g.text(font,"Paste: right-click target",10,191,0xffc3d4e4);
+  }else{
+   g.text(font,"Mode",114,69,0xffd7b3ff);g.text(font,"Max blocks: "+menu.value(2),10,132,0xffc3d4e4);
+   g.text(font,menu.value(0)==1?"Sneak-right-click to select block":"Right-click to extend; sneak to cycle",10,179,0xffc3d4e4);
+   g.text(font,"Right-click to apply",10,191,0xff9bdce7);
+  }
+ }
+}
+''')
+for loc in ("en_us","de_de"):
+ p=A/"lang"/(loc+".json");v=json.loads(p.read_text("utf8"));v["key.obsidiannetwork.building_tool_menu"]="Building Tool Menu";put(p,v)
+print("V179_BUILD_TOOL_HOTKEY_NATIVE_MENU_MODES_TRANSFORMS_PASS")
