@@ -278,7 +278,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert json.loads(z.read(d+"recipe/"+name+".json"))["result"]["id"]=="obsidiannetwork:"+name
  menu=z.read(j+"worldcontrol/V179WorldControlMenu.class")
  screen=z.read(j+"client/V179WorldControlScreen.class")
- assert b"clickMenuButton" in menu and b"Redstone: Rising Edge" in screen and b"Redstone: Falling Edge" in screen
+ assert b"clickMenuButton" in menu and b"Trigger: Redstone pulse" in screen and b"Signal: High - waiting for reset" in screen
+ assert b"Falling Edge" not in screen and b"Apply" not in screen
  jobs=z.read(j+"building/V179BuilderJobs.class")
  for token in (b"mayModify",b"hasChunkAt",b"onBlockPlace",b"fireBlockBreak",b"restore",b"commit",b"V176BackpackBuilderSupply",b"missing",b"matches",b"Missing replacement materials."):assert token in jobs,token
  print("V179_WORLD_CONTROLLERS_AND_NATIVE_BUILDING_TOOLS_FINAL_JAR_PASS")
