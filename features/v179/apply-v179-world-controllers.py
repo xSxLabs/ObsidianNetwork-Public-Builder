@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manually activated, no-tick global weather/time control blocks."""
+"""Redstone pulse-only world controllers, no periodic ticker."""
 import os,json
 from pathlib import Path
 from PIL import Image,ImageDraw
@@ -74,20 +74,15 @@ public final class CLASS extends Block implements V179WorldControlMenu.Controlle
   if(!world.hasChunkAt(pos))return 0;
   BlockState state=world.getBlockState(pos);
   if(!state.is(this))return 0;
-  return switch(slot){case 0->COMMANDS.length;case 1->state.getValue(MODE);case 2->state.getValue(REDSTONE);case 3->state.getValue(POWERED)?1:0;default->0;};
+  return switch(slot){case 0->COMMANDS.length;case 1->state.getValue(MODE);case 2->state.getValue(REDSTONE)!=0?1:0;case 3->state.getValue(POWERED)?1:0;default->0;};
  }
  @Override public boolean action(ServerLevel world,BlockPos pos,Player p,int id){
   if(!allowed(world,pos,p))return false;
   BlockState state=world.getBlockState(pos);
-  if(id>=0&&id<COMMANDS.length){
-   world.setBlock(pos,state.setValue(MODE,id),2);
-  }else if(id==4){
-   world.setBlock(pos,state.setValue(REDSTONE,(state.getValue(REDSTONE)+1)%3).setValue(POWERED,world.hasNeighborSignal(pos)),2);
-  }else if(id==5){
-   int mode=state.getValue(MODE);
-   var source=((ServerPlayer)p).createCommandSourceStack();
-   world.getServer().getCommands().performPrefixedCommand(source,COMMANDS[mode]);
-  }else return false;
+  if(id<0||id>=COMMANDS.length)return false;
+  // Operator selection authorizes fixed redstone actions. Sampling current
+  // power prevents a GUI edit from itself firing a world-changing action.
+  world.setBlock(pos,state.setValue(MODE,id).setValue(REDSTONE,1).setValue(POWERED,world.hasNeighborSignal(pos)),2);
   return true;
  }
  @Override protected void neighborChanged(BlockState state,Level level,BlockPos pos,Block neighbor,Orientation orientation,boolean moved){
@@ -98,7 +93,8 @@ public final class CLASS extends Block implements V179WorldControlMenu.Controlle
   int redstone=state.getValue(REDSTONE),mode=state.getValue(MODE);
   world.setBlock(pos,state.setValue(POWERED,signal),2);
   // Only an operator can arm a controller. No arbitrary command text.
-  if((redstone==1&&signal)||(redstone==2&&!signal))
+  // Legacy armed Falling Edge configurations migrate to the same pulse rule.
+  if(redstone!=0&&signal)
    world.getServer().getCommands().performPrefixedCommand(world.getServer().createCommandSourceStack(),COMMANDS[mode]);
  }
  @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit){
@@ -231,28 +227,28 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 @EventBusSubscriber(modid="obsidiannetwork",value=Dist.CLIENT)
 public final class V179WorldControlScreen extends AbstractContainerScreen<V179WorldControlMenu>{
- private final Button[] modes=new Button[4];private Button redstone,apply;
- public V179WorldControlScreen(V179WorldControlMenu m,Inventory i,Component t){super(m,i,t,222,156);}
+ private final Button[] modes=new Button[4];
+ public V179WorldControlScreen(V179WorldControlMenu m,Inventory i,Component t){super(m,i,t,222,128);}
  @SubscribeEvent public static void screens(RegisterMenuScreensEvent e){e.register(ModMenus.V179_WORLD_CONTROL.get(),V179WorldControlScreen::new);}
  private Button button(String text,int id,int x,int y,int w,int h){return addRenderableWidget(Button.builder(Component.literal(text),b->{if(minecraft!=null&&minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);}).bounds(leftPos+x,topPos+y,w,h).build());}
  @Override protected void init(){
   super.init();
   for(int i=0;i<4;i++)modes[i]=button("",i,10+i%2*102,32+i/2*23,98,20);
-  redstone=button("Redstone: Off",4,10,88,202,20);apply=button("Apply",5,10,130,202,18);refresh();
+  refresh();
  }
  private void refresh(){
   int n=menu.value(0);String[] names=n==3?new String[]{"Clear","Rain","Thunder"}:new String[]{"Day","Noon","Night","Midnight"};
-  for(int i=0;i<4;i++){modes[i].visible=i<n;modes[i].active=i<n&&i!=menu.value(1);if(i<n)modes[i].setMessage(Component.literal((i==menu.value(1)?"> ":"")+names[i]));}
-  redstone.setMessage(Component.literal(switch(menu.value(2)){case 1->"Redstone: Rising Edge";case 2->"Redstone: Falling Edge";default->"Redstone: Off";}));apply.active=n>0;
+  for(int i=0;i<4;i++){modes[i].visible=i<n;modes[i].active=i<n&&(menu.value(2)==0||i!=menu.value(1));if(i<n)modes[i].setMessage(Component.literal((menu.value(2)!=0&&i==menu.value(1)?"> ":"")+names[i]));}
  }
  @Override protected void containerTick(){super.containerTick();refresh();}
  @Override public void extractBackground(GuiGraphicsExtractor g,int mx,int my,float delta){
-  int x=leftPos,y=topPos;g.fill(x-1,y-1,x+223,y+157,0xff78629b);g.fill(x,y,x+222,y+156,0xff172735);
+  int x=leftPos,y=topPos;g.fill(x-1,y-1,x+223,y+129,0xff78629b);g.fill(x,y,x+222,y+128,0xff172735);
   g.fill(x+7,y+22,x+215,y+80,0xff0d1b28);g.fill(x+7,y+84,x+215,y+125,0xff101b28);
  }
  @Override protected void extractLabels(GuiGraphicsExtractor g,int mx,int my){
   g.text(font,title,8,7,0xffd7b3ff);g.text(font,"Select target",10,21,0xffc3d4e4);
-  g.text(font,menu.value(3)==1?"Signal: High":"Signal: Low",10,113,menu.value(3)==1?0xffed847d:0xff9ba9b9);
+  g.text(font,menu.value(2)==0?"Select target to enable":"Trigger: Redstone pulse",10,91,0xffc3d4e4);
+  g.text(font,menu.value(3)==1?"Signal: High - waiting for reset":"Signal: Low - ready",10,109,menu.value(3)==1?0xffed847d:0xff9ba9b9);
  }
 }
 ''')
