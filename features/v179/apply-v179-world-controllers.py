@@ -114,51 +114,69 @@ public final class CLASS extends Block implements V179WorldControlMenu.Controlle
 '''
  code=code.replace("CLASS",cls).replace("COMMAND_ARRAY","{"+",".join(json.dumps(x) for x in commands)+"}").replace("BLOCK_ID",name)
  add("worldcontrol/"+cls+".java",code)
- # Industrial enclosure with recessed front display, ventilated sides, rear port.
+ # Distinct industrial control terminals, static 32px face textures.
+ accent="#63cce2" if name=="network_weather_controller" else "#b584ed"
  def casing():
-  im=Image.open(A/"textures/block/ore_refinery_front.png").convert("RGBA")
-  d=ImageDraw.Draw(im);d.rectangle((3,3,28,28),fill="#303d4d",outline="#8395a6")
-  d.rectangle((4,4,27,27),outline="#121b28")
-  for x,y in ((3,3),(28,3),(3,28),(28,28)):d.point((x,y),fill="#c5d2df")
+  im=Image.new("RGBA",(32,32),"#222a36");d=ImageDraw.Draw(im)
+  d.rectangle((0,0,31,31),outline="#121723")
+  d.polygon([(1,1),(30,1),(27,4),(4,4),(4,27),(1,30)],fill="#738396")
+  d.polygon([(30,1),(30,30),(1,30),(4,27),(27,27),(27,4)],fill="#394657")
+  d.rectangle((5,5,26,26),fill="#283746",outline="#121e2a")
+  for x,y in ((3,3),(28,3),(3,28),(28,28)):
+   d.rectangle((x-1,y-1,x+1,y+1),fill="#1b2633")
+   d.point((x,y),fill="#a7b7c4")
   return im,d
  im,d=casing()
- d.rectangle((6,6,25,25),fill="#192532",outline="#566c7f")
- for yy in range(9,23,3):
-  d.rectangle((9,yy,22,yy+1),fill="#09131e")
-  d.line((9,yy+1,22,yy+1),fill="#415369")
- d.rectangle((7,24,24,25),fill="#9360c6")
+ d.rectangle((6,7,25,24),fill="#101d2b",outline="#536d81")
+ for yy in (8,12,16,20):
+  d.polygon([(8,yy),(23,yy),(23,yy+2),(10,yy+2)],fill="#09121c")
+  d.line((10,yy+2,23,yy+2),fill="#455b70")
+ d.line((7,26,24,26),fill=accent)
  im.save(A/"textures/block"/(name+"_side.png"))
- im,d=casing();d.rectangle((7,7,24,24),fill="#162230",outline="#657a8f")
- d.rectangle((10,10,21,21),outline="#9863ce",width=2)
- d.rectangle((13,13,18,18),fill="#0a1420",outline="#59728b")
- for x in (8,23):d.line((x,8,x,23),fill="#53677c")
+ im,d=casing();d.rectangle((7,7,24,24),fill="#172331",outline="#708398")
+ d.rectangle((10,10,21,21),fill="#111927",outline="#5f708a",width=2)
+ d.rectangle((12,12,19,19),fill="#0a111c",outline=accent)
+ for x in (14,17):d.rectangle((x,14,x+1,17),fill="#8392a5")
+ for y in (9,22):d.line((7,y,9,y),fill=accent);d.line((22,y,24,y),fill=accent)
  im.save(A/"textures/block"/(name+"_back.png"))
- im,d=casing();d.rectangle((7,7,24,24),fill="#233242",outline="#536d85")
- for yy in range(9,24,4):d.line((9,yy,22,yy),fill="#101c29",width=2)
- d.line((7,25,24,25),fill="#9360c6")
+ im,d=casing()
+ d.rectangle((7,7,24,24),fill="#192738",outline="#6c8196")
+ d.polygon([(16,8),(23,12),(23,19),(16,23),(9,19),(9,12)],fill="#101b29",outline=accent)
+ d.ellipse((12,12,20,20),outline="#4a647b",width=2)
+ d.rectangle((15,15,17,17),fill=accent)
  im.save(A/"textures/block"/(name+"_top.png"))
  for index,mode in enumerate(modes):
   texture=name+"_"+str(index)
   im,d=casing()
-  d.rectangle((6,5,25,23),fill="#101924",outline="#9b7ac5")
-  d.rectangle((8,7,23,21),fill="#091522",outline="#405b73")
-  d.line((9,8,22,8),fill="#314a61")
-  d.rectangle((7,25,17,26),fill="#111d29")
-  for x in (8,11,14):d.point((x,25),fill="#74d9da")
-  d.rectangle((21,24,24,26),fill="#9863ce",outline="#cb9df9")
+  d.rectangle((5,5,26,25),fill="#101924",outline="#6d8098")
+  d.line((6,6,25,6),fill=accent);d.line((6,24,25,24),fill="#384c61")
+  d.rectangle((7,8,24,21),fill="#070f1d",outline="#354c63")
+  # Glass gradient and faint technical grid, no animated texture.
+  for yy in range(9,21):
+   d.line((8,yy,23,yy),fill=(10+yy//4,20+yy//3,32+yy//2))
+  for xx in (9,14,19,23):d.line((xx,9,xx,20),fill="#172c3b")
+  d.line((8,14,23,14),fill="#172c3b")
   if name=="network_weather_controller":
    if index==0:
-    d.ellipse((12,11,19,18),fill="#ffc65c")
-    for x,y in [(15,9),(15,20),(10,14),(21,14),(11,10),(20,10),(11,19),(20,19)]:d.point((x,y),fill="#ffe2a1")
+    d.ellipse((13,11,19,17),fill="#ffd36d")
+    for x,y in ((16,9),(16,19),(11,14),(21,14),(12,10),(20,10),(12,18),(20,18)):d.point((x,y),fill="#ffeeb0")
    else:
-    d.ellipse((10,12,16,16),fill="#b6c8da");d.ellipse((14,10,21,16),fill="#b6c8da");d.rectangle((11,14,21,17),fill="#b6c8da")
+    d.ellipse((10,12,16,16),fill="#a8c4d7");d.ellipse((14,10,21,16),fill="#c9dce6");d.rectangle((11,14,21,17),fill="#aec7d7")
     if index==1:
      for x in (12,16,20):d.line((x,18,x-1,20),fill="#71b9ff")
-    else:d.polygon([(16,16),(20,16),(17,18),(19,18),(14,22),(15,19),(13,19)],fill="#ffdc6b")
+    else:d.polygon([(16,16),(20,16),(17,18),(19,18),(14,21),(15,19),(13,19)],fill="#ffdc6b")
   else:
-   d.ellipse((10,9,21,20),outline="#bc8df6",width=2)
-   hands=[(20,14),(15,10),(11,14),(15,19)]
-   d.line((15,14,*hands[index]),fill="#ffdda0",width=2);d.point((15,14),fill="#ffffff")
+   if index in (0,1):
+    d.ellipse((11,10,19,18),fill="#e6b259",outline="#ffdc8d")
+   else:
+    d.ellipse((11,10,19,18),fill="#b9a6ed")
+    d.ellipse((14,9,21,16),fill="#111e2e")
+   d.line((9,19,22,19),fill="#60748c")
+   d.rectangle((9,19,9+3*index,20),fill=accent)
+  for x in (8,12,16):d.rectangle((x,23,x+1,23),fill=accent)
+  d.rectangle((21,23,24,24),fill="#314b5e",outline="#81a4b6")
+  d.rectangle((7,27,24,28),fill="#121a25")
+  for x in range(9,24,3):d.point((x,27),fill="#5e7185")
   im.save(A/"textures/block"/(texture+".png"))
   put(A/"models/block"/(texture+".json"),{"parent":"minecraft:block/cube","textures":{"north":"obsidiannetwork:block/"+texture,"south":"obsidiannetwork:block/"+name+"_back","east":"obsidiannetwork:block/"+name+"_side","west":"obsidiannetwork:block/"+name+"_side","up":"obsidiannetwork:block/"+name+"_top","down":"obsidiannetwork:block/"+name+"_top","particle":"obsidiannetwork:block/"+name+"_side"}})
  put(A/"blockstates"/(name+".json"),{"variants":{"facing="+f+",mode="+str(i):dict({"model":"obsidiannetwork:block/"+name+"_"+str(i)},**({"y":y} if y else {})) for i in range(len(modes)) for f,y in (("north",0),("east",90),("south",180),("west",270))}})
