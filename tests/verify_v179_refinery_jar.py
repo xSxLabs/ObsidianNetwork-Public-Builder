@@ -315,4 +315,25 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  upgrade_storages=[z.read(p) for p in z.namelist() if p.startswith(j+"mining/V178MiningBuilderMenu$") and p.endswith(".class")]
  assert any(b"installedSpeedUpgrades" in data and b"setSpeedUpgrades" in data and b"setChanged" in data for data in upgrade_storages)
  print("V179_MINER_LIVE_UPGRADE_SLOT_LOOT_EXACT_BOUNDS_FINAL_JAR_PASS")
+ # Visual-only overlay: controllers literally share the existing machine casing.
+ for name in ("network_weather_controller","network_time_controller"):
+  for face in ("side","top"):
+   with Image.open(io.BytesIO(z.read(a+"textures/block/"+name+"_"+face+".png"))) as got, Image.open(io.BytesIO(z.read(a+"textures/block/ore_refinery_"+face+".png"))) as expected:
+    assert got.convert("RGBA").tobytes()==expected.convert("RGBA").tobytes(),(name,face)
+  count=3 if "weather" in name else 4
+  fronts=[]
+  for i in range(count):
+   with Image.open(io.BytesIO(z.read(a+"textures/block/"+name+"_"+str(i)+".png"))) as im:
+    assert im.size==(32,32)
+    fronts.append(im.tobytes())
+  assert len(set(fronts))==count
+ for name in ("network_exchanger","network_copy_paster"):
+  obj=json.loads(z.read(a+"models/item/"+name+".json"))
+  assert len(obj["elements"])==7
+  assert obj["elements"][0]["from"]==[3.85,1.4,6.9]
+  assert obj["elements"][0]["faces"]["south"]["texture"]=="#front"
+ wand=json.loads(z.read(a+"models/item/network_building_wand.json"))
+ assert len(wand["elements"])==20
+ assert max(e["to"][0] for e in wand["elements"])-min(e["from"][0] for e in wand["elements"])<=2.71
+ print("V179_FIVE_DEVICES_NETWORK_STYLE_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
