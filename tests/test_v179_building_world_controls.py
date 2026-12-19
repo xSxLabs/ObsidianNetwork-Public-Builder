@@ -75,6 +75,21 @@ class V179BuildingWorldControls(unittest.TestCase):
    self.assertIn("FACE_LIMIT=64,COPY_LIMIT=512",t)
    self.assertIn("Selection contains unsupported blocks.",t)
    self.assertIn("V177SchematicStore.serialize",t)
+   for token in ("public boolean configure(","copyMode(tool)==0","state.mirror(","state.rotate(","changes.size()<limit","offset(tool)"):
+    self.assertIn(token,t)
+   keys=(j/"client/V179BuildingToolKeys.java").read_text()
+   self.assertIn("GLFW.GLFW_KEY_H,V178KeybindCategory.XSXLABS",keys)
+   self.assertIn("new V179OpenBuildingMenu(0)",keys)
+   packet=(j/"building/V179OpenBuildingMenu.java").read_text()
+   self.assertIn("p.getMainHandItem()",packet)
+   self.assertIn("p.openMenu(",packet)
+   menu=(j/"building/V179BuildingMenu.java").read_text()
+   self.assertIn("tool.configure(held,id)",menu)
+   ui=(j/"client/V179BuildingToolScreen.java").read_text()
+   for label in ("Surface","Row","Column","Single","Rotate","Mirror","Clear selection"):
+    self.assertIn(label,ui)
+   wand=json.loads((a/"models/item/network_building_wand.json").read_text())
+   self.assertLessEqual(max(e["to"][0] for e in wand["elements"])-min(e["from"][0] for e in wand["elements"]),2.81)
    main=(j/"ObsidianNetwork.java").read_text()
    for name in ("network_building_wand","network_exchanger","network_copy_paster","network_weather_controller","network_time_controller"):
     field="V179_"+name.upper()+("_ITEM" if name.endswith("_controller") else "")
