@@ -282,6 +282,17 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert b"Falling Edge" not in screen and b"Apply" not in screen
  jobs=z.read(j+"building/V179BuilderJobs.class")
  for token in (b"mayModify",b"hasChunkAt",b"onBlockPlace",b"fireBlockBreak",b"restore",b"commit",b"V176BackpackBuilderSupply",b"missing",b"matches",b"Missing replacement materials."):assert token in jobs,token
+ for cls,tokens in (
+  ("building/V179BuildingTool",(b"configure",b"menuValue",b"rotation",b"mirror")),
+  ("building/V179BuildingMenu",(b"clickMenuButton",b"configure")),
+  ("building/V179OpenBuildingMenu$Handler",(b"playToServer",)),
+  ("client/V179BuildingToolKeys",(b"V179OpenBuildingMenu",b"building_tool_menu")),
+  ("client/V179BuildingToolScreen",(b"Rotate",b"Mirror",b"Clear selection")),
+ ):
+  data=z.read(j+cls+".class")
+  for token in tokens:assert token in data,(cls,token)
+ assert j+"compat/jei/V179WipItemsJeiPlugin.class" not in z.namelist()
+ assert j+"worldcontrol/V179WipGate.class" not in z.namelist()
  print("V179_WORLD_CONTROLLERS_AND_NATIVE_BUILDING_TOOLS_FINAL_JAR_PASS")
 
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
