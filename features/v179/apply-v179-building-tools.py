@@ -35,56 +35,84 @@ for name,label,mode,ingredient in (
  for loc in ("en_us","de_de"):
   p=A/"lang"/(loc+".json");v=json.loads(p.read_text("utf8"));v["item.obsidiannetwork."+name]=label;put(p,v)
  put(A/"items"/(name+".json"),{"model":{"type":"minecraft:model","model":"obsidiannetwork:item/"+name}})
- # Static native cuboids: no custom item renderer or animated texture.
- # Palette matches the real multitool's violet-black body and luminous edges.
+ # Static native geometry with bevel-style texture shading. No item renderer.
  tex=A/"textures/item"
- dark="#14101e";body="#352d43";edge="#b12dff";bright="#e27aff"
+ dark="#171322";body="#3a334a";edge="#8526d8";bright="#d99aff"
  def tile(suffix,color,highlight):
-  im=Image.new("RGBA",(16,16),color);d=ImageDraw.Draw(im)
-  d.line((0,0,15,0),fill=highlight);d.line((0,0,0,15),fill=highlight)
+  im=Image.new("RGBA",(32,32),color);d=ImageDraw.Draw(im)
+  d.line((0,0,31,0),fill=highlight);d.line((0,0,0,31),fill=highlight)
+  d.line((31,0,31,31),fill=dark);d.line((0,31,31,31),fill=dark)
+  d.line((2,2,29,2),fill=highlight)
   im.save(tex/(name+"_"+suffix+".png"))
- tile("body",dark,body);tile("edge",edge,bright)
- textures={"body":"obsidiannetwork:item/"+name+"_body","edge":"obsidiannetwork:item/"+name+"_edge","particle":"obsidiannetwork:item/"+name+"_body"}
+ tile("body",dark,body);tile("edge",edge,bright);tile("metal","#525367","#9696ab")
+ textures={k:"obsidiannetwork:item/"+name+"_"+k for k in ("body","edge","metal")}
+ textures["particle"]=textures["body"]
  def cuboid(lo,hi,material,faces=None):
   return {"from":lo,"to":hi,"faces":{f:{"uv":[0,0,16,16],"texture":"#"+(faces or {}).get(f,material)} for f in ("north","south","east","west","up","down")}}
  if mode=="WAND":
-  tile("metal","#5d586b","#a19aad");tile("grip","#201a2c","#483c56")
-  tile("core","#7b1fd1","#f0b3ff")
-  textures.update(metal="obsidiannetwork:item/"+name+"_metal",grip="obsidiannetwork:item/"+name+"_grip",core="obsidiannetwork:item/"+name+"_core")
+  tile("grip","#292333","#55435f");tile("core","#7622b4","#f5b9ff")
+  textures.update(grip="obsidiannetwork:item/"+name+"_grip",core="obsidiannetwork:item/"+name+"_core")
+  # Slim 2.8-pixel maximum width, 16-pixel length, split metal rails.
   elements=[
-   cuboid([6.8,0,6.8],[9.2,0.8,9.2],"metal"),cuboid([7,0.8,7],[9,8.5,9],"body"),
-   cuboid([6.65,1.1,6.65],[9.35,1.7,9.35],"edge"),
-   *[cuboid([6.8,y,6.8],[9.2,y+.42,9.2],"grip") for y in (2,3,4,5,6)],
-   cuboid([6.5,7,6.5],[9.5,7.6,9.5],"metal"),cuboid([6.6,7.6,6.6],[9.4,8.3,9.4],"edge"),
-   cuboid([6.2,8.3,6.2],[9.8,10,9.8],"body"),cuboid([6,10,6],[10,10.6,10],"metal"),
-   cuboid([7,10.6,7],[9,14.8,9],"core"),cuboid([6.3,14.7,6.3],[9.7,15.2,9.7],"metal"),
-   cuboid([7.3,15.2,7.3],[8.7,16,8.7],"edge"),
-   cuboid([5.4,10.6,7],[6.3,13.7,9],"body"),cuboid([9.7,10.6,7],[10.6,13.7,9],"body"),
-   cuboid([5.4,13.7,7],[7,14.3,9],"edge"),cuboid([9,13.7,7],[10.6,14.3,9],"edge"),
-   cuboid([7,10.6,5.8],[9,13.9,6.5],"metal"),cuboid([7,10.6,9.5],[9,13.9,10.2],"metal"),
-   cuboid([7.5,11,5.5],[8.5,13.3,5.8],"edge"),cuboid([7.5,11,10.2],[8.5,13.3,10.5],"edge")
+   cuboid([7.2,0,7.2],[8.8,.65,8.8],"metal"),cuboid([7.35,.65,7.35],[8.65,8.2,8.65],"body"),
+   cuboid([7.1,1,7.1],[8.9,1.5,8.9],"edge"),
+   *[cuboid([7.15,y,7.15],[8.85,y+.31,8.85],"grip") for y in (2,3,4,5,6)],
+   cuboid([6.95,7,6.95],[9.05,7.5,9.05],"metal"),cuboid([7,7.5,7],[9,8,9],"edge"),
+   cuboid([6.85,8,7],[9.15,9.3,9],"body"),cuboid([6.6,9.3,6.9],[9.4,9.8,9.1],"metal"),
+   cuboid([7.45,9.8,7.45],[8.55,14.7,8.55],"core"),
+   cuboid([7.05,9.8,7.05],[7.4,13.9,8.95],"metal"),cuboid([8.6,9.8,7.05],[8.95,13.9,8.95],"metal"),
+   cuboid([7.05,10.2,7],[7.4,13.7,7.05],"edge"),cuboid([8.6,10.2,8.95],[8.95,13.7,9],"edge"),
+   cuboid([7.25,14,7.25],[8.75,14.5,8.75],"metal"),cuboid([7.55,14.5,7.55],[8.45,15.5,8.45],"core"),
+   cuboid([7.75,15.5,7.75],[8.25,16,8.25],"edge")
   ]
-  rotation=[20,20,-35]
+  rotation=[10,15,-38]
  else:
-  im=Image.new("RGBA",(16,16),dark);d=ImageDraw.Draw(im)
-  d.rectangle((0,0,15,15),outline=body);d.rectangle((1,1,14,14),outline=edge)
-  d.rectangle((2,2,13,12),fill="#161b30");d.line((3,3,12,3),fill="#523d75")
+  # 32px glass UI, brushed backplate, camera and power/status detailing.
+  im=Image.new("RGBA",(32,32),dark);d=ImageDraw.Draw(im)
+  d.rectangle((0,0,31,31),outline="#767389")
+  d.rectangle((1,1,30,30),outline="#39324c")
+  d.rectangle((2,2,29,29),fill="#080e1c",outline="#111827")
+  for y in range(3,29):
+   d.line((3,y,28,y),fill=(11+y//7,17+y//4,30+y//3))
+  d.rounded_rectangle((11,2,20,4),radius=1,fill="#090b12")
+  d.point((17,3),fill="#6c8cae")
+  d.line((5,6,12,6),fill="#a47cde");d.line((24,6,27,6),fill="#7be5d4")
+  d.rounded_rectangle((4,8,27,23),radius=2,fill="#171e33",outline="#3a4660")
   if mode=="EXCHANGER":
-   d.rectangle((3,5,6,8),fill="#e27aff");d.rectangle((9,8,12,11),fill="#6ee0d9")
-   d.line((6,6,10,6),fill="#ffffff");d.polygon([(10,5),(12,6),(10,7)],fill="#ffffff")
-   d.line((5,10,9,10),fill="#ffffff");d.polygon([(5,9),(3,10),(5,11)],fill="#ffffff")
+   d.polygon([(7,12),(11,10),(15,12),(11,14)],fill="#e7b9ff")
+   d.polygon([(7,12),(11,14),(11,18),(7,16)],fill="#8c42cb")
+   d.polygon([(11,14),(15,12),(15,16),(11,18)],fill="#b66ce9")
+   d.polygon([(18,16),(22,14),(26,16),(22,18)],fill="#93f0e3")
+   d.polygon([(18,16),(22,18),(22,22),(18,20)],fill="#298f8b")
+   d.polygon([(22,18),(26,16),(26,20),(22,22)],fill="#5ac5c4")
+   d.line((15,11,22,11),fill="#ede6ff",width=1);d.polygon([(22,9),(25,11),(22,13)],fill="#ede6ff")
+   d.line((16,21,9,21),fill="#ede6ff",width=1);d.polygon([(9,19),(6,21),(9,23)],fill="#ede6ff")
   else:
-   d.rectangle((3,4,10,9),outline="#e27aff");d.rectangle((5,6,12,11),outline="#7ee6ec")
-   d.line((7,8,10,8),fill="#ffffff");d.line((8,7,8,10),fill="#ffffff")
-  d.rectangle((6,13,9,13),fill=bright);im.save(tex/(name+"_front.png"))
-  im=Image.new("RGBA",(16,16),dark);d=ImageDraw.Draw(im)
-  d.rectangle((0,0,15,15),outline=body);d.rectangle((1,1,14,14),outline=edge)
-  d.rectangle((3,3,6,6),fill=body,outline=bright);d.rectangle((5,5,6,6),fill="#131521")
-  d.polygon([(8,6),(11,8),(8,10),(5,8)],fill=edge)
+   d.rectangle((7,10,19,18),outline="#bf89f3",width=2)
+   d.rectangle((12,14,25,22),fill="#15303b",outline="#81dedf",width=2)
+   d.line((16,18,21,18),fill="#e6fffa",width=1);d.line((18,16,18,20),fill="#e6fffa",width=1)
+  for x in (8,13,18,23):d.rectangle((x,25,x+1,26),fill="#5e6282")
+  d.rounded_rectangle((11,28,20,29),radius=1,fill="#9b80c4")
+  im.save(tex/(name+"_front.png"))
+  im=Image.new("RGBA",(32,32),dark);d=ImageDraw.Draw(im)
+  for y in range(32):d.line((0,y,31,y),fill=(29+y//4,27+y//5,41+y//3))
+  d.rectangle((0,0,31,31),outline="#777386")
+  d.rectangle((1,1,30,30),outline="#30293f")
+  d.rounded_rectangle((3,3,13,10),radius=2,fill="#111421",outline="#747184")
+  for x in (6,10):
+   d.ellipse((x-2,5,x+1,8),fill="#0b1120",outline="#8782a5");d.point((x-1,6),fill="#79a6b9")
+  d.polygon([(16,12),(22,16),(16,20),(10,16)],outline="#b16de9",width=2)
+  d.line((16,14,16,18),fill="#d5abff")
+  for y in (24,26):d.line((8,y,23,y),fill="#545269")
   im.save(tex/(name+"_back.png"))
   textures.update(front="obsidiannetwork:item/"+name+"_front",back="obsidiannetwork:item/"+name+"_back")
-  elements=[cuboid([4,1,7],[12,15,9],"body",{"north":"back","south":"front"}),cuboid([4.2,1.2,6.8],[11.8,14.8,7],"edge",{"north":"back"}),cuboid([4.2,1.2,9],[11.8,14.8,9.2],"edge",{"south":"front"}),cuboid([12,9,7.3],[12.3,11,8.7],"edge")]
-  rotation=[8,18,0]
+  elements=[cuboid([4.4,1,7.4],[11.6,15,8.6],"metal",{"north":"back","south":"front"}),
+   cuboid([4.6,1.2,7.25],[11.4,14.8,7.4],"body",{"north":"back"}),
+   cuboid([4.6,1.2,8.6],[11.4,14.8,8.75],"body",{"south":"front"}),
+   cuboid([11.6,10,7.65],[11.78,11.9,8.35],"edge"),
+   cuboid([4.22,9.1,7.65],[4.4,11.2,8.35],"metal"),
+   cuboid([4.9,10.9,7.05],[7.35,14,7.25],"body",{"north":"back"})]
+  rotation=[6,18,0]
  put(A/"models/item"/(name+".json"),{"textures":textures,"elements":elements,"gui_light":"front","display":{
   "gui":{"rotation":rotation,"scale":[1.1,1.1,1.1]},
   "firstperson_righthand":{"rotation":[0,-25,0],"translation":[1,3,0],"scale":[1,1,1]},
