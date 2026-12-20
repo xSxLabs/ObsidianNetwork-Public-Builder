@@ -272,7 +272,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert ("V179_"+name.upper()).encode() in z.read(j+"ObsidianNetwork.class")
   model=json.loads(z.read(a+"models/item/"+name+".json"))
   assert 1<=len(model["elements"])<=(24 if name=="network_building_wand" else 7)
-  if name=="network_building_wand":assert len(model["elements"])>=18
+  if name=="network_building_wand":assert len(model["elements"])==8
   for texture in model["textures"].values():
    assert a+"textures/"+texture.split(":")[1]+".png" in z.namelist(),texture
   assert json.loads(z.read(d+"recipe/"+name+".json"))["result"]["id"]=="obsidiannetwork:"+name
@@ -315,25 +315,35 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  upgrade_storages=[z.read(p) for p in z.namelist() if p.startswith(j+"mining/V178MiningBuilderMenu$") and p.endswith(".class")]
  assert any(b"installedSpeedUpgrades" in data and b"setSpeedUpgrades" in data and b"setChanged" in data for data in upgrade_storages)
  print("V179_MINER_LIVE_UPGRADE_SLOT_LOOT_EXACT_BOUNDS_FINAL_JAR_PASS")
- # Visual-only overlay: controllers literally share the existing machine casing.
+ # v15 revised visual design: distinct instruments, thin phones and rod.
+ distinct={}
  for name in ("network_weather_controller","network_time_controller"):
-  for face in ("side","top"):
-   with Image.open(io.BytesIO(z.read(a+"textures/block/"+name+"_"+face+".png"))) as got, Image.open(io.BytesIO(z.read(a+"textures/block/ore_refinery_"+face+".png"))) as expected:
-    assert got.convert("RGBA").tobytes()==expected.convert("RGBA").tobytes(),(name,face)
+  distinct[name]=[]
+  for face in ("side","top","back"):
+   with Image.open(io.BytesIO(z.read(a+"textures/block/"+name+"_"+face+".png"))) as im:
+    assert im.size==(32,32)
+    distinct[name].append(im.convert("RGBA").tobytes())
   count=3 if "weather" in name else 4
   fronts=[]
   for i in range(count):
    with Image.open(io.BytesIO(z.read(a+"textures/block/"+name+"_"+str(i)+".png"))) as im:
     assert im.size==(32,32)
     fronts.append(im.tobytes())
+   model=json.loads(z.read(a+"models/block/"+name+"_"+str(i)+".json"))
+   assert len(model["elements"])==5 and model["elements"][0]["from"]==[0,0,.75]
+   for tex in model["textures"].values():assert a+"textures/"+tex.split(":")[1]+".png" in z.namelist()
   assert len(set(fronts))==count
+  distinct[name].append(fronts[0])
+ assert all(x!=y for x,y in zip(distinct["network_weather_controller"],distinct["network_time_controller"])) 
  for name in ("network_exchanger","network_copy_paster"):
-  obj=json.loads(z.read(a+"models/item/"+name+".json"))
-  assert len(obj["elements"])==7
-  assert obj["elements"][0]["from"]==[3.85,1.4,6.9]
-  assert obj["elements"][0]["faces"]["south"]["texture"]=="#front"
- wand=json.loads(z.read(a+"models/item/network_building_wand.json"))
- assert len(wand["elements"])==20
- assert max(e["to"][0] for e in wand["elements"])-min(e["from"][0] for e in wand["elements"])<=2.71
- print("V179_FIVE_DEVICES_NETWORK_STYLE_FINAL_JAR_PASS")
+  obj=json.loads(z.read(a+"models/item/"+name+".json"));elems=obj["elements"]
+  assert len(elems)==3
+  assert max(e["to"][2] for e in elems)-min(e["from"][2] for e in elems)<=.69
+  assert elems[0]["faces"]["south"]["texture"]=="#front"
+  for face in ("front","back"):
+   with Image.open(io.BytesIO(z.read(a+"textures/item/"+name+"_"+face+".png"))) as im:assert im.size==(32,64)
+ wand=json.loads(z.read(a+"models/item/network_building_wand.json"))["elements"]
+ assert len(wand)==8
+ for axis in (0,2):assert max(e["to"][axis] for e in wand)-min(e["from"][axis] for e in wand)<=1.05
+ print("V179_DISTINCT_INSTRUMENTS_SLIM_TOOLS_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
