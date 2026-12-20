@@ -1,3 +1,4 @@
+# User-approved v15 rebuild: distinct clock/weather instruments and slim handheld tools.
 # User-approved v15 rebuild: five device visual-only redesign using actual Network textures.
 # User-approved v15 rebuild: Mining Builder live upgrade conservation, block entity loot and exact selected bounds.
 # User-approved v15 rebuild: persistent backpack sorting on rejoin; retain all Build 2017 features.
@@ -4734,6 +4735,8 @@ jobs:
               python3 features/v179/apply-v179-backpack-sort-rejoin.py
               python3 -m py_compile features/v179/apply-v179-five-device-network-style.py
               python3 features/v179/apply-v179-five-device-network-style.py
+              python3 -m py_compile features/v179/apply-v179-controller-instruments-slim-tools.py
+              python3 features/v179/apply-v179-controller-instruments-slim-tools.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
