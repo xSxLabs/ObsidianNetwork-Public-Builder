@@ -1,3 +1,4 @@
+# User-approved v17 texture-only rebuild: labeled cell families, matching fluid tier hues, XP bucket icon.
 # User-approved v17: nine tiers of Fluid Cells, tank-first atomic network ports, Liquid Experience bucket and XP level display.
 # v16 retry Build 2026: use Minecraft 26.1 ContainerInput API for safe XP cell insertion.
 # v16: supersede rejected Build 2025; remove destructive Drive read cleanup; enforce cell-only slots and real rejection regression.
@@ -4750,6 +4751,8 @@ jobs:
               python3 features/v179/apply-v179-experience-terminal.py
               python3 -m py_compile features/v179/apply-v179-fluid-cells.py
               python3 features/v179/apply-v179-fluid-cells.py
+              python3 -m py_compile features/v179/apply-v179-cell-labels-and-xp-bucket.py
+              python3 features/v179/apply-v179-cell-labels-and-xp-bucket.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
