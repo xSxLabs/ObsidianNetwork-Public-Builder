@@ -315,35 +315,48 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  upgrade_storages=[z.read(p) for p in z.namelist() if p.startswith(j+"mining/V178MiningBuilderMenu$") and p.endswith(".class")]
  assert any(b"installedSpeedUpgrades" in data and b"setSpeedUpgrades" in data and b"setChanged" in data for data in upgrade_storages)
  print("V179_MINER_LIVE_UPGRADE_SLOT_LOOT_EXACT_BOUNDS_FINAL_JAR_PASS")
- # v15 revised visual design: distinct instruments, thin phones and rod.
- distinct={}
+ # Final v15 visual revision: existing clock/weather fronts retained,
+ # all five non-front sides share the same plain dark-purple armor texture.
+ casing=[]
+ fronts={}
  for name in ("network_weather_controller","network_time_controller"):
-  distinct[name]=[]
   for face in ("side","top","back"):
    with Image.open(io.BytesIO(z.read(a+"textures/block/"+name+"_"+face+".png"))) as im:
     assert im.size==(32,32)
-    distinct[name].append(im.convert("RGBA").tobytes())
+    casing.append(im.convert("RGBA").tobytes())
   count=3 if "weather" in name else 4
-  fronts=[]
+  fronts[name]=[]
   for i in range(count):
    with Image.open(io.BytesIO(z.read(a+"textures/block/"+name+"_"+str(i)+".png"))) as im:
     assert im.size==(32,32)
-    fronts.append(im.tobytes())
+    fronts[name].append(im.tobytes())
    model=json.loads(z.read(a+"models/block/"+name+"_"+str(i)+".json"))
    assert len(model["elements"])==5 and model["elements"][0]["from"]==[0,0,.75]
    for tex in model["textures"].values():assert a+"textures/"+tex.split(":")[1]+".png" in z.namelist()
-  assert len(set(fronts))==count
-  distinct[name].append(fronts[0])
- assert all(x!=y for x,y in zip(distinct["network_weather_controller"],distinct["network_time_controller"])) 
+  assert len(set(fronts[name]))==count
+ assert len(set(casing))==1
+ assert fronts["network_weather_controller"][0]!=fronts["network_time_controller"][0]
  for name in ("network_exchanger","network_copy_paster"):
   obj=json.loads(z.read(a+"models/item/"+name+".json"));elems=obj["elements"]
   assert len(elems)==3
   assert max(e["to"][2] for e in elems)-min(e["from"][2] for e in elems)<=.69
   assert elems[0]["faces"]["south"]["texture"]=="#front"
+  for hand in ("righthand","lefthand"):
+   trans=obj["display"]["firstperson_"+hand]
+   assert trans["scale"]==[.68,.68,.68] and trans["translation"]==[2.6,-1.8,-1.0]
   for face in ("front","back"):
    with Image.open(io.BytesIO(z.read(a+"textures/item/"+name+"_"+face+".png"))) as im:assert im.size==(32,64)
  wand=json.loads(z.read(a+"models/item/network_building_wand.json"))["elements"]
  assert len(wand)==8
  for axis in (0,2):assert max(e["to"][axis] for e in wand)-min(e["from"][axis] for e in wand)<=1.05
- print("V179_DISTINCT_INSTRUMENTS_SLIM_TOOLS_FINAL_JAR_PASS")
+ state=z.read(j+"building/V179BuildingStates.class")
+ for token in (b"placement",b"units",b"secondary",b"mateState",b"emptyForExchange",b"saveWithoutMetadata",b"getCapability",b"undoMatches",b"isEmpty",b"BlockItem"):
+  assert token in state,token
+ assert b"isCollisionShapeFullBlock" not in state
+ tool=z.read(j+"building/V179BuildingTool.class")
+ for token in (b"V179BuildingStates",b"insideCopy",b"Include both parts of paired blocks.",b"placement",b"primary"):assert token in tool,token
+ for token in (b"emptyForExchange",b"mateState",b"undoMatches",b"setPlacedBy",b"Empty the block inventory or stored data first.",b"nanoTime"):
+  assert token in jobs,token
+ assert b"isCollisionShapeFullBlock" not in jobs
+ print("V179_FINAL_STYLE_GENERAL_BLOCKS_PAIRED_AND_EMPTY_INVENTORY_FINAL_JAR_PASS")
  print("V179_REFINERY_FINAL_JAR_ASSETS_GUI_JEI_TEMPLATE_PASS")
