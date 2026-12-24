@@ -1,3 +1,4 @@
+# User-approved v17: nine tiers of Fluid Cells, tank-first atomic network ports, Liquid Experience bucket and XP level display.
 # v16 retry Build 2026: use Minecraft 26.1 ContainerInput API for safe XP cell insertion.
 # v16: supersede rejected Build 2025; remove destructive Drive read cleanup; enforce cell-only slots and real rejection regression.
 # v16 texture correction and XP physical slot materialization regression; user requested retain v16.
@@ -4747,6 +4748,8 @@ jobs:
               python3 features/v179/apply-v179-building-general-blocks-and-final-style.py
               python3 -m py_compile features/v179/apply-v179-experience-terminal.py
               python3 features/v179/apply-v179-experience-terminal.py
+              python3 -m py_compile features/v179/apply-v179-fluid-cells.py
+              python3 features/v179/apply-v179-fluid-cells.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -4797,6 +4800,8 @@ jobs:
           if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
             grep -Fq 'V179_EXPERIENCE_REAL_DRIVE_GUI_MATERIALIZE_SAVE_TRANSFER_EJECT_PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
             grep -Fq 'V179_DRIVE_ONLY_CELLS_ADMISSION_NO_READ_ERASURE_PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
+            grep -Fq 'V179_FLUID_CELL_REAL_DRIVE_MULTIFLUID_ROUNDTRIP_PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
+            grep -Fq 'V179_FLUID_REAL_NETWORK_TANK_PRIORITY_NO_TANK_FULL_XP_CONSERVATION_PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
           fi
           grep -Fq 'REAL_50_DRIVE_MENU_SERVER_READ_STRESS_V1 PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
           grep -Fq 'REAL_TERMINAL_CRAFT_SLOT_NOOP_TRANSACTION_STRESS_V1 PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
@@ -4921,6 +4926,8 @@ jobs:
           if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
             grep -Fq 'V179_EXPERIENCE_REAL_DRIVE_GUI_MATERIALIZE_SAVE_TRANSFER_EJECT_PASS' /tmp/build103-postpatch-gametest.log
             grep -Fq 'V179_DRIVE_ONLY_CELLS_ADMISSION_NO_READ_ERASURE_PASS' /tmp/build103-postpatch-gametest.log
+            grep -Fq 'V179_FLUID_CELL_REAL_DRIVE_MULTIFLUID_ROUNDTRIP_PASS' /tmp/build103-postpatch-gametest.log
+            grep -Fq 'V179_FLUID_REAL_NETWORK_TANK_PRIORITY_NO_TANK_FULL_XP_CONSERVATION_PASS' /tmp/build103-postpatch-gametest.log
           fi
           grep -Fq 'REAL_50_DRIVE_MENU_SERVER_READ_STRESS_V1 PASS' /tmp/build103-postpatch-gametest.log
           grep -Fq 'REAL_TERMINAL_CRAFT_SLOT_NOOP_TRANSACTION_STRESS_V1 PASS' /tmp/build103-postpatch-gametest.log
@@ -4987,6 +4994,8 @@ jobs:
           if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
             grep -Fq 'V179_EXPERIENCE_REAL_DRIVE_GUI_MATERIALIZE_SAVE_TRANSFER_EJECT_PASS' /tmp/build103-curios-installed-gametest.log
             grep -Fq 'V179_DRIVE_ONLY_CELLS_ADMISSION_NO_READ_ERASURE_PASS' /tmp/build103-curios-installed-gametest.log
+            grep -Fq 'V179_FLUID_CELL_REAL_DRIVE_MULTIFLUID_ROUNDTRIP_PASS' /tmp/build103-curios-installed-gametest.log
+            grep -Fq 'V179_FLUID_REAL_NETWORK_TANK_PRIORITY_NO_TANK_FULL_XP_CONSERVATION_PASS' /tmp/build103-curios-installed-gametest.log
           fi
           grep -Fq 'REAL_50_DRIVE_MENU_SERVER_READ_STRESS_V1 PASS' /tmp/build103-curios-installed-gametest.log
           grep -Fq 'NETWORK_ELYTRA_AND_LIVE_STORAGE_50_DRIVE_GAMETEST_V1 PASS' /tmp/build103-postpatch-gametest.log
@@ -5160,13 +5169,14 @@ jobs:
 
           mkdir -p dist
           if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
-            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.9-v16.jar
-            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.9-v16.jar
-            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v16.jar
-            python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v16.jar
-            python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v16.jar
-            python3 tests/verify_v179_experience_jar.py dist/xSxLabs-Network-Storage-1.7.9-v16.jar
-            python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v16.jar
+            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.9-v17.jar
+            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
+            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
+            python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
+            python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
+            python3 tests/verify_v179_experience_jar.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
+            python3 tests/verify_v179_fluid_cells_jar.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
+            python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v17.jar
           elif [ "$GITHUB_REF_NAME" = "1.7.8" ]; then
             cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v25.jar
             python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.8-v25.jar
@@ -5494,7 +5504,7 @@ jobs:
         if: github.ref != 'refs/heads/v1.7.6' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '_EXPLICIT_BUILD_')
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref == 'refs/heads/1.7.9' && 'xsxlabs-network-storage-1.7.9-v16' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
+          name: ${{ github.ref == 'refs/heads/1.7.9' && 'xsxlabs-network-storage-1.7.9-v17' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
