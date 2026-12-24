@@ -1,3 +1,4 @@
+# User-approved v15 rebuild: final controller casing, first-person phone view and shared state-only building gadgets with inventory safeguards.
 # User-approved v15 rebuild: distinct clock/weather instruments and slim handheld tools.
 # User-approved v15 rebuild: five device visual-only redesign using actual Network textures.
 # User-approved v15 rebuild: Mining Builder live upgrade conservation, block entity loot and exact selected bounds.
@@ -4737,6 +4738,8 @@ jobs:
               python3 features/v179/apply-v179-five-device-network-style.py
               python3 -m py_compile features/v179/apply-v179-controller-instruments-slim-tools.py
               python3 features/v179/apply-v179-controller-instruments-slim-tools.py
+              python3 -m py_compile features/v179/apply-v179-building-general-blocks-and-final-style.py
+              python3 features/v179/apply-v179-building-general-blocks-and-final-style.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
