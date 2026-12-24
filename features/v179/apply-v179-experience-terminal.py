@@ -201,6 +201,13 @@ public final class ExperienceMath {
   while(low<high){int mid=low+(high-low+1)/2;if(pointsAt(mid)<=xp)low=mid;else high=mid-1;}
   return low;
  }
+ /** Pooled XP equivalent across all connected cells; levels are nonlinear. */
+ public static int networkLevelAt(long xp){
+  xp=Math.max(0,xp);
+  int low=0,high=200_000_000;
+  while(low<high){int mid=low+(high-low+1)/2;if(pointsAt(mid)<=xp)low=mid;else high=mid-1;}
+  return low;
+ }
  public static int next(int level){return (int)(pointsAt(level+1)-pointsAt(level));}
  public static long transfer(long requested,long available,long free){
   return Math.max(0,Math.min(requested,Math.min(available,free)));
@@ -239,7 +246,9 @@ public final class ExperienceCellItem extends Item {
  @Override public void appendHoverText(ItemStack s,TooltipContext context,TooltipDisplay display,Consumer<Component> text,TooltipFlag flag){
   if(!valid(s)){text.accept(Component.literal("Invalid Experience Cell"));return;}
   long points=points(s);
-  text.accept(Component.literal("Stored: "+String.format(java.util.Locale.ROOT,"%,d",points)+" XP"));
+  int levels=ExperienceMath.levelAt(points);
+  text.accept(Component.literal("Stored: "+String.format(java.util.Locale.ROOT,"%,d",levels)+" levels"));
+  text.accept(Component.literal("Exact XP: "+String.format(java.util.Locale.ROOT,"%,d",points)));
   text.accept(Component.literal("Capacity: 1,000,000 levels"));
   text.accept(Component.literal(String.format(java.util.Locale.ROOT,"Used: %.4f%%",100.0*points/CAPACITY)));
  }
@@ -409,6 +418,7 @@ public final class ExperienceTerminalMenu extends AbstractContainerMenu {
 ''')
 add("client/ExperienceTerminalScreen.java",r'''package dev.obsidiannetwork.client;
 import dev.obsidiannetwork.experience.ExperienceTerminalMenu;
+import dev.obsidiannetwork.experience.ExperienceMath;
 import dev.obsidiannetwork.registry.ModMenus;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -422,6 +432,8 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 @EventBusSubscriber(modid="obsidiannetwork",value=Dist.CLIENT)
 public final class ExperienceTerminalScreen extends AbstractContainerScreen<ExperienceTerminalMenu>{
  private final Button[] actions=new Button[8];
+ private long lastStored=-1,lastCapacity=-1,lastPlayer=-1;
+ private String storedLabel="Stored: 0 levels",capacityLabel="Capacity: 0 levels",playerLabel="Player: Level 0";
  public ExperienceTerminalScreen(ExperienceTerminalMenu m,Inventory i,Component t){super(m,i,t,256,174);}
  @SubscribeEvent public static void screens(RegisterMenuScreensEvent e){e.register(ModMenus.V179_EXPERIENCE_TERMINAL.get(),ExperienceTerminalScreen::new);}
  @Override protected void init(){
@@ -435,6 +447,9 @@ public final class ExperienceTerminalScreen extends AbstractContainerScreen<Expe
  }
  private void refresh(){
   long stored=menu.readLong(2),capacity=menu.readLong(6),player=menu.readLong(10);
+  if(stored!=lastStored){lastStored=stored;storedLabel="Stored: "+fmt(ExperienceMath.networkLevelAt(stored))+" levels";}
+  if(capacity!=lastCapacity){lastCapacity=capacity;capacityLabel="Capacity: "+fmt(ExperienceMath.networkLevelAt(capacity))+" levels";}
+  if(player!=lastPlayer){lastPlayer=player;playerLabel="Player: Level "+fmt(ExperienceMath.networkLevelAt(player))+" ("+fmt(player)+" XP)";}
   for(int i=0;i<8;i++)actions[i].active=menu.value(0)==1&&(i<4?player>0&&stored<capacity:stored>0&&player<Integer.MAX_VALUE);
  }
  @Override protected void containerTick(){super.containerTick();refresh();}
@@ -448,9 +463,9 @@ public final class ExperienceTerminalScreen extends AbstractContainerScreen<Expe
  }
  @Override protected void extractLabels(GuiGraphicsExtractor g,int mx,int my){
   g.text(font,title,8,7,0xffd7b3ff);
-  g.text(font,menu.value(0)==0?"Network offline":"Stored: "+fmt(menu.readLong(2))+" XP",10,25,0xffa5ed85);
-  g.text(font,"Capacity: "+fmt(menu.readLong(6))+" XP",10,36,0xffc3d4e4);
-  g.text(font,"Player: "+fmt(menu.readLong(10))+" XP (Lv "+menu.value(1)+")",10,47,0xffc3d4e4);
+  g.text(font,menu.value(0)==0?"Network offline":storedLabel,10,25,0xffa5ed85);
+  g.text(font,capacityLabel,10,36,0xffc3d4e4);
+  g.text(font,playerLabel,10,47,0xffc3d4e4);
   g.text(font,"Store Experience (XP)",10,80,0xffa5ed85);
   g.text(font,"Retrieve Experience (XP)",10,125,0xffa5ed85);
  }
@@ -536,6 +551,13 @@ public class ExperienceMathCheck {
    if(ExperienceMath.levelAt(xp)!=level)throw new AssertionError("roundtrip "+level);
    if(level>0&&ExperienceMath.levelAt(xp-1)!=level-1)throw new AssertionError("boundary "+level);
   }
+  long combined=2*ExperienceMath.CELL_CAPACITY;
+  int pooled=ExperienceMath.networkLevelAt(combined);
+  if(ExperienceMath.levelAt(899_995_174L)!=14160||
+     ExperienceMath.networkLevelAt(ExperienceMath.CELL_CAPACITY)!=1_000_000||
+     ExperienceMath.pointsAt(pooled)>combined||ExperienceMath.pointsAt(pooled+1)<=combined||
+     ExperienceMath.networkLevelAt(32768L*ExperienceMath.CELL_CAPACITY)<=1_000_000)
+   throw new AssertionError("level display conversion");
   if(ExperienceMath.pointsAt(30)!=1395||ExperienceMath.transfer(100,70,10)!=10
     ||ExperienceMath.transfer(Long.MAX_VALUE,100,0)!=0
     ||ExperienceMath.transfer(Long.MAX_VALUE,50,Long.MAX_VALUE)!=50)throw new AssertionError("transfer");
