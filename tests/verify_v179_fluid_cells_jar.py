@@ -48,7 +48,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  bucket=image("liquid_experience_bucket")
  assert bucket.size==(16,16) and bucket.getpixel((0,0))[3]==0
  assert bucket.getpixel((6,10))==(203,211,213,255)
- assert bucket.getpixel((5,5))==(154,228,57,255)
+ assert bucket.getpixel((4,5))==(154,228,57,255)
  assert json.loads(z.read(a+"models/item/liquid_experience_bucket.json"))["textures"]=={"layer0":"obsidiannetwork:item/liquid_experience_bucket"}
  assert image("liquid_experience_bucket_liquid").getbbox() is None
  print("V179_V17_FINAL_CELL_LABELS_TIER_COLORS_TOOL_NO_OVERLAY_BUCKET_PASS")
