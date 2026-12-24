@@ -21,9 +21,9 @@ edit("ObsidianNetwork.java",anchor,'''   public static final DeferredBlock<dev.o
    public static final DeferredItem<dev.obsidiannetwork.mobchamber.MobCellItem> V179_MOB_CELL =
      ITEMS.registerItem("mob_cell",p->new dev.obsidiannetwork.mobchamber.MobCellItem(p.stacksTo(64)));
    public static final DeferredItem<net.minecraft.world.item.Item> V179_MOB_CHAMBER_LOOTING =
-     ITEMS.registerSimpleItem("mob_chamber_looting_upgrade",p->p.stacksTo(1));
+     ITEMS.registerItem("mob_chamber_looting_upgrade",p->new dev.obsidiannetwork.mobchamber.MobChamberUpgrade(p.stacksTo(1),false));
    public static final DeferredItem<net.minecraft.world.item.Item> V179_MOB_CHAMBER_BEHEADING =
-     ITEMS.registerSimpleItem("mob_chamber_beheading_upgrade",p->p.stacksTo(1));
+     ITEMS.registerItem("mob_chamber_beheading_upgrade",p->new dev.obsidiannetwork.mobchamber.MobChamberUpgrade(p.stacksTo(1),true));
 '''+anchor)
 anchor="            output.accept((ItemLike)V179_EXPERIENCE_CELL.get());"
 edit("ObsidianNetwork.java",anchor,anchor+"\n"+"\n".join("            output.accept((ItemLike)"+f+".get());" for f in ("V179_MOB_CHAMBER_ITEM","V179_MOB_CELL","V179_MOB_CHAMBER_LOOTING","V179_MOB_CHAMBER_BEHEADING")))
@@ -71,7 +71,8 @@ public final class MobCellItem extends Item {
  }
  public static EntityType<?> type(ItemStack s){
   if(!s.is(ObsidianNetwork.V179_MOB_CELL.get())||s.getCount()!=1)return null;
-  var id=Identifier.tryParse(id(s));
+  String stored=id(s);if(stored.isEmpty())return null;
+  var id=Identifier.tryParse(stored);
   if(id==null)return null;
   var result=BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
   return allowedType(result)?result:null;
@@ -89,7 +90,7 @@ public final class MobCellItem extends Item {
   if(player.level().isClientSide())return InteractionResult.SUCCESS;
   if(!(player instanceof ServerPlayer sp)||!(player.level() instanceof ServerLevel w)||sp.isSpectator()||
       !(target instanceof Mob mob)||!target.isAlive()||target.isRemoved()||target.level()!=w||
-      player.getItemInHand(hand)!=empty||empty.isEmpty()||
+      player.getItemInHand(hand)!=empty||empty.isEmpty()||player.distanceToSqr(target)>64D||
       !allowedType(target.getType())||target.isPassenger()||target.isVehicle()||
       (mob instanceof TamableAnimal pet&&pet.isTame())||
       (target instanceof net.minecraft.world.Container c&&!c.isEmpty())||
@@ -151,6 +152,21 @@ public final class MobCellCaptureEvents {
    var result=MobCellItem.capture(e.getItemStack(),e.getEntity(),target,e.getHand());
    if(result!=InteractionResult.PASS){e.setCancellationResult(result);e.setCanceled(true);}
   }
+ }
+}
+''')
+add("mobchamber/MobChamberUpgrade.java",r'''package dev.obsidiannetwork.mobchamber;
+import java.util.function.Consumer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.TooltipDisplay;
+public final class MobChamberUpgrade extends Item {
+ private final boolean beheading;
+ public MobChamberUpgrade(Properties p,boolean beheading){super(p);this.beheading=beheading;}
+ @Override public void appendHoverText(ItemStack s,TooltipContext c,TooltipDisplay d,Consumer<Component> text,TooltipFlag flag){
+  text.accept(Component.literal(beheading?"10% chance for a matching mob head":"Applies Looting III to the simulated kill"));
+  text.accept(Component.literal("Max installed: 1 per Mob Chamber"));
+  text.accept(Component.literal("Compatible with all other Mob Chamber upgrades"));
  }
 }
 ''')
@@ -236,18 +252,7 @@ public final class MobChamberLoot {
 s=(J/"refinery/V179OreRefineryBlock.java").read_text("utf8")
 s=s.replace("package dev.obsidiannetwork.refinery;","package dev.obsidiannetwork.mobchamber;").replace("V179OreRefinery","MobChamber").replace("V179_ORE_REFINERY","V179_MOB_CHAMBER")
 s=s.replace("Ore Refinery","Network Mob Chamber")
-# Match the existing open method but no special sneaking modes.
-m=re.search(r"(?m)^[ \t]*if\s*\(\s*p\.isShiftKeyDown\(\)\s*\)\s*\{",s)
-if m:
- start=m.start();end=s.index("{",start)+1;depth=1
- while depth:
-  if s[end]=="{":depth+=1
-  elif s[end]=="}":depth-=1
-  end+=1
- # Only remove a self-contained shift branch; if else present keep its body.
- s=s[:start]+s[end:]
-# Existing template may use a different variable name; implement explicit
-# status/cycleRedstone on the new BE as well.
+# Existing refinery interaction and redstone mode controls are preserved.
 s=s.replace("::serverTick","::tick")
 anchor=" @Override public BlockEntity newBlockEntity"
 # The actual refinery method may use Nullable annotation; insert before final brace.
@@ -287,7 +292,7 @@ import net.neoforged.neoforge.transfer.item.*;
 import net.neoforged.neoforge.transfer.transaction.*;
 /** One logical batch: 27 output slots + XP reservoir + FE in a native root.
  * Retain blocked rolls across saves; never re-roll because an output is full. */
-public final class MobChamberBE extends BlockEntity implements Container {
+public final class MobChamberBE extends BlockEntity implements WorldlyContainer {
  public static final int OUTPUT=27,CELL=27,SPEED=28,LOOTING=29,BEHEADING=30,SLOTS=31;
  public static final int TANK_CAPACITY=64_000,ENERGY_CAPACITY=500_000,ENERGY_COST=4000,BASE_TICKS=200;
  private final ItemStack[] stacks=new ItemStack[SLOTS];
@@ -297,6 +302,14 @@ public final class MobChamberBE extends BlockEntity implements Container {
  private long nextAttempt=0;
  private MobChamberLoot.Batch pending;
  private String active="";
+ private ItemStack cachedCell=ItemStack.EMPTY;
+ private EntityTypeCache cachedType;
+ private record EntityTypeCache(net.minecraft.world.entity.EntityType<?> type,String id){}
+ private EntityTypeCache cellType(){
+  ItemStack current=stacks[CELL];
+  if(cachedType==null||cachedCell!=current){cachedCell=current;cachedType=new EntityTypeCache(MobCellItem.type(current),MobCellItem.id(current));}
+  return cachedType;
+ }
  // Bound the expensive loot-table evaluations globally across chambers,
  // not just individually. No world or entity-list scans.
  private static long budgetTick=Long.MIN_VALUE;
@@ -375,7 +388,7 @@ public final class MobChamberBE extends BlockEntity implements Container {
  }
  private int speed(){return accepts(SPEED,stacks[SPEED])?Math.min(64,stacks[SPEED].getCount()):0;}
  private void resetPlan(){pending=null;active="";progress=0;nextAttempt=0;setChanged();}
- public void wake(){nextAttempt=0;setChanged();}
+ public void wake(){nextAttempt=0;cachedType=null;setChanged();}
  private boolean outputHasRoom(){
   for(int i=0;i<OUTPUT;i++)if(stacks[i].isEmpty()||stacks[i].getCount()<stacks[i].getMaxStackSize())return true;
   return false;
@@ -383,10 +396,10 @@ public final class MobChamberBE extends BlockEntity implements Container {
  public static void tick(Level l,BlockPos p,BlockState state,MobChamberBE be){
   if(!(l instanceof ServerLevel w))return;
   long now=w.getGameTime();if(now<be.nextAttempt)return;
-  var type=MobCellItem.type(be.stacks[CELL]);
-  if(type==null){be.status=0;be.nextAttempt=now+20;return;}
-  String id=MobCellItem.id(be.stacks[CELL]);
-  if(!id.equals(be.active)){be.resetPlan();be.active=id;}
+  var cell=be.cellType();var type=cell.type();
+  if(type==null){if(!be.active.isEmpty()||be.pending!=null||be.progress!=0)be.resetPlan();be.status=0;be.nextAttempt=now+20;return;}
+  String id=cell.id();
+  if(!id.equals(be.active)){be.resetPlan();be.active=id;be.setChanged();}
   if(be.energy<ENERGY_COST){be.status=1;be.nextAttempt=now+10;return;}
   if(be.redstone!=0&&w.hasNeighborSignal(p)!=(be.redstone==1)){be.status=2;be.nextAttempt=now+10;return;}
   if(be.xp>=TANK_CAPACITY||!be.outputHasRoom()){be.status=3;be.nextAttempt=now+20;return;}
@@ -399,6 +412,7 @@ public final class MobChamberBE extends BlockEntity implements Container {
    try{be.pending=MobChamberLoot.roll(w,p,type,accepts(LOOTING,be.stacks[LOOTING]),accepts(BEHEADING,be.stacks[BEHEADING]));be.setChanged();}
    catch(RuntimeException failed){be.status=5;be.nextAttempt=now+200;return;}
   }
+  if(!MobCellItem.allowedType(type)){be.status=5;be.nextAttempt=now+200;return;}
   if(!be.commitPending()){be.status=3;be.nextAttempt=now+20;return;}
   be.progress=0;be.pending=null;be.nextAttempt=now+1;be.setChanged();
  }
@@ -452,7 +466,7 @@ public final class MobChamberBE extends BlockEntity implements Container {
    if(list.size()<=MobChamberLoot.MAX_BATCH+1&&earned>=0&&earned<=TANK_CAPACITY/LiquidExperience.MB_PER_XP)
     pending=new MobChamberLoot.Batch(List.copyOf(list),earned);
   }
-  nextAttempt=0;status=0;
+  nextAttempt=0;status=0;cachedType=null;cachedCell=ItemStack.EMPTY;
  }
  @Override public void preRemoveSideEffects(BlockPos p,BlockState state){
   if(level instanceof ServerLevel w)for(int i=0;i<SLOTS;i++)if(!stacks[i].isEmpty()){
@@ -477,12 +491,16 @@ public final class MobChamberBE extends BlockEntity implements Container {
   stacks[i]=s.copy();wake();
  }
  @Override public boolean canPlaceItem(int i,ItemStack s){return accepts(i,s);}
+ private static final int[] OUTPUT_SLOTS=java.util.stream.IntStream.range(0,OUTPUT).toArray();
+ @Override public int[] getSlotsForFace(net.minecraft.core.Direction side){return OUTPUT_SLOTS.clone();}
+ @Override public boolean canPlaceItemThroughFace(int i,ItemStack stack,net.minecraft.core.Direction side){return false;}
+ @Override public boolean canTakeItemThroughFace(int i,ItemStack stack,net.minecraft.core.Direction side){return i>=0&&i<OUTPUT;}
  @Override public boolean stillValid(Player p){
   return !isRemoved()&&level instanceof ServerLevel w&&w.getBlockEntity(worldPosition)==this&&!p.isSpectator()
    &&p.distanceToSqr(worldPosition.getX()+.5,worldPosition.getY()+.5,worldPosition.getZ()+.5)<=64
    &&V178Claims.mayModify(w,worldPosition,p.getUUID());
  }
- @Override public void clearContent(){Arrays.fill(stacks,ItemStack.EMPTY);resetPlan();wake();}
+ @Override public void clearContent(){Arrays.fill(stacks,ItemStack.EMPTY);cachedType=null;resetPlan();wake();}
 }
 ''')
 add("mobchamber/MobChamberCapabilities.java",r'''package dev.obsidiannetwork.mobchamber;
@@ -522,7 +540,7 @@ public final class MobChamberMenu extends AbstractContainerMenu {
    int index=i,x=i<27?8+18*(i%9):190+((i-27)%2)*40,y=i<27?82+18*(i/9):35+((i-27)/2)*37;
    addSlot(new Slot(c,i,x,y){
     @Override public boolean mayPlace(ItemStack s){return MobChamberBE.accepts(index,s);}
-    @Override public boolean mayPickup(Player p){return stillValid(p);}
+    @Override public boolean mayPickup(Player p){return MobChamberMenu.this.stillValid(p);}
     @Override public int getMaxStackSize(){return index<27||index==MobChamberBE.SPEED?64:1;}
     @Override public void setChanged(){super.setChanged();if(machine!=null)machine.wake();}
    });
