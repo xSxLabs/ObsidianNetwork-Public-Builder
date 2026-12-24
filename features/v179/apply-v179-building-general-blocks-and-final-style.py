@@ -15,19 +15,20 @@ def put(p,v):p.write_text(json.dumps(v,indent=2)+"\n","utf8")
 names=("network_time_controller","network_weather_controller")
 protected=list((T/"item").glob("network_building_wand*.png"))+[M/"item/network_building_wand.json"]
 for name,count in zip(names,(4,3)):
- protected += [T/"block"/(name+"_"+str(i)+".png") for i in range(count)]
+ protected += [T/"block"/(name+"_"+str(i)+".png") for i in range(count)]+[T/"block"/(name+"_trim.png")]
 hashes={p:hashlib.sha256(p.read_bytes()).digest() for p in protected}
 with Image.open(T/"block/ctrl_armor.png") as source:
  casing=source.convert("RGBA").resize((32,32),Image.Resampling.BOX)
 for name in names:
- for face in ("side","top","back","trim"):
+ for face in ("side","top","back"):
   casing.save(T/"block"/(name+"_"+face+".png"))
 for name in ("network_exchanger","network_copy_paster"):
  p=M/"item"/(name+".json");obj=json.loads(p.read_text("utf8"))
  before=json.dumps(obj["elements"],sort_keys=True)
- for hand,sign in (("righthand",1),("lefthand",-1)):
-  obj["display"]["firstperson_"+hand]={"rotation":[0,-18*sign,0],
-       "translation":[2.6*sign,-1.8,-1.0],"scale":[.68,.68,.68]}
+ for hand in ("righthand","lefthand"):
+  # Minecraft mirrors the transform for the left hand itself.
+  obj["display"]["firstperson_"+hand]={"rotation":[0,-18,0],
+       "translation":[2.6,-1.8,-1.0],"scale":[.68,.68,.68]}
  assert json.dumps(obj["elements"],sort_keys=True)==before
  put(p,obj)
 assert all(hashlib.sha256(p.read_bytes()).digest()==v for p,v in hashes.items())
@@ -56,6 +57,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 public final class V179BuildingStates {
  private static final Direction[] SIDES=Direction.values();
  private static final Set<String> GEOMETRY=Set.of("facing","horizontal_facing","axis","half","shape","type","rotation","face","attachment","hinge","part","north","east","south","west","up","down","layers","candles","pickles","eggs","flower_amount","segment_amount","vertical_direction","thickness","orientation","hanging","attached","inverted","open");
+ private static final Set<String> AUTO_CONNECTIONS=Set.of("north","east","south","west","up","down","shape");
  private static final Set<String> COUNTS=Set.of("layers","candles","pickles","eggs","flower_amount","segment_amount");
  private V179BuildingStates(){}
  public static boolean supported(Level w,BlockPos pos,BlockState s){
@@ -80,6 +82,23 @@ public final class V179BuildingStates {
   for(Property<?> prop:s.getProperties())if(prop instanceof IntegerProperty ip&&COUNTS.contains(ip.getName()))
    return Math.max(1,s.getValue(ip));
   return 1;
+ }
+ /** Neighbour-driven connections can legitimately change as a job builds its
+  * next cell. Undo still checks block identity and every non-connection state. */
+ public static boolean undoMatches(BlockState expected,BlockState actual){
+  if(expected==actual)return true;
+  if(expected.getBlock()!=actual.getBlock())return false;
+  Block b=expected.getBlock();
+  boolean connections=b instanceof net.minecraft.world.level.block.FenceBlock
+    ||b instanceof net.minecraft.world.level.block.WallBlock
+    ||b instanceof net.minecraft.world.level.block.IronBarsBlock
+    ||b instanceof net.minecraft.world.level.block.StairBlock;
+  for(Property<?> prop:expected.getProperties()){
+   if(connections&&AUTO_CONNECTIONS.contains(prop.getName()))continue;
+   if(prop==BlockStateProperties.CHEST_TYPE)continue;
+   if(!Objects.equals(expected.getValue(prop),actual.getValue(prop)))return false;
+  }
+  return true;
  }
  public static boolean secondary(BlockState s){
   return (s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)&&s.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)==DoubleBlockHalf.UPPER)
@@ -121,11 +140,13 @@ public final class V179BuildingStates {
    // Also check live NeoForge sided/unsided item capabilities. Bound the
    // exceptional work for huge or virtual inventories; never extract.
    var seen=Collections.newSetFromMap(new IdentityHashMap<Object,Boolean>());
+   int remaining=256;
    for(int side=-1;side<SIDES.length;side++){
     var handler=w.getCapability(Capabilities.Item.BLOCK,pos,side<0?null:SIDES[side]);
     if(handler==null||!seen.add(handler))continue;
     int size=handler.size();
-    if(size<0||size>256)return false;
+    if(size<0||size>remaining)return false;
+    remaining-=size;
     for(int slot=0;slot<size;slot++)if(handler.getAmountAsInt(slot)>0)return false;
    }
    return true;
@@ -206,11 +227,17 @@ assert s.count('V176BackpackCells.extract(j.world,updated,descriptor,amount).acc
 s=replace(s,'if(access.extract(k,resource,1,tx)==1)','if(access.extract(k,resource,amount,tx)==amount)')
 # Record the final actual primary state after the normal neighbor updates.
 s=replace(s,'try{if(apply(j,c)){j.moved++;j.done.add(c);}}','try{if(apply(j,c)){j.moved++;j.done.add(new Change(c.pos(),c.old(),j.world.getBlockState(c.pos()),c.face()));}}')
+s=replace(s,"  int budget=PER_TICK;\n  while(budget>0&&!JOBS.isEmpty()){","  int budget=PER_TICK;\n  long deadline=System.nanoTime()+1_300_000L;\n  while(budget>0&&!JOBS.isEmpty()&&System.nanoTime()<deadline){")
 a=s.index(" private static boolean apply(Job j,Change c){")
 s=s[:a]+r''' private static boolean apply(Job j,Change c){
   ServerLevel w=j.world;ServerPlayer p=j.player;BlockPos pos=c.pos();
-  if(!allowed(w,p,pos)||w.getBlockState(pos)!=c.old()||c.old()==c.replacement()){
-   j.failure="Target changed or protected.";return false;}
+  if(!allowed(w,p,pos)){j.failure="Target protected.";return false;}
+  BlockState live=w.getBlockState(pos);
+  if(live!=c.old()){
+   if(!j.undo||!V179BuildingStates.undoMatches(c.old(),live)){j.failure="Target changed.";return false;}
+   c=new Change(pos,live,c.replacement(),c.face());
+  }
+  if(c.old()==c.replacement())return false;
   boolean exchange=!c.old().isAir(),removing=c.replacement().isAir();
   if(removing&&(!j.undo||!exchange))return false;
   if((exchange&&V179BuildingStates.secondary(c.old()))||(!removing&&V179BuildingStates.secondary(c.replacement())))return false;
@@ -265,6 +292,8 @@ s=s[:a]+r''' private static boolean apply(Job j,Change c){
      edits++;
      if(!w.setBlock(cell.getKey(),cell.getValue(),3)){placed=false;break;}
     }
+    if(placed&&!removing&&newMate==null&&c.old().getBlock()!=c.replacement().getBlock())
+     c.replacement().getBlock().setPlacedBy(w,pos,c.replacement(),p,new ItemStack(required));
    }catch(RuntimeException ex){
     w.captureBlockSnapshots=false;
     var failed=List.copyOf(w.capturedBlockSnapshots);w.capturedBlockSnapshots.clear();
@@ -277,8 +306,11 @@ s=s[:a]+r''' private static boolean apply(Job j,Change c){
      if(w.getBlockState(cell.getKey())!=cell.getValue()||
         (!cell.getValue().isAir()&&!cell.getValue().canSurvive(w,cell.getKey()))){accepted=false;break;}
     }
-    if(accepted)for(var snapshot:snapshots)
-     if(!w.getBlockState(snapshot.getPos()).isAir()&&EventHooks.onBlockPlace(p,snapshot,c.face())){accepted=false;break;}
+    if(accepted)for(var snapshot:snapshots){
+     BlockPos at=snapshot.getPos();
+     if(!after.containsKey(at)||!allowed(w,p,at)||before.get(at)==after.get(at)){accepted=false;break;}
+     if(!w.getBlockState(at).isAir()&&EventHooks.onBlockPlace(p,snapshot,c.face())){accepted=false;break;}
+    }
     if(accepted)for(var cell:after.entrySet())if(w.getBlockState(cell.getKey())!=cell.getValue()){accepted=false;break;}
     if(accepted)accepted=material.getAsBoolean();
    }catch(RuntimeException ex){restore(w,snapshots);throw ex;}
