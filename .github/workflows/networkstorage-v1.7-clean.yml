@@ -1,3 +1,4 @@
+# Staged v18: digital Mob Chamber, direct Mob Cell capture, independent upgrades; explicit build pending.
 # User-approved v17 texture-only rebuild: exact reference bucket silhouette and XP-green liquid pixels.
 # User-approved v17 texture-only rebuild: labeled cell families, matching fluid tier hues, XP bucket icon.
 # User-approved v17: nine tiers of Fluid Cells, tank-first atomic network ports, Liquid Experience bucket and XP level display.
@@ -4754,6 +4755,8 @@ jobs:
               python3 features/v179/apply-v179-fluid-cells.py
               python3 -m py_compile features/v179/apply-v179-cell-labels-and-xp-bucket.py
               python3 features/v179/apply-v179-cell-labels-and-xp-bucket.py
+              python3 -m py_compile features/v179/apply-v179-mob-chamber.py
+              python3 features/v179/apply-v179-mob-chamber.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -4806,6 +4809,7 @@ jobs:
             grep -Fq 'V179_DRIVE_ONLY_CELLS_ADMISSION_NO_READ_ERASURE_PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
             grep -Fq 'V179_FLUID_CELL_REAL_DRIVE_MULTIFLUID_ROUNDTRIP_PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
             grep -Fq 'V179_FLUID_REAL_NETWORK_TANK_PRIORITY_NO_TANK_FULL_XP_CONSERVATION_PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
+            grep -Fq 'V179_MOB_CHAMBER_REAL_CAPTURE_LOOT_UPGRADES_ATOMIC_PORTS_AND_DROP_PASS' work/src/main/java/dev/obsidiannetwork/build103/V179RefineryGameTests.java
           fi
           grep -Fq 'REAL_50_DRIVE_MENU_SERVER_READ_STRESS_V1 PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
           grep -Fq 'REAL_TERMINAL_CRAFT_SLOT_NOOP_TRANSACTION_STRESS_V1 PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
@@ -4986,6 +4990,7 @@ jobs:
               grep -Fq 'V179_STANDALONE_CRAFTER_CONSERVATION_PASS' "$log"
               grep -Fq 'V179_PENDING_NONEMPTY_TAG_SMELTING_PASS' "$log"
               grep -Fq 'V179_REAL_REFINERY_ATOMIC_FE_BLOCKED_RESUME_PASS' "$log"
+              grep -Fq 'V179_MOB_CHAMBER_REAL_CAPTURE_LOOT_UPGRADES_ATOMIC_PORTS_AND_DROP_PASS' "$log"
               grep -Fq 'V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS' "$log"
             done
           fi
@@ -5173,14 +5178,15 @@ jobs:
 
           mkdir -p dist
           if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
-            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.9-v17.jar
-            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
-            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
-            python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
-            python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
-            python3 tests/verify_v179_experience_jar.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
-            python3 tests/verify_v179_fluid_cells_jar.py dist/xSxLabs-Network-Storage-1.7.9-v17.jar
-            python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v17.jar
+            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.9-v18.jar
+            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
+            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
+            python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
+            python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
+            python3 tests/verify_v179_experience_jar.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
+            python3 tests/verify_v179_fluid_cells_jar.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
+            python3 tests/verify_v179_mob_chamber_jar.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
+            python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v18.jar
           elif [ "$GITHUB_REF_NAME" = "1.7.8" ]; then
             cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v25.jar
             python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.8-v25.jar
@@ -5508,7 +5514,7 @@ jobs:
         if: github.ref != 'refs/heads/v1.7.6' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '_EXPLICIT_BUILD_')
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref == 'refs/heads/1.7.9' && 'xsxlabs-network-storage-1.7.9-v17' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
+          name: ${{ github.ref == 'refs/heads/1.7.9' && 'xsxlabs-network-storage-1.7.9-v18' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
