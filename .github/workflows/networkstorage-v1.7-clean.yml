@@ -1,3 +1,4 @@
+# v16 retry Build 2026: use Minecraft 26.1 ContainerInput API for safe XP cell insertion.
 # v16: supersede rejected Build 2025; remove destructive Drive read cleanup; enforce cell-only slots and real rejection regression.
 # v16 texture correction and XP physical slot materialization regression; user requested retain v16.
 # v16 retry after Build 2023 filename regression: fast hand mining for Mining Builder and Experience Terminal.
