@@ -253,6 +253,8 @@ public final class MobChamberLoot {
 s=(J/"refinery/V179OreRefineryBlock.java").read_text("utf8")
 s=s.replace("package dev.obsidiannetwork.refinery;","package dev.obsidiannetwork.mobchamber;").replace("V179OreRefinery","MobChamber").replace("V179_ORE_REFINERY","V179_MOB_CHAMBER")
 s=s.replace("Ore Refinery","Network Mob Chamber").replace("block.obsidiannetwork.ore_refinery","block.obsidiannetwork.network_mob_chamber")
+s=s.replace('be.isFurnace()?"block.obsidiannetwork.electric_furnace":"block.obsidiannetwork.network_mob_chamber"','"block.obsidiannetwork.network_mob_chamber"')
+assert "isFurnace()" not in s, "Mob Chamber must not inherit furnace UI logic"
 # Existing refinery interaction and redstone mode controls are preserved.
 s=s.replace("::serverTick","::tick")
 anchor=" @Override public BlockEntity newBlockEntity"
