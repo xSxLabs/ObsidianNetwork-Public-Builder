@@ -117,5 +117,5 @@ put(M/"liquid_experience_bucket.json",model)
 # verifier, but remove its green rectangle; the final model never references it.
 Image.new("RGBA",(16,16)).save(T/"liquid_experience_bucket_liquid.png")
 assert all(hashlib.sha256(p.read_bytes()).digest()==v for p,v in before.items())
-assert bucket.getpixel((0,0))[3]==0 and bucket.getpixel((6,10))==reference["D"]
+assert bucket.getpixel((0,0))[3]==0 and bucket.getpixel((5,10))==reference["D"]
 print("V179_V17_CELL_TIER_COLORS_ITEMS_FLUID_TOOLS_LABELS_XP_BUCKET_VISUAL_ONLY_PASS")
