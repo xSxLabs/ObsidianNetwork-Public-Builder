@@ -26,7 +26,7 @@ def replace_method(s,signature,body):
 # All new cells use the already tested, non-destructive specialized physical slot
 # path. Do NOT make them subclasses of StorageCellItem or index them as items.
 def broaden(s):
- pattern=r"((?:this\.)?[\w.]+(?:\([^;\n]*?\))?\.getItem\(\)) instanceof "+re.escape(X)
+ pattern=r"((?:\w+(?:\([^()\n]*\))?\.)+getItem\(\)) instanceof "+re.escape(X)
  s,n=re.subn(pattern,lambda m:"("+m.group(1)+" instanceof "+X+" || "+m.group(1)+" instanceof "+F+")",s)
  assert n>=3,("special cell admission",n)
  s=s.replace(X+".valid(",F+".validSpecial(")
@@ -212,6 +212,7 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.*;
 /** One native root transaction for each complete transfer. A failed transfer
  * rolls back both fluid endpoints and physical cell stacks. No background ticker. */
+@net.neoforged.fml.common.EventBusSubscriber(modid="obsidiannetwork")
 public final class FluidCellNetwork {
  private FluidCellNetwork(){}
  private record Slot(StorageDriveBlockEntity drive,int slot){}
@@ -220,6 +221,8 @@ public final class FluidCellNetwork {
   final IdentityHashMap<NetworkRuntime,List<Slot>> networks=new IdentityHashMap<>();
  }
  private static final Map<ServerLevel,Cache> CACHE=new WeakHashMap<>();
+ @net.neoforged.bus.api.SubscribeEvent public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent e){CACHE.clear();}
+ @net.neoforged.bus.api.SubscribeEvent public static void unload(net.neoforged.neoforge.event.level.LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel w)CACHE.remove(w);}
  private static List<Slot> slots(ServerLevel world,NetworkRuntime rt){
   if(rt==null||!rt.powered())return List.of();
   Cache c=CACHE.computeIfAbsent(world,k->new Cache());long tick=world.getGameTime();
@@ -362,7 +365,7 @@ public final class FluidCellNetwork {
 # Replace only the legacy tank-only port work, retaining configuration, GUI,
 # redstone/enable and speed/stack upgrade cadence. Do not scan unloaded chunks.
 def ports(s):
- return replace_method(s,r"private void run\(\)\s*\{",r'''{
+ s=replace_method(s,r"private void run\(\)\s*\{",r'''{
       if(!(this.level instanceof net.minecraft.server.level.ServerLevel world)||world.getGameTime()<xsxFluidRetry)return;
       var preferred=this.getBlockState().getValue(dev.obsidiannetwork.block.FluidPortBlock.NETWORK_FACING);
       net.minecraft.core.Direction networkFace=null;
@@ -392,7 +395,10 @@ def ports(s):
          }catch(RuntimeException failed){xsxFluidRetry=world.getGameTime()+100;return;}
       }
       xsxFluidRetry=world.getGameTime()+20;
-   }''').replace("   private void run()", "   private long xsxFluidRetry;\n   private void run()",1)
+   }''')
+ s,n=re.subn(r"(?m)^([ \t]*)private void run\(\)",r"\1private long xsxFluidRetry;\n\1private void run()",s,count=1)
+ assert n==1,"fluid retry field"
+ return s
 edit("blockentity/FluidPortBlockEntity.java",ports)
 # Shared c:experience tag, canonical fluid render, bucket sprite and distinct
 # cyan/blue cell bodies while preserving the original tier geometry and label.
@@ -476,6 +482,56 @@ s=one(s,a,a+r'''
                            throw new IllegalStateException("Fluid Cell mixed fluid payload lost");
                         System.out.println("V179_FLUID_CELL_REAL_DRIVE_MULTIFLUID_ROUNDTRIP_PASS");
                      }
+''')
+a='if(attached!=50)throw new IllegalStateException("Expected 50 real drives, got "+attached);'
+s=one(s,a,a+r'''
+                  {
+                     var drive17=(dev.obsidiannetwork.blockentity.StorageDriveBlockEntity)level.getBlockEntity(h.absolutePos(new BlockPos(2,2,1)));
+                     var backing17=dev.obsidiannetwork.menu.DriveMenu.xsxCellTerminalBacking(drive17);
+                     var restore17=backing17.removeItemNoUpdate(15);
+                     backing17.setItem(15,new net.minecraft.world.item.ItemStack(dev.obsidiannetwork.ObsidianNetwork.V179_FLUID_CELL_1K.get()));
+                     rt.energy().load(rt.energy().capacity());rt.tick();
+                     if(!rt.powered())throw new IllegalStateException("Fluid test runtime not powered");
+                     var water17=net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER);
+                     var xp17=net.neoforged.neoforge.transfer.fluid.FluidResource.of(dev.obsidiannetwork.fluidcell.LiquidExperience.SOURCE.get());
+                     var src17=new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1,10000){};
+                     var dst17=new net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler(1,10000){};
+                     var tank17=new dev.obsidiannetwork.blockentity.NetworkTankBlockEntity(drive17.getBlockPos(),dev.obsidiannetwork.ObsidianNetwork.NETWORK_TANK_64K.get().defaultBlockState());
+                     try(var tx=net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()){
+                        if(src17.insert(water17,2000,tx)!=2000||tank17.tank().insert(water17,63500,tx)!=63500)throw new IllegalStateException("fluid fixture");
+                        tx.commit();
+                     }
+                     if(!dev.obsidiannetwork.fluidcell.FluidCellNetwork.transfer(level,rt,java.util.List.of(tank17),src17,true,1000,f->true))
+                        throw new IllegalStateException("tank first transfer failed");
+                     if(tank17.tank().getAmountAsLong(0)!=64000||src17.getAmountAsLong(0)!=1000||
+                        dev.obsidiannetwork.fluidcell.FluidCellItem.read(backing17.getItem(15),level.registryAccess()).getOrDefault(water17,0)!=500)
+                        throw new IllegalStateException("tank priority or overflow conservation failed");
+                     if(!dev.obsidiannetwork.fluidcell.FluidCellNetwork.transfer(level,rt,java.util.List.of(),src17,true,1000,f->true)||
+                        src17.getAmountAsLong(0)!=500)
+                        throw new IllegalStateException("no-tank partial import conservation failed");
+                     if(dev.obsidiannetwork.fluidcell.FluidCellNetwork.transfer(level,rt,java.util.List.of(),src17,true,1000,f->true)||
+                        src17.getAmountAsLong(0)!=500)
+                        throw new IllegalStateException("full cell drained source");
+                     if(!dev.obsidiannetwork.fluidcell.FluidCellNetwork.transfer(level,rt,java.util.List.of(),dst17,false,1000,f->true)||
+                        dst17.getAmountAsLong(0)!=1000||!dev.obsidiannetwork.fluidcell.FluidCellItem.read(backing17.getItem(15),level.registryAccess()).isEmpty())
+                        throw new IllegalStateException("no-tank export conservation failed");
+                     backing17.removeItemNoUpdate(15);
+                     backing17.setItem(15,new net.minecraft.world.item.ItemStack(dev.obsidiannetwork.ObsidianNetwork.V179_EXPERIENCE_CELL.get()));
+                     try(var tx=net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()){
+                        if(src17.extract(water17,500,tx)!=500||src17.insert(xp17,1010,tx)!=1010)throw new IllegalStateException("XP fluid fixture");
+                        tx.commit();
+                     }
+                     if(!dev.obsidiannetwork.fluidcell.FluidCellNetwork.transfer(level,rt,java.util.List.of(tank17),src17,true,1010,f->true)||
+                        src17.getAmountAsLong(0)!=10||dev.obsidiannetwork.experience.ExperienceCellItem.points(backing17.getItem(15))!=50)
+                        throw new IllegalStateException("XP conversion must keep remainder and use XP cell");
+                     try(var tx=net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()){dst17.extract(water17,1000,tx);tx.commit();}
+                     if(!dev.obsidiannetwork.fluidcell.FluidCellNetwork.transfer(level,rt,java.util.List.of(),dst17,false,1000,f->true)||
+                        dst17.getAmountAsLong(0)!=1000||!dst17.getResource(0).equals(xp17)||dev.obsidiannetwork.experience.ExperienceCellItem.points(backing17.getItem(15))!=0)
+                        throw new IllegalStateException("XP export conservation failed");
+                     backing17.removeItemNoUpdate(15);backing17.setItem(15,restore17);
+                     if(drive17.occupiedSlots()!=16)throw new IllegalStateException("fluid fixture did not restore drive");
+                     System.out.println("V179_FLUID_REAL_NETWORK_TANK_PRIORITY_NO_TANK_FULL_XP_CONSERVATION_PASS");
+                  }
 ''')
 p.write_text(s,"utf8")
 print("V179_FLUID_CELLS_NINE_TIERS_NATIVE_XP_BUCKET_TANK_FIRST_ATOMIC_PORTS_PASS")
