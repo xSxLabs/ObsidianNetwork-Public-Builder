@@ -150,9 +150,9 @@ def menu(s):
  # Insert before the method's @Override, if present.
  start=s.rfind("@Override",0,m.start())
  if start<0 or s[start+9:m.start()].strip():start=m.start()
- s=s[:start]+f'''public void clicked(int slotId,int button,net.minecraft.world.inventory.ClickType type,Player player) {{
+ s=s[:start]+f'''@Override public void clicked(int slotId,int button,net.minecraft.world.inventory.ContainerInput type,Player player) {{
       if (player instanceof net.minecraft.server.level.ServerPlayer sp&&slotId>=0&&slotId<CELL_SLOTS
-          &&type==net.minecraft.world.inventory.ClickType.PICKUP
+          &&type==net.minecraft.world.inventory.ContainerInput.PICKUP
           &&this.getCarried().getItem() instanceof {XP}) {{
          ItemStack offered=this.getCarried();
          if ((button==0||button==1)&&{XP}.valid(offered)&&stillValid(sp)
