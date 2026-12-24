@@ -27,7 +27,7 @@ edit("ObsidianNetwork.java",lambda s:one(s,
    public static final DeferredItem<BlockItem> V179_EXPERIENCE_TERMINAL_ITEM =
      ITEMS.registerSimpleBlockItem("experience_terminal",V179_EXPERIENCE_TERMINAL);
    public static final DeferredItem<dev.obsidiannetwork.experience.ExperienceCellItem> V179_EXPERIENCE_CELL =
-     ITEMS.registerItem("experience_cell",dev.obsidiannetwork.experience.ExperienceCellItem::new,p->p.stacksTo(1));
+     ITEMS.registerItem("experience_cell",p->new dev.obsidiannetwork.experience.ExperienceCellItem(p.stacksTo(1)));
    public static final DeferredBlock<dev.obsidiannetwork.refinery.V179OreRefineryBlock> V179_ORE_REFINERY ='''))
 edit("ObsidianNetwork.java",lambda s:one(s,"            output.accept((ItemLike)V179_ORE_REFINERY_ITEM.get());",
 """            output.accept((ItemLike)V179_ORE_REFINERY_ITEM.get());
@@ -71,9 +71,14 @@ def drive(s):
       if (this.cellInventory.copyToList().get({slot}).getItem() instanceof {XP}
           &&this.drive.cell({slot})==null&&this.equipmentCells[{slot}]==null) return;
 '''+s[m.end():]
+ # Native mutation callback invalidates every open Drive GUI snapshot, including
+ # the case of a player retrieving a cell in the same tick as an XP transfer.
+ s=inject(s,r"protected void onContentsChanged\s*\(\s*int\s+\w+\s*,\s*ItemStack\s+\w+\s*\)\s*\{","\n         xsxExperienceRevision++;")
  # Read lightweight inventory shells; no materialization of unrelated cells.
  m=re.search(r"public int occupiedSlots\s*\(\s*\)\s*\{",s);assert m
  s=s[:m.start()]+'''
+   private long xsxExperienceRevision;
+   public long xsxExperienceRevision(){return xsxExperienceRevision;}
    public java.util.List<ItemStack> xsxExperienceShells() {
       return this.cellInventory.copyToList();
    }
@@ -88,6 +93,8 @@ def menu(s):
  pattern=r"(!\(\s*(\w+)\.getItem\(\)\s+instanceof\s+(?:dev\.obsidiannetwork\.item\.)?StorageCellItem\s*\)\s*&&\s*!\(\s*\2\.getItem\(\)\s+instanceof\s+(?:dev\.obsidiannetwork\.item\.)?EquipmentCellItem\s*\))"
  s,n=re.subn(pattern,lambda m:m.group(1)+" && !("+m.group(2)+".getItem() instanceof "+XP+")",s)
  assert n>=1,("drive shift check",n)
+ s=one(s,"private long cachedTick = Long.MIN_VALUE;","private long cachedTick = Long.MIN_VALUE;\n      private long xsxSeenExperienceRevision=Long.MIN_VALUE;")
+ s=one(s,"if (cachedTick != tick) {","if (cachedTick != tick || xsxSeenExperienceRevision != this.be.xsxExperienceRevision()) {\n            xsxSeenExperienceRevision=this.be.xsxExperienceRevision();")
  return s
 edit("menu/DriveMenu.java",menu)
 # Direct hand insertion uses the normal Drive GUI fallback for a new cell;
@@ -186,7 +193,7 @@ public final class ExperienceTerminalBlock extends Block {
  private static final MapCodec<ExperienceTerminalBlock> CODEC=simpleCodec(ExperienceTerminalBlock::new);
  public static final EnumProperty<Direction> FACING=BlockStateProperties.HORIZONTAL_FACING;
  public ExperienceTerminalBlock(Properties p){super(p);registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH));}
- @Override protected MapCodec<? extends Block> codec(){return CODEC;}
+ @Override public MapCodec<ExperienceTerminalBlock> codec(){return CODEC;}
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING);}
  @Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite());}
  @Override public BlockState rotate(BlockState s,Rotation r){return s.setValue(FACING,r.rotate(s.getValue(FACING)));}
@@ -417,4 +424,26 @@ for loc in ("en_us","de_de"):
  v["item.obsidiannetwork.experience_cell"]="Experience Cell"
  v["block.obsidiannetwork.experience_terminal"]="Network Experience Terminal";put(p,v)
 assert "getTicker(" not in (J/"experience/ExperienceTerminalBlock.java").read_text()
+# Execute pure Java math regression (no game boot, no mock XP state).
+import tempfile,subprocess
+with tempfile.TemporaryDirectory() as tmp:
+ test=Path(tmp)/"ExperienceMathCheck.java"
+ test.write_text(r'''import dev.obsidiannetwork.experience.ExperienceMath;
+public class ExperienceMathCheck {
+ public static void main(String[] args){
+  if(ExperienceMath.pointsAt(1_000_000)!=ExperienceMath.CELL_CAPACITY)throw new AssertionError("capacity");
+  int[] levels={0,1,16,17,30,31,32,100,1000,21863,999999,1000000};
+  for(int level:levels){
+   long xp=ExperienceMath.pointsAt(level);
+   if(ExperienceMath.levelAt(xp)!=level)throw new AssertionError("roundtrip "+level);
+   if(level>0&&ExperienceMath.levelAt(xp-1)!=level-1)throw new AssertionError("boundary "+level);
+  }
+  if(ExperienceMath.pointsAt(30)!=1395||ExperienceMath.transfer(100,70,10)!=10
+    ||ExperienceMath.transfer(Long.MAX_VALUE,100,0)!=0
+    ||ExperienceMath.transfer(Long.MAX_VALUE,50,Long.MAX_VALUE)!=50)throw new AssertionError("transfer");
+  System.out.println("EXPERIENCE_MATH_64BIT_CONSERVATION_PASS");
+ }
+}''',"utf8")
+ subprocess.run(["javac","-d",tmp,str(J/"experience/ExperienceMath.java"),str(test)],check=True)
+ subprocess.run(["java","-cp",tmp,"ExperienceMathCheck"],check=True)
 print("V179_EXPERIENCE_CELL_PHYSICAL_DRIVE_XP_ONLY_NATIVE_TERMINAL_PASS")
