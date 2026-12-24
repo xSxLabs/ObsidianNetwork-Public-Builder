@@ -17,13 +17,25 @@ def inject(s,pattern,body):
 def put(p,v):
  p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(v,indent=2)+"\n","utf8")
 def read(p):return json.loads(p.read_text("utf8"))
+# Final hardness override after the historical Mining Builder overlays/tests.
+# Preserve blast resistance, inventory removal hooks and all existing loot.
+def fast_builder(s):
+ pattern=r'(BLOCKS\.registerBlock\("mining_builder",[^;]*?\.strength\()4\.0F(,12\.0F\))'
+ out,n=re.subn(pattern,r'\g<1>0.1F\2',s,count=1)
+ assert n==1,("MINING_BUILDER_HARDNESS_ANCHOR",n)
+ return out
+edit("ObsidianNetwork.java",fast_builder)
+# Mining Builder already has a self-drop table; verify that rather than
+# replacing any machine-content or inventory drop behavior.
+loot=read(D/"loot_table/blocks/mining_builder.json")
+assert any(e.get("name")=="obsidiannetwork:mining_builder" for p in loot["pools"] for e in p["entries"])
 # Add separate item/block/menu IDs. All saved XP is on the actual cell stack,
 # never in a terminal BE, item storage index, cache or global saved-data file.
 edit("ObsidianNetwork.java",lambda s:one(s,
 "   public static final DeferredBlock<dev.obsidiannetwork.refinery.V179OreRefineryBlock> V179_ORE_REFINERY =",
 '''   public static final DeferredBlock<dev.obsidiannetwork.experience.ExperienceTerminalBlock> V179_EXPERIENCE_TERMINAL =
      BLOCKS.registerBlock("experience_terminal",dev.obsidiannetwork.experience.ExperienceTerminalBlock::new,
-       p->p.mapColor(MapColor.METAL).strength(4.0F,12.0F).requiresCorrectToolForDrops().noOcclusion());
+       p->p.mapColor(MapColor.METAL).strength(0.1F,12.0F).noOcclusion());
    public static final DeferredItem<BlockItem> V179_EXPERIENCE_TERMINAL_ITEM =
      ITEMS.registerSimpleBlockItem("experience_terminal",V179_EXPERIENCE_TERMINAL);
    public static final DeferredItem<dev.obsidiannetwork.experience.ExperienceCellItem> V179_EXPERIENCE_CELL =
