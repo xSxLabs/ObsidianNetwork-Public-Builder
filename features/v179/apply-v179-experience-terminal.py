@@ -75,12 +75,24 @@ def drive(s):
  m=re.search(r"public boolean insertCell\s*\(\s*ItemStack\s+(\w+)\s*\)\s*\{",s);assert m
  st=m.group(1)
  s=s[:m.end()]+f"\n      if ({st}.getItem() instanceof {XP}) {{ for(int i=0;i<StorageDriveRuntime.SLOTS;i++) if(insertCellAt(i,{st})) return true; return false; }}"+s[m.end():]
- # Materialization previously treated all slots without a StorageCellStore
- # as empty and erased the actual XP item. Preserve its physical stack on
- # every read, serialization, extraction and drop; it has no item runtime.
+ # Read/materialize is allowed to update a serialized cell payload, never
+ # discard a physical stack just because its runtime store is absent.
+ # Remove the old destructive assignment for ALL item types (not XP only).
+ # Admission remains restricted by native isValid, insertCellAt and GUI slots.
  m=re.search(r"private void materializeSlot\s*\(\s*int\s+(\w+)\s*\)\s*\{",s);assert m
  slot=m.group(1)
- s=s[:m.end()]+f"\n         if (this.stacks.get({slot}).getItem() instanceof {XP}) return; // V179_XP_PHYSICAL_SLOT_PRESERVED"+s[m.end():]
+ depth=1;end=m.end()
+ while depth:
+  assert end<len(s),"unclosed materializeSlot"
+  if s[end]=="{":depth+=1
+  elif s[end]=="}":depth-=1
+  end+=1
+ body=s[m.end():end-1]
+ erase=r"this\.stacks\.set\(\s*"+re.escape(slot)+r"\s*,\s*(?:net\.minecraft\.world\.item\.)?ItemStack\.EMPTY\s*\)\s*;"
+ body,n=re.subn(erase,"// No runtime store: retain the physical item. V179_DRIVE_READ_NEVER_ERASES",body)
+ assert n==1,("legacy destructive materialization assignment",n)
+ assert "ItemStack.EMPTY" not in body, "materialization must not clear physical slots"
+ s=s[:m.end()]+body+s[end-1:]
  # Existing runtime rebuild ignores all non-item and non-equipment cell stacks.
  # Slot reconciliation of a new XP stack must leave the item runtime empty.
  m=re.search(r"private void reconcileRuntimeSlot\s*\(\s*int\s+(\w+)\s*\)\s*\{",s);assert m
@@ -540,6 +552,20 @@ s=one(s,anchor,r'''
                   {
                      var oldCell=backing.removeItemNoUpdate(15);
                      if(oldCell.isEmpty()||first.occupiedSlots()!=15)throw new IllegalStateException("XP fixture original cell missing");
+                     var rejected=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND);
+                     var bad=net.neoforged.neoforge.transfer.item.ItemResource.of(rejected);
+                     if(backing.canPlaceItem(15,rejected)||first.cellInventory().isValid(15,bad)||
+                        first.insertCellAt(15,rejected)||first.insertCell(rejected))
+                        throw new IllegalStateException("Drive accepted a non-cell item");
+                     backing.setItem(15,rejected);
+                     try(var tx=net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()){
+                        if(first.cellInventory().insert(15,bad,1,tx)!=0)
+                           throw new IllegalStateException("Drive automation accepted a non-cell");
+                        tx.commit();
+                     }
+                     if(!backing.getItem(15).isEmpty()||first.occupiedSlots()!=15||rejected.getCount()!=1)
+                        throw new IllegalStateException("Non-cell rejection changed the physical inventory");
+                     System.out.println("V179_DRIVE_ONLY_CELLS_ADMISSION_NO_READ_ERASURE_PASS");
                      var xpCell=dev.obsidiannetwork.experience.ExperienceCellItem.withPoints(
                          new net.minecraft.world.item.ItemStack(dev.obsidiannetwork.ObsidianNetwork.V179_EXPERIENCE_CELL.get()),1234567L);
                      backing.setItem(15,xpCell);
