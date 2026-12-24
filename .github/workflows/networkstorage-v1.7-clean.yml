@@ -1,3 +1,4 @@
+# v16 texture correction and XP physical slot materialization regression; user requested retain v16.
 # v16 retry after Build 2023 filename regression: fast hand mining for Mining Builder and Experience Terminal.
 # User-approved v16: dedicated Experience Terminal and 1,000,000-level XP-only physical Drive cells.
 # User-approved v15 rebuild: final controller casing, first-person phone view and shared state-only building gadgets with inventory safeguards.
@@ -4791,6 +4792,9 @@ jobs:
           grep -Fq 'XSXLABS_REAL_NINE_INGREDIENT_SHIFT_CRAFT_V1' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
           grep -Fq 'DRIVE_GUI_ALL_16_REAL_CELLS_GAMETEST_V1 PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
           grep -Fq 'DRIVE_GUI_LOWER_EIGHT_CELL_ROUNDTRIP_V1 PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
+          if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
+            grep -Fq 'V179_EXPERIENCE_REAL_DRIVE_GUI_MATERIALIZE_SAVE_TRANSFER_EJECT_PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
+          fi
           grep -Fq 'REAL_50_DRIVE_MENU_SERVER_READ_STRESS_V1 PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
           grep -Fq 'REAL_TERMINAL_CRAFT_SLOT_NOOP_TRANSACTION_STRESS_V1 PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
           grep -Fq 'REAL_CRAFTING_TERMINAL_QUICKMOVE_50DRIVE_BURST_V1 PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
@@ -4911,6 +4915,9 @@ jobs:
           grep -Fq 'V173_PRINTER_FAIL_CLOSED_GATES_GAME_TEST PASS' /tmp/build103-postpatch-gametest.log
           grep -Fq 'DRIVE_GUI_ALL_16_REAL_CELLS_GAMETEST_V1 PASS' /tmp/build103-postpatch-gametest.log
           grep -Fq 'DRIVE_GUI_LOWER_EIGHT_CELL_ROUNDTRIP_V1 PASS' /tmp/build103-postpatch-gametest.log
+          if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
+            grep -Fq 'V179_EXPERIENCE_REAL_DRIVE_GUI_MATERIALIZE_SAVE_TRANSFER_EJECT_PASS' /tmp/build103-postpatch-gametest.log
+          fi
           grep -Fq 'REAL_50_DRIVE_MENU_SERVER_READ_STRESS_V1 PASS' /tmp/build103-postpatch-gametest.log
           grep -Fq 'REAL_TERMINAL_CRAFT_SLOT_NOOP_TRANSACTION_STRESS_V1 PASS' /tmp/build103-postpatch-gametest.log
           grep -Fq 'REAL_CRAFTING_TERMINAL_QUICKMOVE_50DRIVE_BURST_V1 PASS' /tmp/build103-postpatch-gametest.log
@@ -4973,6 +4980,9 @@ jobs:
           fi
           grep -Fq 'DRIVE_GUI_ALL_16_REAL_CELLS_GAMETEST_V1 PASS' /tmp/build103-curios-installed-gametest.log
           grep -Fq 'DRIVE_GUI_LOWER_EIGHT_CELL_ROUNDTRIP_V1 PASS' /tmp/build103-curios-installed-gametest.log
+          if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
+            grep -Fq 'V179_EXPERIENCE_REAL_DRIVE_GUI_MATERIALIZE_SAVE_TRANSFER_EJECT_PASS' /tmp/build103-curios-installed-gametest.log
+          fi
           grep -Fq 'REAL_50_DRIVE_MENU_SERVER_READ_STRESS_V1 PASS' /tmp/build103-curios-installed-gametest.log
           grep -Fq 'NETWORK_ELYTRA_AND_LIVE_STORAGE_50_DRIVE_GAMETEST_V1 PASS' /tmp/build103-postpatch-gametest.log
           grep -Fq 'POWER_ARMOR_REAL_ROUNDTRIP_V69 PASS tier=MK1' /tmp/build103-postpatch-gametest.log
