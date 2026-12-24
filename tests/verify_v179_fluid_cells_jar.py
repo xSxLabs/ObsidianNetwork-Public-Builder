@@ -47,8 +47,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert toolmodel["textures"]=={"layer0":"obsidiannetwork:item/equipment_cell_64k"}
  bucket=image("liquid_experience_bucket")
  assert bucket.size==(16,16) and bucket.getpixel((0,0))[3]==0
- assert bucket.getpixel((6,10))==(203,211,213,255)
- assert bucket.getpixel((4,5))==(154,228,57,255)
+ import hashlib
+ assert hashlib.sha256(bucket.tobytes()).hexdigest()=="ae07a9527cf6304b709052bad95985422e32c898f7811b1d756e87cb80a8c15c"
  assert json.loads(z.read(a+"models/item/liquid_experience_bucket.json"))["textures"]=={"layer0":"obsidiannetwork:item/liquid_experience_bucket"}
  assert image("liquid_experience_bucket_liquid").getbbox() is None
  print("V179_V17_FINAL_CELL_LABELS_TIER_COLORS_TOOL_NO_OVERLAY_BUCKET_PASS")
