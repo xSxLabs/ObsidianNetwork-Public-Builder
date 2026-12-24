@@ -251,7 +251,7 @@ public final class MobChamberLoot {
 # Reuse the already compiled directional entity block/open menu API.
 s=(J/"refinery/V179OreRefineryBlock.java").read_text("utf8")
 s=s.replace("package dev.obsidiannetwork.refinery;","package dev.obsidiannetwork.mobchamber;").replace("V179OreRefinery","MobChamber").replace("V179_ORE_REFINERY","V179_MOB_CHAMBER")
-s=s.replace("Ore Refinery","Network Mob Chamber")
+s=s.replace("Ore Refinery","Network Mob Chamber").replace("block.obsidiannetwork.ore_refinery","block.obsidiannetwork.network_mob_chamber")
 # Existing refinery interaction and redstone mode controls are preserved.
 s=s.replace("::serverTick","::tick")
 anchor=" @Override public BlockEntity newBlockEntity"
@@ -697,4 +697,110 @@ for loc in ("en_us","de_de"):
  "item.obsidiannetwork.mob_chamber_beheading_upgrade":"Mob Chamber Beheading Upgrade"
  });put(p,v)
 assert all(base["textures"][face]==read(A/"models/block/network_time_controller_0.json")["textures"][face] for face in ("south","east","west","up","down","trim"))
+# Test the compiled native BE, menus/ports and actual loaded loot table.
+# Reuse the existing loaded-world refinery test environment (no new fixture).
+p=J/"build103/V179RefineryGameTests.java";s=p.read_text("utf8")
+anchor="   var w=(ServerLevel)h.getLevel();"
+assert s.count(anchor)==1
+s=s.replace(anchor,anchor+r'''
+   {
+    // Real Mob Cell capture via the actual server item interaction. Use a
+    // dedicated CI FakePlayer, never a logged-in player or a shared actor.
+    var p18=h.absolutePos(new BlockPos(3,1,3));
+    var player18=net.neoforged.neoforge.common.util.FakePlayerFactory.get(w,
+       new com.mojang.authlib.GameProfile(java.util.UUID.fromString("b384db82-555a-49e3-abce-c887af51cd23"),"xSxMobTest"));
+    player18.setPos(p18.getX()+.5,p18.getY()+.5,p18.getZ()+.5);
+    player18.setShiftKeyDown(true);
+    var cow18=net.minecraft.world.entity.EntityType.COW.create(w,net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+    if(cow18==null)throw new IllegalStateException("capture fixture");
+    cow18.setPos(p18.getX()+.5,p18.getY()+.5,p18.getZ()+.5);
+    player18.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(ObsidianNetwork.V179_MOB_CELL.get()));
+    var hand18=player18.getMainHandItem();
+    var result18=dev.obsidiannetwork.mobchamber.MobCellItem.capture(hand18,player18,cow18,net.minecraft.world.InteractionHand.MAIN_HAND);
+    var filled18=player18.getMainHandItem().copy();
+    if(result18!=net.minecraft.world.InteractionResult.SUCCESS||!cow18.isRemoved()||
+       filled18.getMaxStackSize()!=1||dev.obsidiannetwork.mobchamber.MobCellItem.type(filled18)!=net.minecraft.world.entity.EntityType.COW)
+     throw new IllegalStateException("real capture did not convert exactly one cell");
+    player18.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+    player18.setShiftKeyDown(false);
+    w.setBlock(p18,ObsidianNetwork.V179_MOB_CHAMBER.get().defaultBlockState(),3);
+    if(!(w.getBlockEntity(p18) instanceof dev.obsidiannetwork.mobchamber.MobChamberBE chamber18))
+     throw new IllegalStateException("mob chamber block entity missing");
+    var speed18=new ItemStack(ObsidianNetwork.SPEED_UPGRADE.get(),64);
+    var looting18=new ItemStack(ObsidianNetwork.V179_MOB_CHAMBER_LOOTING.get());
+    var head18=new ItemStack(ObsidianNetwork.V179_MOB_CHAMBER_BEHEADING.get());
+    chamber18.setItem(27,filled18);chamber18.setItem(28,speed18);
+    chamber18.setItem(29,looting18);chamber18.setItem(30,head18);
+    if(chamber18.getContainerSize()!=31||chamber18.items().size()!=27||chamber18.fluids().size()!=1||
+       !ItemStack.matches(chamber18.getItem(29),looting18)||!ItemStack.matches(chamber18.getItem(30),head18))
+     throw new IllegalStateException("independent mob upgrades / output shape");
+    if(!dev.obsidiannetwork.mobchamber.MobChamberLoot.head(net.minecraft.world.entity.EntityType.ZOMBIE).is(Items.ZOMBIE_HEAD))
+     throw new IllegalStateException("beheading mapping");
+    var itemPort18=w.getCapability(Capabilities.Item.BLOCK,p18,net.minecraft.core.Direction.NORTH);
+    var fluidPort18=w.getCapability(Capabilities.Fluid.BLOCK,p18,net.minecraft.core.Direction.NORTH);
+    var fe18=w.getCapability(Capabilities.Energy.BLOCK,p18,net.minecraft.core.Direction.NORTH);
+    if(itemPort18==null||fluidPort18==null||fe18==null)throw new IllegalStateException("mob chamber automation capability missing");
+    try(var tx=Transaction.openRoot()){
+     if(fe18.insert(8000,tx)!=8000||
+        itemPort18.insert(ItemResource.of(new ItemStack(Items.DIAMOND)),1,tx)!=0)
+      throw new IllegalStateException("FE/input-only policy");
+     tx.commit();
+    }
+    // Four accelerated ticks = one cow simulation. Native loot table yields
+    // raw beef and actual mob experience. No spawned entity is needed.
+    var state18=w.getBlockState(p18);
+    for(int k=0;k<4;k++)dev.obsidiannetwork.mobchamber.MobChamberBE.tick(w,p18,state18,chamber18);
+    if(chamber18.energyStored()!=4000||chamber18.xpStored()<=0||
+       !ItemStack.matches(chamber18.getItem(27),filled18)||
+       !ItemStack.matches(chamber18.getItem(28),speed18)||
+       !ItemStack.matches(chamber18.getItem(29),looting18)||!ItemStack.matches(chamber18.getItem(30),head18))
+     throw new IllegalStateException("simulation energy/XP/upgrade conservation");
+    int beef18=0;
+    for(int k=0;k<27;k++)if(chamber18.getItem(k).is(Items.BEEF))beef18+=chamber18.getItem(k).getCount();
+    if(beef18<=0)throw new IllegalStateException("real cow loot table not evaluated");
+    int beforeXp18=chamber18.xpStored();
+    var resource18=net.neoforged.neoforge.transfer.fluid.FluidResource.of(dev.obsidiannetwork.fluidcell.LiquidExperience.SOURCE.get());
+    try(var tx=Transaction.openRoot()){
+     if(fluidPort18.extract(resource18,beforeXp18,tx)!=beforeXp18)throw new IllegalStateException("native XP extraction rejected");
+    }
+    if(chamber18.xpStored()!=beforeXp18)throw new IllegalStateException("XP rollback failed");
+    try(var tx=Transaction.openRoot()){
+     if(fluidPort18.extract(resource18,beforeXp18,tx)!=beforeXp18||
+        itemPort18.extract(ItemResource.of(new ItemStack(Items.BEEF)),beef18,tx)!=beef18)
+      throw new IllegalStateException("native item/fluid extraction failed");
+     tx.commit();
+    }
+    if(chamber18.xpStored()!=0)throw new IllegalStateException("XP extraction lost conservation");
+    // Native transaction rollback with full loot slots; pending batch is not
+    // rerolled and FE/XP remain unchanged. Use CI-only reflection to construct
+    // the otherwise unreachable full-inventory fixture.
+    try{
+     var f=chamber18.getClass().getDeclaredField("stacks");f.setAccessible(true);
+     var slots18=(ItemStack[])f.get(chamber18);
+     for(int k=0;k<27;k++)slots18[k]=new ItemStack(Items.COBBLESTONE,64);
+     slots18[26]=new ItemStack(Items.BEEF,63);
+     var pendingField=chamber18.getClass().getDeclaredField("pending");pendingField.setAccessible(true);
+     var batch18=new dev.obsidiannetwork.mobchamber.MobChamberLoot.Batch(java.util.List.of(new ItemStack(Items.BEEF,2)),3);
+     pendingField.set(chamber18,batch18);
+     var commit=chamber18.getClass().getDeclaredMethod("commitPending");commit.setAccessible(true);
+     if((Boolean)commit.invoke(chamber18)||slots18[26].getCount()!=63||chamber18.energyStored()!=4000||chamber18.xpStored()!=0||pendingField.get(chamber18)!=batch18)
+      throw new IllegalStateException("blocked batch lost items or spent energy");
+     slots18[25]=ItemStack.EMPTY;
+     if(!(Boolean)commit.invoke(chamber18)||slots18[26].getCount()!=64||!slots18[25].is(Items.BEEF)||slots18[25].getCount()!=1||
+        chamber18.energyStored()!=0||chamber18.xpStored()!=60)
+      throw new IllegalStateException("blocked batch failed exact resume");
+     chamber18.saveWithoutMetadata(w.registryAccess());
+     // The actual block drop is tested with its loaded loot table, not a
+     // hand-written expected NBT tag. Verify portable fluid and FE fields.
+     var drops=net.minecraft.world.level.block.Block.getDrops(state18,w,p18,chamber18,null,new ItemStack(Items.IRON_PICKAXE));
+     var dropped=drops.stream().filter(stack->stack.is(ObsidianNetwork.V179_MOB_CHAMBER_ITEM.get())).findFirst().orElseThrow();
+     var data18=dropped.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+     if(data18==null||data18.copyTag().getIntOr("xsx_chamber_xp",-1)!=60)
+      throw new IllegalStateException("mob chamber dropped block lost liquid XP");
+     chamber18.clearContent();
+    }catch(ReflectiveOperationException ex){throw new IllegalStateException("mob chamber CI fixture",ex);}
+    System.out.println("V179_MOB_CHAMBER_REAL_CAPTURE_LOOT_UPGRADES_ATOMIC_PORTS_AND_DROP_PASS");
+   }
+''',1)
+p.write_text(s,"utf8")
 print("V179_V18_MOB_CHAMBER_NATIVE_LOOT_27_SLOT_XP_TANK_SEPARATE_UPGRADES_CONTROLLER_STYLE_PASS")
