@@ -59,6 +59,7 @@ import net.minecraft.world.item.component.*;
 /** Stores ONLY a type ID. No equipment, inventory, passengers, UUID or entity NBT. */
 public final class MobCellItem extends Item {
  private static final String KEY="xsx_mob_type";
+ private static final net.minecraft.tags.TagKey<EntityType<?>> BLACKLIST=net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE,Identifier.parse("obsidiannetwork:mob_chamber_blacklist"));
  public MobCellItem(Properties p){super(p);}
  public static String id(ItemStack s){
   if(!s.is(ObsidianNetwork.V179_MOB_CELL.get()))return "";
@@ -67,7 +68,7 @@ public final class MobCellItem extends Item {
  }
  public static boolean allowedType(EntityType<?> type){
   return type!=null&&type!=EntityType.PLAYER&&type!=EntityType.ENDER_DRAGON&&type!=EntityType.WITHER&&type.getDefaultLootTable().isPresent()
-   &&!type.builtInRegistryHolder().is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE,Identifier.parse("obsidiannetwork:mob_chamber_blacklist")));
+   &&!type.builtInRegistryHolder().is(BLACKLIST);
  }
  public static EntityType<?> type(ItemStack s){
   if(!s.is(ObsidianNetwork.V179_MOB_CELL.get())||s.getCount()!=1)return null;
@@ -141,13 +142,13 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 @EventBusSubscriber(modid="obsidiannetwork")
 public final class MobCellCaptureEvents {
  private MobCellCaptureEvents(){}
- @SubscribeEvent public static void interact(PlayerInteractEvent.EntityInteract e){
+ @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST) public static void interact(PlayerInteractEvent.EntityInteract e){
   if(e.getTarget() instanceof LivingEntity target&&e.getItemStack().getItem() instanceof MobCellItem){
    var result=MobCellItem.capture(e.getItemStack(),e.getEntity(),target,e.getHand());
    if(result!=InteractionResult.PASS){e.setCancellationResult(result);e.setCanceled(true);}
   }
  }
- @SubscribeEvent public static void specific(PlayerInteractEvent.EntityInteractSpecific e){
+ @SubscribeEvent(priority=net.neoforged.bus.api.EventPriority.LOWEST) public static void specific(PlayerInteractEvent.EntityInteractSpecific e){
   if(e.getTarget() instanceof LivingEntity target&&e.getItemStack().getItem() instanceof MobCellItem){
    var result=MobCellItem.capture(e.getItemStack(),e.getEntity(),target,e.getHand());
    if(result!=InteractionResult.PASS){e.setCancellationResult(result);e.setCanceled(true);}
@@ -798,6 +799,7 @@ s=s.replace(anchor,anchor+r'''
      if(data18==null||data18.copyTag().getIntOr("xsx_chamber_xp",-1)!=60)
       throw new IllegalStateException("mob chamber dropped block lost liquid XP");
      chamber18.clearContent();
+     w.setBlock(p18,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),3);
     }catch(ReflectiveOperationException ex){throw new IllegalStateException("mob chamber CI fixture",ex);}
     System.out.println("V179_MOB_CHAMBER_REAL_CAPTURE_LOOT_UPGRADES_ATOMIC_PORTS_AND_DROP_PASS");
    }
