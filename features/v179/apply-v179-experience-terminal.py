@@ -69,12 +69,18 @@ def drive(s):
             tx.commit();
          }}
          this.setChanged();
-         return true;
+         return ItemStack.matches({stack},this.cellStack({slot}));
       }}
 '''+s[m.end():]
  m=re.search(r"public boolean insertCell\s*\(\s*ItemStack\s+(\w+)\s*\)\s*\{",s);assert m
  st=m.group(1)
  s=s[:m.end()]+f"\n      if ({st}.getItem() instanceof {XP}) {{ for(int i=0;i<StorageDriveRuntime.SLOTS;i++) if(insertCellAt(i,{st})) return true; return false; }}"+s[m.end():]
+ # Materialization previously treated all slots without a StorageCellStore
+ # as empty and erased the actual XP item. Preserve its physical stack on
+ # every read, serialization, extraction and drop; it has no item runtime.
+ m=re.search(r"private void materializeSlot\s*\(\s*int\s+(\w+)\s*\)\s*\{",s);assert m
+ slot=m.group(1)
+ s=s[:m.end()]+f"\n         if (this.stacks.get({slot}).getItem() instanceof {XP}) return; // V179_XP_PHYSICAL_SLOT_PRESERVED"+s[m.end():]
  # Existing runtime rebuild ignores all non-item and non-equipment cell stacks.
  # Slot reconciliation of a new XP stack must leave the item runtime empty.
  m=re.search(r"private void reconcileRuntimeSlot\s*\(\s*int\s+(\w+)\s*\)\s*\{",s);assert m
@@ -105,6 +111,49 @@ def menu(s):
  pattern=r"(!\(\s*(\w+)\.getItem\(\)\s+instanceof\s+(?:dev\.obsidiannetwork\.item\.)?StorageCellItem\s*\)\s*&&\s*!\(\s*\2\.getItem\(\)\s+instanceof\s+(?:dev\.obsidiannetwork\.item\.)?EquipmentCellItem\s*\))"
  s,n=re.subn(pattern,lambda m:m.group(1)+" && !("+m.group(2)+".getItem() instanceof "+XP+")",s)
  assert n>=1,("drive shift check",n)
+ # Use the native insertion result before consuming the source on XP shift
+ # clicks. Never rely on the legacy void Container.setItem for that transfer.
+ m=re.search(r"public ItemStack quickMoveStack\s*\(\s*Player\s+(\w+)\s*,\s*int\s+(\w+)\s*\)\s*\{",s);assert m
+ player,index=m.groups()
+ s=s[:m.end()]+f'''
+      if ({player} instanceof net.minecraft.server.level.ServerPlayer sp&&{index}>=CELL_SLOTS&&{index}<this.slots.size()) {{
+         var source=this.slots.get({index});
+         ItemStack offered=source.getItem();
+         if (offered.getItem() instanceof {XP}) {{
+            if (!{XP}.valid(offered)||!stillValid(sp)||
+                !(sp.level().getBlockEntity(this.pos) instanceof StorageDriveBlockEntity live)||
+                !dev.obsidiannetwork.claims.V178Claims.mayModify((net.minecraft.server.level.ServerLevel)sp.level(),this.pos,sp.getUUID())) return ItemStack.EMPTY;
+            ItemStack exact=offered.copy();
+            if (!live.insertCell(exact)) return ItemStack.EMPTY;
+            source.set(ItemStack.EMPTY);
+            source.setChanged();
+            this.broadcastChanges();
+            return exact;
+         }}
+      }}
+'''+s[m.end():]
+ # For a normal cursor insertion, commit only when the native slot accepts
+ # the exact cell. Ordinary item-cell behavior is left unchanged.
+ m=re.search(r"public ItemStack quickMoveStack\s*\(",s);assert m
+ # Insert before the method's @Override, if present.
+ start=s.rfind("@Override",0,m.start())
+ if start<0 or s[start+9:m.start()].strip():start=m.start()
+ s=s[:start]+f'''public void clicked(int slotId,int button,net.minecraft.world.inventory.ClickType type,Player player) {{
+      if (player instanceof net.minecraft.server.level.ServerPlayer sp&&slotId>=0&&slotId<CELL_SLOTS
+          &&type==net.minecraft.world.inventory.ClickType.PICKUP
+          &&this.getCarried().getItem() instanceof {XP}) {{
+         ItemStack offered=this.getCarried();
+         if ((button==0||button==1)&&{XP}.valid(offered)&&stillValid(sp)
+             &&sp.level().getBlockEntity(this.pos) instanceof StorageDriveBlockEntity live
+             &&dev.obsidiannetwork.claims.V178Claims.mayModify((net.minecraft.server.level.ServerLevel)sp.level(),this.pos,sp.getUUID())
+             &&live.insertCellAt(slotId,offered.copy())) this.setCarried(ItemStack.EMPTY);
+         this.broadcastChanges();
+         return;
+      }}
+      super.clicked(slotId,button,type,player);
+   }}
+
+   '''+s[start:]
  s=one(s,"private long cachedTick = Long.MIN_VALUE;","private long cachedTick = Long.MIN_VALUE;\n      private long xsxSeenExperienceRevision=Long.MIN_VALUE;")
  s=one(s,"if (cachedTick != tick) {","if (cachedTick != tick || xsxSeenExperienceRevision != this.be.xsxExperienceRevision()) {\n            xsxSeenExperienceRevision=this.be.xsxExperienceRevision();")
  return s
@@ -404,6 +453,17 @@ for y in range(im.height):
   if a and s>.22 and v>.20:
    rr,gg,bb=colorsys.hsv_to_rgb(.29,min(1,s*.90+.12),v)
    im.putpixel((x,y),(round(rr*255),round(gg*255),round(bb*255),a))
+# Existing 64px Cell design, with a compact 5x7 bitmap EXP label.
+assert im.size==(64,64),im.size
+glyphs={
+ "E":("11111","10000","10000","11110","10000","10000","11111"),
+ "X":("10001","10001","01010","00100","01010","10001","10001"),
+ "P":("11110","10001","10001","11110","10000","10000","10000")}
+d=ImageDraw.Draw(im)
+for i,char in enumerate("EXP"):
+ for y,row in enumerate(glyphs[char]):
+  for x,bit in enumerate(row):
+   if bit=="1":d.point((23+i*6+x,11+y),fill=(18,51,23,255))
 im.save(A/"textures/item/experience_cell.png")
 put(A/"models/item/experience_cell.json",{"parent":"minecraft:item/generated","textures":{"layer0":"obsidiannetwork:item/experience_cell"}})
 put(A/"items/experience_cell.json",{"model":{"type":"minecraft:model","model":"obsidiannetwork:item/experience_cell"}})
@@ -416,8 +476,17 @@ im=Image.open(source).convert("RGBA");d=ImageDraw.Draw(im)
 w,h=im.size
 def xy(a,b,c,e):return (round(w*a/32),round(h*b/32),round(w*c/32),round(h*e/32))
 d.rectangle(xy(6,6,25,25),fill="#10251c",outline="#567c4e")
-d.ellipse(xy(11,8,20,17),fill="#8be344",outline="#cbff92")
-d.rectangle(xy(10,21,22,23),fill="#4b9e38")
+# Pixel-art Bottle o' Enchanting: cork, glass neck, pale glass shoulders,
+# luminous green/gold liquid and glint. The chassis and screen frame stay.
+assert im.size==(32,32),im.size
+d.rectangle((13,7,18,9),fill="#a87538",outline="#e4bf78")
+d.rectangle((13,10,18,11),fill="#a8dcca")
+d.polygon([(13,11),(18,11),(18,13),(22,16),(23,19),(21,23),(19,24),(12,24),(9,21),(9,17),(13,13)],fill="#38615a",outline="#b7ede6")
+d.polygon([(11,17),(21,17),(22,19),(20,22),(18,23),(13,23),(11,21)],fill="#85c93c")
+d.line((12,18,20,18),fill="#e0ee74",width=1)
+d.point((13,15),fill="#ecfff0");d.line((11,17,11,20),fill="#dcfff3")
+d.point((17,20),fill="#f2f7ad");d.point((19,21),fill="#cfed56")
+d.point((21,12),fill="#b68deb");d.point((22,11),fill="#ddbbff")
 im.save(A/"textures/block/experience_terminal_front.png")
 for k in keys:model["textures"][k]="obsidiannetwork:block/experience_terminal_front"
 put(A/"models/block/experience_terminal.json",model)
@@ -426,7 +495,12 @@ for v in variants["variants"].values():
  assert isinstance(v,dict)
  v["model"]="obsidiannetwork:block/experience_terminal"
 put(A/"blockstates/experience_terminal.json",variants)
-put(A/"items/experience_terminal.json",{"model":{"type":"minecraft:model","model":"obsidiannetwork:block/experience_terminal"}})
+# Reuse the existing Cell Terminal's display transforms. Direct block model
+# lacked GUI orientation and presented the back of the terminal in inventory.
+item_model=read(A/"models/item/cell_terminal.json")
+item_model["parent"]="obsidiannetwork:block/experience_terminal"
+put(A/"models/item/experience_terminal.json",item_model)
+put(A/"items/experience_terminal.json",{"model":{"type":"minecraft:model","model":"obsidiannetwork:item/experience_terminal"}})
 put(D/"loot_table/blocks/experience_terminal.json",{"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"obsidiannetwork:experience_terminal"}]}]})
 put(D/"recipe/experience_cell.json",{"type":"minecraft:crafting_shaped","pattern":["EGE","RDR","EGE"],"key":{"E":"minecraft:emerald","G":"minecraft:glowstone_dust","R":"minecraft:redstone_block","D":"minecraft:diamond_block"},"result":{"id":"obsidiannetwork:experience_cell","count":1}})
 put(D/"recipe/experience_terminal.json",{"type":"minecraft:crafting_shaped","pattern":["IRI","GEG","ICI"],"key":{"I":"minecraft:iron_ingot","R":"minecraft:redstone","G":"minecraft:glass_pane","E":"minecraft:emerald","C":"minecraft:comparator"},"result":{"id":"obsidiannetwork:experience_terminal","count":1}})
@@ -458,4 +532,49 @@ public class ExperienceMathCheck {
 }''',"utf8")
  subprocess.run(["javac","-d",tmp,str(J/"experience/ExperienceMath.java"),str(test)],check=True)
  subprocess.run(["java","-cp",tmp,"ExperienceMathCheck"],check=True)
+# Exercise the actual 16-slot DriveMenu backing Container in the existing
+# live, attached 50-drive GameTest. Restore the original Cell afterwards.
+p=J/"build103/Build103GameTests.java";s=p.read_text("utf8")
+anchor='System.out.println("DRIVE_GUI_LOWER_EIGHT_CELL_ROUNDTRIP_V1 PASS");'
+s=one(s,anchor,r'''
+                  {
+                     var oldCell=backing.removeItemNoUpdate(15);
+                     if(oldCell.isEmpty()||first.occupiedSlots()!=15)throw new IllegalStateException("XP fixture original cell missing");
+                     var xpCell=dev.obsidiannetwork.experience.ExperienceCellItem.withPoints(
+                         new net.minecraft.world.item.ItemStack(dev.obsidiannetwork.ObsidianNetwork.V179_EXPERIENCE_CELL.get()),1234567L);
+                     backing.setItem(15,xpCell);
+                     if(first.occupiedSlots()!=16||first.drive().cell(15)!=null||
+                         !net.minecraft.world.item.ItemStack.matches(backing.getItem(15),xpCell))
+                        throw new IllegalStateException("Experience Cell disappeared during actual Drive GUI insertion");
+                     for(int i=0;i<32;i++){
+                        if(!net.minecraft.world.item.ItemStack.matches(first.cellStack(15),xpCell)||
+                           first.cellInventory().getAmountAsLong(15)!=1)
+                           throw new IllegalStateException("Experience Cell materialization destroyed physical stack");
+                     }
+                     first.saveWithoutMetadata(level.registryAccess());
+                     if(!net.minecraft.world.item.ItemStack.matches(backing.getItem(15),xpCell))
+                        throw new IllegalStateException("Experience Cell lost during Drive serialization");
+                     var updated=dev.obsidiannetwork.experience.ExperienceCellItem.withPoints(xpCell,1234667L);
+                     try(var tx=net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()){
+                        var inv=first.cellInventory();
+                        if(inv.extract(15,net.neoforged.neoforge.transfer.item.ItemResource.of(xpCell),1,tx)!=1||
+                           inv.insert(15,net.neoforged.neoforge.transfer.item.ItemResource.of(updated),1,tx)!=1)
+                           throw new IllegalStateException("Experience Cell native transfer rejected");
+                        tx.commit();
+                     }
+                     if(!net.minecraft.world.item.ItemStack.matches(backing.getItem(15),updated))
+                        throw new IllegalStateException("Experience Cell XP or same-tick GUI revision lost");
+                     var extracted=backing.removeItemNoUpdate(15);
+                     if(!net.minecraft.world.item.ItemStack.matches(extracted,updated)||!backing.getItem(15).isEmpty())
+                        throw new IllegalStateException("Experience Cell removal lost or duplicated contents");
+                     backing.setItem(15,extracted);
+                     if(!net.minecraft.world.item.ItemStack.matches(first.ejectLastCell(),updated))
+                        throw new IllegalStateException("Experience Cell direct ejection lost contents");
+                     backing.setItem(15,oldCell);
+                     if(first.occupiedSlots()!=16||!net.minecraft.world.item.ItemStack.matches(backing.getItem(15),oldCell))
+                        throw new IllegalStateException("XP test did not restore original storage cell");
+                     System.out.println("V179_EXPERIENCE_REAL_DRIVE_GUI_MATERIALIZE_SAVE_TRANSFER_EJECT_PASS");
+                  }
+                  '''+anchor)
+p.write_text(s,"utf8")
 print("V179_EXPERIENCE_CELL_PHYSICAL_DRIVE_XP_ONLY_NATIVE_TERMINAL_PASS")
