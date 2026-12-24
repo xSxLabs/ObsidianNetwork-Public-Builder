@@ -68,32 +68,47 @@ model=read(M/"equipment_cell_64k.json")
 assert "layer1" in model["textures"],model
 model["textures"]={"layer0":"obsidiannetwork:item/equipment_cell_64k"}
 put(M/"equipment_cell_64k.json",model)
-# A single 16x16 vanilla-style pixel-art sprite. Green liquid ONLY in
-# the open mouth, opaque metal body below and transparent outer silhouette.
-# No full-square overlay obscures the metal rim, handle or tapered bottom.
+# Exact 16x16 pixel grid recovered from the user's lossless bucket reference.
+# Keep the silhouette and all neutral metal pixels. Only the eight reddish
+# palette entries are recolored to the existing Liquid Experience hue.
 rows=(
  "................",
- "................",
- "...oooooo.......",
- "..omhhhhmoooo...",
- ".omhggggghmmo...",
- ".mhgGLgGgghmo...",
- ".omhhggghhmmo...",
- "..omhmmmhmmo....",
- "..odshhhhsdo....",
- "..odshhhhsdo....",
- "...oshhhhsdo....",
- "...oshhhsdo.....",
- "....oshsdo......",
- "....ooooo.......",
- "................",
+ ".....000000.....",
+ "...0012223300...",
+ "..014567755410..",
+ "..046886787640..",
+ "..009476674900..",
+ "..0A39999BC120..",
+ "..0AAAA332C120..",
+ "..0AADA3321130..",
+ "..03ADA3329130..",
+ "..01ADA3321120..",
+ "...0AAA332120...",
+ "...03AA322120...",
+ "....03A32120....",
+ ".....000000.....",
  "................",
 )
-palette={".":(0,0,0,0),"o":(54,57,60,255),"m":(120,128,133,255),"h":(203,211,213,255),"s":(153,161,165,255),"d":(91,99,104,255),"g":(88,184,43,255),"G":(154,228,57,255),"L":(214,255,139,255)}
+reference={
+ ".":(0,0,0,0),"0":(78,78,78,255),"1":(132,132,132,255),
+ "2":(163,163,163,255),"3":(179,179,179,255),"4":(133,46,35,255),
+ "5":(144,48,35,255),"6":(173,51,37,255),"7":(153,49,36,255),
+ "8":(197,55,38,255),"9":(74,38,34,255),"A":(221,221,221,255),
+ "B":(150,49,36,255),"C":(122,44,35,255),"D":(255,255,255,255),
+}
+red=set("456789BC")
+# Match the bright green of the registered XP fluid, preserving relative
+# brightness of the reference liquid (including its dark drip and edges).
+palette=dict(reference)
+for c in red:
+ palette[c]=tuple(round(v*reference[c][0]/197) for v in (114,208,56))+(255,)
 bucket=Image.new("RGBA",(16,16))
 assert len(rows)==16 and all(len(row)==16 for row in rows)
 for y,row in enumerate(rows):
- for x,c in enumerate(row):bucket.putpixel((x,y),palette[c])
+ for x,c in enumerate(row):
+  bucket.putpixel((x,y),palette[c])
+  if c not in red:assert bucket.getpixel((x,y))==reference[c]
+assert hashlib.sha256(bucket.tobytes()).hexdigest()=="ae07a9527cf6304b709052bad95985422e32c898f7811b1d756e87cb80a8c15c"
 bucket.save(T/"liquid_experience_bucket.png")
 model=read(M/"liquid_experience_bucket.json")
 model["textures"]={"layer0":"obsidiannetwork:item/liquid_experience_bucket"}
@@ -102,5 +117,5 @@ put(M/"liquid_experience_bucket.json",model)
 # verifier, but remove its green rectangle; the final model never references it.
 Image.new("RGBA",(16,16)).save(T/"liquid_experience_bucket_liquid.png")
 assert all(hashlib.sha256(p.read_bytes()).digest()==v for p,v in before.items())
-assert bucket.getpixel((0,0))[3]==0 and bucket.getpixel((6,10))==palette["h"]
+assert bucket.getpixel((0,0))[3]==0 and bucket.getpixel((6,10))==reference["D"]
 print("V179_V17_CELL_TIER_COLORS_ITEMS_FLUID_TOOLS_LABELS_XP_BUCKET_VISUAL_ONLY_PASS")
