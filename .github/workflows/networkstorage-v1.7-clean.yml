@@ -1,3 +1,4 @@
+# User-approved v19: uranium harvest, bacon, horse armor deconstruction, vanilla HUD hunger overflow.
 # v18 retry after 2032: check Mob Chamber slot admission in its compiled anonymous Slot class.
 # v18 retry after 2031: remove inherited furnace menu title branch from Mob Chamber.
 # User-approved v18 build: digital Mob Chamber, Mob Cells and separate simultaneous Looting III / Beheading upgrades.
@@ -4760,6 +4761,8 @@ jobs:
               python3 features/v179/apply-v179-cell-labels-and-xp-bucket.py
               python3 -m py_compile features/v179/apply-v179-mob-chamber.py
               python3 features/v179/apply-v179-mob-chamber.py
+              python3 -m py_compile features/v179/apply-v179-v19-food-hunger-harvest.py
+              python3 features/v179/apply-v179-v19-food-hunger-harvest.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -4994,6 +4997,7 @@ jobs:
               grep -Fq 'V179_PENDING_NONEMPTY_TAG_SMELTING_PASS' "$log"
               grep -Fq 'V179_REAL_REFINERY_ATOMIC_FE_BLOCKED_RESUME_PASS' "$log"
               grep -Fq 'V179_MOB_CHAMBER_REAL_CAPTURE_LOOT_UPGRADES_ATOMIC_PORTS_AND_DROP_PASS' "$log"
+              grep -Fq 'V179_V19_REAL_HARVEST_HUNGER_HORSE_ARMOR_PASS' "$log"
               grep -Fq 'V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS' "$log"
             done
           fi
@@ -5181,15 +5185,36 @@ jobs:
 
           mkdir -p dist
           if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
-            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.9-v18.jar
-            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
-            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
-            python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
-            python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
-            python3 tests/verify_v179_experience_jar.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
-            python3 tests/verify_v179_fluid_cells_jar.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
-            python3 tests/verify_v179_mob_chamber_jar.py dist/xSxLabs-Network-Storage-1.7.9-v18.jar
-            python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v18.jar
+            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.9-v19.jar
+            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.9-v19.jar
+            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v19.jar
+            python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v19.jar
+            python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v19.jar
+            python3 tests/verify_v179_experience_jar.py dist/xSxLabs-Network-Storage-1.7.9-v19.jar
+            python3 tests/verify_v179_fluid_cells_jar.py dist/xSxLabs-Network-Storage-1.7.9-v19.jar
+            python3 tests/verify_v179_mob_chamber_jar.py dist/xSxLabs-Network-Storage-1.7.9-v19.jar
+            python3 - <<'PY_V179_V19'
+          import json,zipfile
+          with zipfile.ZipFile('dist/xSxLabs-Network-Storage-1.7.9-v19.jar') as z:
+           a='assets/obsidiannetwork/';d='data/obsidiannetwork/recipe/';j='dev/obsidiannetwork/'
+           def read(p):return json.loads(z.read(p))
+           for ident in ('bacon','raw_bacon'):
+            for path in ('items/'+ident+'.json','models/item/'+ident+'.json','textures/item/'+ident+'.png'):
+             assert a+path in z.namelist(),path
+            assert 'item.obsidiannetwork.'+ident in read(a+'lang/en_us.json')
+           assert read(d+'raw_bacon.json')['result']=={'id':'obsidiannetwork:raw_bacon','count':4}
+           for kind in ('smelting','smoking','campfire_cooking'):
+            assert read(d+'bacon_'+kind+'.json')['result']=='obsidiannetwork:bacon'
+           mix=read('obsidiannetwork.mixins.json')
+           assert 'V179HungerOverflowMixin' in mix['mixins'] and 'V179HungerHudMixin' in mix['client']
+           for cls in ('mixin/V179HungerOverflowMixin','mixin/V179HungerHudMixin','food/V179HungerConfig'):
+            assert j+cls+'.class' in z.namelist(),cls
+           assert b'xsxHorseArmorPlan' in z.read(j+'menu/DeconstructionTerminalMenu.class')
+           for tag in ('mineable/pickaxe','needs_iron_tool'):
+            assert {'obsidiannetwork:uranium_ore','obsidiannetwork:deepslate_uranium_ore'}<=set(read('data/minecraft/tags/block/'+tag+'.json')['values'])
+          print('V179_V19_FINAL_JAR_HUNGER_BACON_HARVEST_HORSE_ARMOR_PASS')
+          PY_V179_V19
+            python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v19.jar
           elif [ "$GITHUB_REF_NAME" = "1.7.8" ]; then
             cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v25.jar
             python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.8-v25.jar
@@ -5517,7 +5542,7 @@ jobs:
         if: github.ref != 'refs/heads/v1.7.6' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '_EXPLICIT_BUILD_')
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref == 'refs/heads/1.7.9' && 'xsxlabs-network-storage-1.7.9-v18' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
+          name: ${{ github.ref == 'refs/heads/1.7.9' && 'xsxlabs-network-storage-1.7.9-v19' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
