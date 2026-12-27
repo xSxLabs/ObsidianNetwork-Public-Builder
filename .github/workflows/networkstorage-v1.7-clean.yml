@@ -1,3 +1,4 @@
+# v20 retry 2038: final controller JAR verifier now checks native actions without OP.
 # v20 supersedes 2037: non-OP weather/time controls, permission audit and bounded Nether Timber canopy.
 # v20 retry after 2036: correct GameTest injection anchor indentation.
 # v20 user-approved: normal storage meter, copper and leather deconstructor rules, unrestricted mob types, diamond blocks and 30% heads.
