@@ -216,3 +216,44 @@ s=s[:pos]+r'''
 '''+s[pos:]
 p.write_text(s,"utf8")
 print("V179_V19_URANIUM_BACON_HORSE_ARMOR_HUNGER_OVERFLOW_SOURCE_PASS")
+
+# Real loaded world test uses the existing isolated mob-chamber FakePlayer.
+p=J/"build103/V179RefineryGameTests.java";s=p.read_text("utf8")
+anchor="    player18.setShiftKeyDown(true);"
+s=replace(s,anchor,r'''
+    // v19 native food, harvest and explicit recycling checks.
+    var hunger19=player18.getFoodData();
+    hunger19.setFoodLevel(16);hunger19.setSaturation(0);
+    hunger19.eat(8,0.8F);
+    if(hunger19.getFoodLevel()!=24)throw new IllegalStateException("v19 food overflow lost");
+    hunger19.setSaturation(0);hunger19.addExhaustion(5);
+    hunger19.tick(player18);
+    if(hunger19.getFoodLevel()!=23)throw new IllegalStateException("v19 reserve not consumed first");
+    hunger19.setFoodLevel(20);hunger19.setSaturation(0);
+    var ore19=ObsidianNetwork.URANIUM_ORE.get().defaultBlockState();
+    var deep19=ObsidianNetwork.DEEPSLATE_URANIUM_ORE.get().defaultBlockState();
+    if(ore19.getDestroySpeed(w,p18)!=3.0F||deep19.getDestroySpeed(w,p18)!=4.5F)
+     throw new IllegalStateException("v19 uranium hardness");
+    if(!new ItemStack(Items.IRON_PICKAXE).isCorrectToolForDrops(ore19)||
+       new ItemStack(Items.STONE_PICKAXE).isCorrectToolForDrops(ore19))
+     throw new IllegalStateException("v19 uranium harvest tier");
+    try{
+     var method=dev.obsidiannetwork.menu.DeconstructionTerminalMenu.class.getDeclaredMethod("computeBasePlan",ServerLevel.class,ItemStack.class);
+     method.setAccessible(true);
+     var armors19=new net.minecraft.world.item.Item[]{Items.IRON_HORSE_ARMOR,Items.GOLDEN_HORSE_ARMOR,Items.DIAMOND_HORSE_ARMOR};
+     var metals19=new net.minecraft.world.item.Item[]{Items.IRON_INGOT,Items.GOLD_INGOT,Items.DIAMOND};
+     for(int k=0;k<3;k++){
+      var plan19=((java.util.Optional<?>)method.invoke(null,w,new ItemStack(armors19[k]))).orElseThrow();
+      var outField19=plan19.getClass().getDeclaredField("out");outField19.setAccessible(true);
+      int count19=0;
+      for(var part19:(ItemStack[])outField19.get(plan19)){
+       if(part19.isEmpty())continue;
+       if(!part19.is(metals19[k]))throw new IllegalStateException("v19 horse armor foreign material");
+       count19+=part19.getCount();
+      }
+      if(count19!=7)throw new IllegalStateException("v19 horse armor count");
+     }
+    }catch(ReflectiveOperationException fail19){throw new IllegalStateException(fail19);}
+    System.out.println("V179_V19_REAL_HARVEST_HUNGER_HORSE_ARMOR_PASS");
+'''+anchor)
+p.write_text(s,"utf8")
