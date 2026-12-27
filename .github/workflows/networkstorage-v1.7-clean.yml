@@ -1,3 +1,4 @@
+# v19 retry after 2034: align exact artifact filename in refinery regression test.
 # User-approved v19: uranium harvest, bacon, horse armor deconstruction, vanilla HUD hunger overflow.
 # v18 retry after 2032: check Mob Chamber slot admission in its compiled anonymous Slot class.
 # v18 retry after 2031: remove inherited furnace menu title branch from Mob Chamber.
