@@ -36,7 +36,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  ("mobchamber/MobChamberMenu",(b"quickMoveStack",b"stillValid")),
  ("mobchamber/MobChamberMenu$2",(b"mayPlace",b"mayPickup",b"accepts",b"getMaxStackSize")),
  ("mobchamber/MobChamberCapabilities",(b"BLOCK",b"fluids",b"items",b"energy")),
- ("mobchamber/MobChamberUpgrade",(b"Looting III",b"10% chance",b"Max installed: 1")),
+ ("mobchamber/MobChamberUpgrade",(b"Looting III",b"30% chance",b"Max installed: 1")),
  ("client/MobChamberScreen",(b"Output",b"Speed",b"Looting",b"Heads",b"Redstone")),
  ):
   raw=z.read(j+cls+".class")
@@ -45,4 +45,9 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  sim=z.read(j+"mobchamber/MobChamberLoot.class")
  for forbidden in (b"addFreshEntity",b"finalizeSpawn",b"hurtServer",b"dropAllDeathLoot"):
   assert forbidden not in sim,forbidden
+ recipe=data(d+"recipe/mob_chamber_beheading_upgrade.json")
+ assert recipe["key"]["S"]=="minecraft:diamond_block"
+ assert sum(row.count("S") for row in recipe["pattern"])==2
+ assert "minecraft:skeleton_skull" not in recipe["key"].values()
+ assert d+"tags/entity_type/mob_chamber_blacklist.json" not in z.namelist()
  print("V179_V18_MOB_CHAMBER_FINAL_JAR_ASSETS_PORTS_UPGRADES_PASS")
