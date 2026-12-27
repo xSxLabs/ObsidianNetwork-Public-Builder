@@ -1,3 +1,4 @@
+# v20: Hello Mr. Stark full Power Armor advancement, in addition to armed mob capture fix.
 # Retain v20 release name for armed mob capture correction, per user request.
 # v21 fix armed mob capture (NeoForge equipment fallback is not cargo).
 # v20 retry 2038: final controller JAR verifier now checks native actions without OP.
@@ -4776,6 +4777,8 @@ jobs:
               python3 features/v179/apply-v179-v20-survival-timber.py
               python3 -m py_compile features/v179/apply-v179-v21-armed-mob-capture.py
               python3 features/v179/apply-v179-v21-armed-mob-capture.py
+              python3 -m py_compile features/v179/apply-v179-v20-stark-advancement.py
+              python3 features/v179/apply-v179-v20-stark-advancement.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -5013,6 +5016,7 @@ jobs:
               grep -Fq 'V179_V19_REAL_HARVEST_HUNGER_HORSE_ARMOR_PASS' "$log"
               grep -Fq 'V179_V20_MOB_CAPTURE_LOOT_COPPER_LEATHER_PASS' "$log"
               grep -Fq 'V179_V21_ARMED_MOBS_REAL_INTERACTION_CAPTURE_PASS' "$log"
+              grep -Fq 'V179_HELLO_MR_STARK_FULL_SET_PASS' "$log"
               grep -Fq 'V179_V20_SURVIVAL_WORLD_CONTROLLERS_PASS' "$log"
               grep -Fq 'V179_V20_EQUIPMENT_METER_EXCLUSION_PASS' "$log"
               grep -Fq 'V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS' "$log"
@@ -5231,6 +5235,17 @@ jobs:
            for token in (b'COPPER_HORSE_ARMOR',b'LEATHER_BOOTS',b'LEATHER_LEGGINGS',b'LEATHER_CHESTPLATE',b'LEATHER_HELMET',b'LEATHER_HORSE_ARMOR'):
             assert token in decon,token
            assert b'mob_chamber_blacklist' not in z.read(j+'mobchamber/MobCellItem.class')
+           import json
+           advancement=json.loads(z.read('data/obsidiannetwork/advancement/hello_mr_stark.json'))
+           assert advancement['criteria']['full_power_armor']['trigger']=='minecraft:impossible'
+           assert advancement['display']['show_toast'] and advancement['display']['announce_to_chat']
+           lang=json.loads(z.read('assets/obsidiannetwork/lang/en_us.json'))
+           assert lang['advancement.obsidiannetwork.hello_mr_stark.title']=='Hello Mr. Stark'
+           for slot in ('helmet','chestplate','leggings','boots'):
+            assert len(json.loads(z.read('data/obsidiannetwork/tags/item/stark_'+slot+'.json'))['values'])==24
+           raw=z.read(j+'powerarmor/V179PowerArmorAdvancement.class')
+           for t in (b'fullSet',b'LivingEquipmentChangeEvent',b'PlayerLoggedInEvent',b'award'):
+            assert t in raw,t
            for token in (b'xsxEquipmentOnly',b'LivingEntityEquipmentWrapper',b'CombinedResourceHandler'):
             assert token in z.read(j+'mobchamber/MobCellItem.class'),token
            assert b'30% chance' in z.read(j+'mobchamber/MobChamberUpgrade.class')
