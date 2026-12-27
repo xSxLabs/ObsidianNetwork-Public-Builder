@@ -73,7 +73,7 @@ s=replace(s,anchor,anchor+r'''
 ''')
 p.write_text(s,"utf8")
 p=J/"build103/V179RefineryGameTests.java";s=p.read_text("utf8")
-anchor='     System.out.println("V179_V19_REAL_HARVEST_HUNGER_HORSE_ARMOR_PASS");'
+anchor='System.out.println("V179_V19_REAL_HARVEST_HUNGER_HORSE_ARMOR_PASS");'
 s=replace(s,anchor,anchor+r'''
      try{
       var m20=dev.obsidiannetwork.menu.DeconstructionTerminalMenu.class.getDeclaredMethod("computeBasePlan",ServerLevel.class,ItemStack.class);
