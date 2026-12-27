@@ -1,3 +1,4 @@
+# v20 retry after 2036: correct GameTest injection anchor indentation.
 # v20 user-approved: normal storage meter, copper and leather deconstructor rules, unrestricted mob types, diamond blocks and 30% heads.
 # v19 retry after 2034: align exact artifact filename in refinery regression test.
 # User-approved v19: uranium harvest, bacon, horse armor deconstruction, vanilla HUD hunger overflow.
