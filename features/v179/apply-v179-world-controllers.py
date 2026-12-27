@@ -33,7 +33,9 @@ for name,label,cls,commands,modes,ingredient in (
  code=r'''package dev.obsidiannetwork.worldcontrol;
 import com.mojang.serialization.MapCodec;
 import dev.obsidiannetwork.claims.V178Claims;
-import net.minecraft.commands.Commands;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.clock.ClockTimeMarkers;
+import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -53,7 +55,7 @@ import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.item.context.BlockPlaceContext;
 
-/** Only operator-configured fixed world actions. No periodic ticker. */
+/** Fixed survival-accessible world actions. No periodic ticker or command execution. */
 public final class CLASS extends Block implements V179WorldControlMenu.Controller {
  private static final MapCodec<CLASS> CODEC=simpleCodec(CLASS::new);
  private static final String[] COMMANDS=COMMAND_ARRAY;
@@ -65,10 +67,9 @@ public final class CLASS extends Block implements V179WorldControlMenu.Controlle
  @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> builder){builder.add(MODE,REDSTONE,POWERED,BlockStateProperties.HORIZONTAL_FACING);}
  @Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,c.getHorizontalDirection().getOpposite()).setValue(POWERED,c.getLevel().hasNeighborSignal(c.getClickedPos()));}
  @Override public boolean allowed(ServerLevel world,BlockPos pos,Player p){
-  return p instanceof ServerPlayer sp&&sp.level()==world&&world.hasChunkAt(pos)&&world.getBlockState(pos).is(this)
+  return p instanceof ServerPlayer sp&&!sp.isSpectator()&&sp.level()==world&&world.hasChunkAt(pos)&&world.getBlockState(pos).is(this)
    &&p.distanceToSqr(pos.getX()+0.5,pos.getY()+0.5,pos.getZ()+0.5)<=64
-   &&V178Claims.mayModify(world,pos,sp.getUUID())&&world.mayInteract(sp,pos)
-   &&Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(sp.createCommandSourceStack());
+   &&V178Claims.mayModify(world,pos,sp.getUUID())&&world.mayInteract(sp,pos);
  }
  @Override public int value(ServerLevel world,BlockPos pos,int slot){
   if(!world.hasChunkAt(pos))return 0;
@@ -80,7 +81,7 @@ public final class CLASS extends Block implements V179WorldControlMenu.Controlle
   if(!allowed(world,pos,p))return false;
   BlockState state=world.getBlockState(pos);
   if(id<0||id>=COMMANDS.length)return false;
-  // Operator selection authorizes fixed redstone actions. Sampling current
+  // Authorized player selection configures fixed redstone actions. Sampling current
   // power prevents a GUI edit from itself firing a world-changing action.
   world.setBlock(pos,state.setValue(MODE,id).setValue(REDSTONE,1).setValue(POWERED,world.hasNeighborSignal(pos)),2);
   return true;
@@ -92,16 +93,19 @@ public final class CLASS extends Block implements V179WorldControlMenu.Controlle
   if(signal==state.getValue(POWERED))return;
   int redstone=state.getValue(REDSTONE),mode=state.getValue(MODE);
   world.setBlock(pos,state.setValue(POWERED,signal),2);
-  // Only an operator can arm a controller. No arbitrary command text.
+  // Only fixed native world actions are supported; no arbitrary command text.
   // Legacy armed Falling Edge configurations migrate to the same pulse rule.
   if(redstone!=0&&signal)
-   world.getServer().getCommands().performPrefixedCommand(world.getServer().createCommandSourceStack(),COMMANDS[mode]);
+   applyWorldMode(world,mode);
+ }
+ private static void applyWorldMode(ServerLevel world,int mode){
+  WORLD_ACTION
  }
  @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit){
   if(level.isClientSide())return InteractionResult.SUCCESS;
   if(!(level instanceof ServerLevel world)||!(player instanceof ServerPlayer sp))return InteractionResult.PASS;
   if(!allowed(world,pos,sp)){
-   sp.sendOverlayMessage(Component.literal("World control requires operator permission."));
+   sp.sendOverlayMessage(Component.literal("You cannot configure this controller here."));
    return InteractionResult.FAIL;
   }
   sp.openMenu(new SimpleMenuProvider((id,inv,p)->new V179WorldControlMenu(id,inv,world,pos,this),Component.translatable("block.obsidiannetwork.BLOCK_ID")));
@@ -112,6 +116,23 @@ public final class CLASS extends Block implements V179WorldControlMenu.Controlle
  }
 }
 '''
+ if name=="network_weather_controller":
+  action=r'''switch(mode){
+   case 0->world.getServer().setWeatherParameters(6000,0,false,false);
+   case 1->world.getServer().setWeatherParameters(0,6000,true,false);
+   case 2->world.getServer().setWeatherParameters(0,6000,true,true);
+   default->{}
+  }'''
+ else:
+  action=r'''var clock=world.registryAccess().lookupOrThrow(Registries.WORLD_CLOCK).getOrThrow(WorldClocks.OVERWORLD);
+  switch(mode){
+   case 0->world.clockManager().moveToTimeMarker(clock,ClockTimeMarkers.DAY);
+   case 1->world.clockManager().moveToTimeMarker(clock,ClockTimeMarkers.NOON);
+   case 2->world.clockManager().moveToTimeMarker(clock,ClockTimeMarkers.NIGHT);
+   case 3->world.clockManager().moveToTimeMarker(clock,ClockTimeMarkers.MIDNIGHT);
+   default->{}
+  }'''
+ code=code.replace("WORLD_ACTION",action)
  code=code.replace("CLASS",cls).replace("COMMAND_ARRAY","{"+",".join(json.dumps(x) for x in commands)+"}").replace("BLOCK_ID",name)
  add("worldcontrol/"+cls+".java",code)
  # Distinct industrial control terminals, static 32px face textures.
