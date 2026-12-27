@@ -126,10 +126,10 @@ public final class CLASS extends Block implements V179WorldControlMenu.Controlle
  else:
   action=r'''var clock=world.registryAccess().lookupOrThrow(Registries.WORLD_CLOCK).getOrThrow(WorldClocks.OVERWORLD);
   switch(mode){
-   case 0->world.clockManager().moveToTimeMarker(clock,ClockTimeMarkers.DAY);
-   case 1->world.clockManager().moveToTimeMarker(clock,ClockTimeMarkers.NOON);
-   case 2->world.clockManager().moveToTimeMarker(clock,ClockTimeMarkers.NIGHT);
-   case 3->world.clockManager().moveToTimeMarker(clock,ClockTimeMarkers.MIDNIGHT);
+   case 0->world.getServer().clockManager().moveToTimeMarker(clock,ClockTimeMarkers.DAY);
+   case 1->world.getServer().clockManager().moveToTimeMarker(clock,ClockTimeMarkers.NOON);
+   case 2->world.getServer().clockManager().moveToTimeMarker(clock,ClockTimeMarkers.NIGHT);
+   case 3->world.getServer().clockManager().moveToTimeMarker(clock,ClockTimeMarkers.MIDNIGHT);
    default->{}
   }'''
  code=code.replace("WORLD_ACTION",action)
