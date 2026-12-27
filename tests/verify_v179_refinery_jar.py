@@ -261,7 +261,9 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   for face in ("side","back","top"):
    assert a+"textures/block/"+name+"_"+face+".png" in z.namelist()
   data=z.read(j+"worldcontrol/"+cls+".class")
-  for token in (b"performPrefixedCommand",b"hasPermission",b"LEVEL_GAMEMASTERS",b"mayModify",b"neighborChanged",b"POWERED",b"REDSTONE",b"V179WorldControlMenu"):assert token in data,(cls,token)
+  api=b"setWeatherParameters" if cls=="V179WeatherControllerBlock" else b"moveToTimeMarker"
+  for token in (api,b"mayModify",b"neighborChanged",b"POWERED",b"REDSTONE",b"V179WorldControlMenu"):assert token in data,(cls,token)
+  for forbidden in (b"performPrefixedCommand",b"hasPermission",b"LEVEL_GAMEMASTERS"):assert forbidden not in data,(cls,forbidden)
   assert b"getTicker" not in data
  for name,label in (
   ("network_building_wand","Network Building Wand"),
