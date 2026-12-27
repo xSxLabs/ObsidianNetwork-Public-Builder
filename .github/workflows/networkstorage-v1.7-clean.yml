@@ -1,3 +1,4 @@
+# v20 supersedes 2037: non-OP weather/time controls, permission audit and bounded Nether Timber canopy.
 # v20 retry after 2036: correct GameTest injection anchor indentation.
 # v20 user-approved: normal storage meter, copper and leather deconstructor rules, unrestricted mob types, diamond blocks and 30% heads.
 # v19 retry after 2034: align exact artifact filename in refinery regression test.
@@ -4768,6 +4769,8 @@ jobs:
               python3 features/v179/apply-v179-v19-food-hunger-harvest.py
               python3 -m py_compile features/v179/apply-v179-v20-meter-armor-mobs.py
               python3 features/v179/apply-v179-v20-meter-armor-mobs.py
+              python3 -m py_compile features/v179/apply-v179-v20-survival-timber.py
+              python3 features/v179/apply-v179-v20-survival-timber.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -5004,6 +5007,7 @@ jobs:
               grep -Fq 'V179_MOB_CHAMBER_REAL_CAPTURE_LOOT_UPGRADES_ATOMIC_PORTS_AND_DROP_PASS' "$log"
               grep -Fq 'V179_V19_REAL_HARVEST_HUNGER_HORSE_ARMOR_PASS' "$log"
               grep -Fq 'V179_V20_MOB_CAPTURE_LOOT_COPPER_LEATHER_PASS' "$log"
+              grep -Fq 'V179_V20_SURVIVAL_WORLD_CONTROLLERS_PASS' "$log"
               grep -Fq 'V179_V20_EQUIPMENT_METER_EXCLUSION_PASS' "$log"
               grep -Fq 'V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS' "$log"
             done
@@ -5222,6 +5226,12 @@ jobs:
             assert token in decon,token
            assert b'mob_chamber_blacklist' not in z.read(j+'mobchamber/MobCellItem.class')
            assert b'30% chance' in z.read(j+'mobchamber/MobChamberUpgrade.class')
+           for cls,api in (('V179WeatherControllerBlock',b'setWeatherParameters'),('V179TimeControllerBlock',b'moveToTimeMarker')):
+            raw=z.read(j+'worldcontrol/'+cls+'.class')
+            assert api in raw and b'hasPermission' not in raw and b'performPrefixedCommand' not in raw,cls
+           raw=z.read(j+'multitool/MultitoolItem.class')
+           for token in (b'xsxNetherTimber',b'NETHER_WART_BLOCK',b'WARPED_WART_BLOCK',b'SHROOMLIGHT',b'mayModify'):
+            assert token in raw,token
            for tag in ('mineable/pickaxe','needs_iron_tool'):
             assert {'obsidiannetwork:uranium_ore','obsidiannetwork:deepslate_uranium_ore'}<=set(read('data/minecraft/tags/block/'+tag+'.json')['values'])
           print('V179_V19_FINAL_JAR_HUNGER_BACON_HARVEST_HORSE_ARMOR_PASS')
