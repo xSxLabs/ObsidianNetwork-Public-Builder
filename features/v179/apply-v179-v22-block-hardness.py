@@ -18,6 +18,15 @@ s=s.replace(old,'''  else destroySpeed=xsxV22HandHardness(destroySpeed,state.req
 assert 'destroySpeed=.01F;' in s
 assert 'destroySpeed<0||block instanceof LiquidBlock' in s
 p.write_text(s,"utf8")
+# The v19 loaded-world harvest fixture must now expect the deliberately
+# changed ore hardness, but still enforce its original pickaxe drop rules.
+t=J/"build103/V179RefineryGameTests.java"
+test=t.read_text("utf8")
+old_test="if(ore19.getDestroySpeed(w,p18)!=3.0F||deep19.getDestroySpeed(w,p18)!=4.5F)"
+assert test.count(old_test)==1,"uranium harvest hardness fixture"
+test=test.replace(old_test,"if(ore19.getDestroySpeed(w,p18)!=.3F||deep19.getDestroySpeed(w,p18)!=.3F)",1)
+assert 'v19 uranium harvest tier' in test
+t.write_text(test,"utf8")
 print("V179_V22_HAND_BREAK_30_TICKS_CABLES_UNCHANGED_SOURCE_PASS")
 # Exercise the actual generated hardness function with a standalone Java test.
 import re,subprocess,tempfile
