@@ -136,7 +136,26 @@ def jobs(s):
   return dev.obsidiannetwork.core.EnergyTool.energy(j.liveTool)>=V179BuildingConfig.cost();
  }
 '''+anchor)
- s=once(s,"  int budget=PER_TICK;","  int budget=PER_TICK,paused=0;")
+ # Fast wand jobs share a bounded server-wide attempt and elapsed-time budget.
+ # Other tools and undo retain their original 16 attempts / 1.3ms allowance.
+ s=once(s,"private static final int PER_TICK=16,MAX_JOBS=32;",
+ """private static final int PER_TICK=16,MAX_JOBS=32;
+ private static final int WAND_PER_TICK=128;
+ private static final long NORMAL_TICK_NS=1_300_000L,WAND_TICK_NS=4_000_000L;
+ private static boolean fastWand(Job j){return !j.undo&&j.key.kind()==V179BuildingTool.Kind.WAND;}""")
+ s=once(s,"  int budget=PER_TICK;\n  long deadline=System.nanoTime()+1_300_000L;",
+ """  boolean fast=false;
+  for(Job j:JOBS)if(fastWand(j)){fast=true;break;}
+  int budget=fast?WAND_PER_TICK:PER_TICK,normalBudget=PER_TICK,paused=0;
+  long start=System.nanoTime();
+  long deadline=start+(fast?WAND_TICK_NS:NORMAL_TICK_NS);""")
+ s=once(s,"   Job j=JOBS.removeFirst();", """   Job j=JOBS.removeFirst();
+   if(!fastWand(j)&&(normalBudget<=0||System.nanoTime()-start>=NORMAL_TICK_NS)){
+    JOBS.addLast(j);
+    if(++paused>=JOBS.size())break;
+    continue;
+   }""")
+ s=once(s,"   budget--;","   budget--;\n   if(!fastWand(j))normalBudget--;")
  s=once(s,"   Change c=j.changes.get(j.index++);",r'''   if(!xsxHasEnergy(j)){
     if(!j.failure.equals("Not enough FE."))j.player.sendOverlayMessage(Component.literal("Building paused: not enough FE."));
     j.failure="Not enough FE.";JOBS.addLast(j);
