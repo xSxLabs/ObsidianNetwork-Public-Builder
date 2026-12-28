@@ -56,7 +56,7 @@ public final class V179NanotechVault {
  private static final Map<UUID,Pending> ACTIVE=new HashMap<>();
  private static List<ItemStack> copy(List<ItemStack> s){return s.stream().map(ItemStack::copy).toList();}
  private static Vault vault(ServerPlayer p){return p.hasData(TYPE)?p.getData(TYPE):Vault.EMPTY;}
- private static void set(ServerPlayer p,Vault v){p.setData(TYPE,v);}
+ private static void set(ServerPlayer p,Vault v){p.setData(TYPE,v);V179NanotechSettings.markStored(p,!v.stored().isEmpty());}
  public static boolean stored(ServerPlayer p){return !vault(p).stored().isEmpty();}
  public static boolean previous(ServerPlayer p){return !vault(p).previous().isEmpty();}
  public static boolean busy(ServerPlayer p){return ACTIVE.containsKey(p.getUUID());}
@@ -172,7 +172,7 @@ public final class V179NanotechVault {
   var visual=new PowerArmorVisualEntity(type,p.level());
   visual.setPos(p.getX(),p.getY(),p.getZ());
   visual.setYRot(p.getYRot());visual.setYBodyRot(p.getYRot());visual.setYHeadRot(p.getYRot());
-  visual.setMarker(true);visual.noPhysics=true;
+  visual.noPhysics=true;
   visual.begin(deploy);visual.xsxNanotech(true);visual.setExitOwner654(p.getUUID());
   visual.beginPhase(deploy?9:7);
   if(!p.level().addFreshEntity(visual))return 0;
@@ -192,7 +192,7 @@ public final class V179NanotechVault {
   // Same brief movement hold as the established classic cinematic.
   // Never change the player's invisibility flag or hide the player renderer.
   p.setDeltaMovement(Vec3.ZERO);
-  p.setPos(job.start().x,job.start().y,job.start().z);
+  if(p.position().distanceToSqr(job.start())>.000001D)p.setPos(job.start().x,job.start().y,job.start().z);
   job.visual().setYRot(p.getYRot());job.visual().setYBodyRot(p.getYRot());job.visual().setYHeadRot(p.getYRot());
   if(p.tickCount<job.deadline())return;
   ACTIVE.remove(p.getUUID());
@@ -211,7 +211,14 @@ public final class V179NanotechVault {
 # Register the vault through the proven v21.1 attachment registry.
 def settings(s):
  s=once(s," public static void register(IEventBus bus){TYPES.register(bus);}"," public static void register(IEventBus bus){V179NanotechVault.register(TYPES);TYPES.register(bus);}")
- s=once(s,"  int old=flags(p),next=(old&2)|(nano?1:0);","  if(!V179NanotechVault.allowMode(p,nano))return 0;\n  int old=flags(p),next=(old&2)|(nano?1:0);")
+ s=once(s,"  int old=flags(p),next=(old&2)|(nano?1:0);","  if(!V179NanotechVault.allowMode(p,nano))return 0;\n  int old=flags(p),next=(old&~1)|(nano?1:0);")
+ s=once(s," public static boolean nanotech(Player p){return (flags(p)&1)!=0;}",r''' public static boolean nanotech(Player p){return (flags(p)&1)!=0;}
+ public static boolean storedVisual(Player p){return (flags(p)&4)!=0;}
+ public static void markStored(ServerPlayer p,boolean stored){
+  int old=flags(p),next=stored?(old|4):(old&~4);
+  if(next!=old)p.setData(STATE,next);
+ }''')
+ s=once(s,"if(e.getEntity() instanceof ServerPlayer p)check(p);","if(e.getEntity() instanceof ServerPlayer p){check(p);markStored(p,V179NanotechVault.stored(p));}")
  return s
 edit("powerarmor/V179NanotechSettings.java",settings)
 # Guard every existing world-suit intake and recall against simultaneous
@@ -228,8 +235,27 @@ def entry(s):
  s=once(s," public static void request(ArmorStand stand,ServerPlayer p){"," public static void request(ArmorStand stand,ServerPlayer p){\n  if(V179NanotechVault.stored(p)||V179NanotechVault.previous(p)||V179NanotechVault.busy(p))return;")
  return s
 edit("powerarmor/PowerArmorEntrySequence655.java",entry)
-edit("powerarmor/PowerArmorRecall.java",lambda s:once(s," public static int request(ServerPlayer player){"," public static boolean xsxClassicBusy(ServerPlayer p){return ACTIVE.containsKey(p.getUUID());}\n public static int request(ServerPlayer player){\n  if(V179NanotechVault.stored(player))return V179NanotechVault.toggle(player);\n  if(V179NanotechVault.previous(player)||V179NanotechVault.busy(player))return 0;"))
+edit("powerarmor/PowerArmorRecall.java",lambda s:once(s," public static int request(ServerPlayer player){"," public static boolean xsxClassicBusy(ServerPlayer p){return ACTIVE.containsKey(p.getUUID())||DOCKING.containsKey(p.getUUID());}\n public static int request(ServerPlayer player){\n  if(V179NanotechVault.stored(player))return V179NanotechVault.toggle(player);\n  if(V179NanotechVault.previous(player)||V179NanotechVault.busy(player))return 0;"))
 edit("powerarmor/PowerArmorCommands.java",lambda s:once(s," public static int recover(ServerPlayer p){"," public static int recover(ServerPlayer p){\n  if(V179NanotechVault.previous(p))return V179NanotechVault.recover(p);"))
+# Existing action IDs 0/3, payloads and user visibility preferences remain
+# identical. Only the visible name changes when the suit is inside the reactor.
+def wheel(s):
+ return once(s,'i==12?"WHEEL SETTINGS":ACTIONS[i];','i==12?"WHEEL SETTINGS":xsxArmorActionLabel(i);')
+def wheel_labels(s):
+ s=wheel(s)
+ pos=s.rfind("}")
+ return s[:pos]+r'''
+ private static String xsxArmorActionLabel(int i){
+  var p=net.minecraft.client.Minecraft.getInstance().player;
+  if(p!=null&&dev.obsidiannetwork.powerarmor.V179NanotechSettings.nanotech(p)){
+   boolean parked=dev.obsidiannetwork.powerarmor.V179NanotechSettings.storedVisual(p);
+   if(i==0)return parked?"DEPLOY ARMOR":"RETRACT ARMOR";
+   if(i==3&&parked)return "DEPLOY ARMOR";
+  }
+  return ACTIONS[i];
+ }
+'''+s[pos:]
+edit("client/NetworkActionWheelClient.java",wheel_labels)
 # Player renderer: never cancel skin for a nano visual, even if another
 # old visual is nearby. Suppress only vanilla armor layers, at submission.
 def render(s):
@@ -282,6 +308,12 @@ s=s.replace(anchor,anchor+r'''
         throw new IllegalStateException("Nanotech migration failed");
        for(int n=0;n<3;n++){
         var parkedNano=dev.obsidiannetwork.powerarmor.V179NanotechVault.storedSnapshot(player18);
+        var nanoCodec=dev.obsidiannetwork.powerarmor.V179NanotechVault.Vault.CODEC.codec();
+        var nanoOps=w.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        var nanoEncoded=nanoCodec.encodeStart(nanoOps,new dev.obsidiannetwork.powerarmor.V179NanotechVault.Vault(parkedNano,java.util.List.of())).getOrThrow();
+        var nanoDecoded=nanoCodec.parse(nanoOps,nanoEncoded).getOrThrow();
+        for(int i=0;i<4;i++)if(!ItemStack.matches(nanoDecoded.stored().get(i),parkedNano.get(i)))throw new IllegalStateException("Nanotech persistent codec changed stack");
+
         if(parkedNano.size()!=4)throw new IllegalStateException("Nanotech vault missing");
         for(int i=0;i<4;i++){
          if(!ItemStack.matches(parkedNano.get(i),suitNano.get(i))||!ItemStack.matches(player18.getItemBySlot(slotsNano[i]),previousNano.get(i)))
