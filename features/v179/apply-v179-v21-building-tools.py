@@ -33,7 +33,7 @@ def main(s):
 edit("ObsidianNetwork.java",main)
 # Native EnergyTool is already supported by wired charging and wireless FE.
 def energy(s):
- for name,expr in (("capacity","return 100000L;"),("upgraded","return true;")):
+ for name,expr in (("capacity","return 100000L;"),("upgraded","return true;"),("eligible","return true;")):
   m=re.search(r'public static (?:long|boolean) '+name+r'\s*\(\s*ItemStack\s+(\w+)\s*\)\s*\{',s);assert m,name
   s=s[:m.end()]+"\n      if ("+m.group(1)+".getItem() instanceof dev.obsidiannetwork.building.V179BuildingTool) "+expr+s[m.end():]
  return s
@@ -49,6 +49,16 @@ def tool(s):
  s=once(s,'else if(action>=10&&action<=14)write(tool,"limit",Integer.toString(Math.min(V179BuildingConfig.limit(),new int[]{1,64,128,256,500}[action-10])));',
  '''else if(action>=10&&action<=14)write(tool,"limit",Integer.toString(Math.min(V179BuildingConfig.limit(),new int[]{1,64,128,256,500}[action-10])));
    else if(action>=22&&action<=25)write(tool,"limit",Integer.toString(Math.clamp(limit(tool)+new int[]{-10,-1,1,10}[action-22],1,V179BuildingConfig.limit())));''')
+ # Native FE bar and tooltip for all three items.
+ pos=s.rfind("}")
+ s=s[:pos]+r'''
+ @Override public boolean isBarVisible(ItemStack s){return true;}
+ @Override public int getBarWidth(ItemStack s){return dev.obsidiannetwork.core.EnergyTool.barWidth(s);}
+ @Override public int getBarColor(ItemStack s){return 0xBA77FF;}
+ @Override public void appendHoverText(ItemStack s,TooltipContext c,net.minecraft.world.item.component.TooltipDisplay d,java.util.function.Consumer<Component> text,net.minecraft.world.item.TooltipFlag f){
+  text.accept(Component.literal(String.format(java.util.Locale.ROOT,"%,d / 100,000 FE",dev.obsidiannetwork.core.EnergyTool.energy(s))));
+ }
+'''+s[pos:]
  # Only the wand ignores plants; exchanger and copy/paste retain existing policy.
  m=re.search(r'if\(kind==Kind\.WAND&&\([^\n]*!world\.getBlockState\(front\)\.isAir\(\)[^\n]*\)\)continue;',s);assert m
  s=s[:m.start()]+m.group(0).replace('!world.getBlockState(front).isAir()','!V179BuildingStates.xsxWandTarget(world.getBlockState(front))')+s[m.end():]
