@@ -34,7 +34,9 @@ s=s.replace(a,a+r'''
                       var equipItem22=ObsidianNetwork.EQUIPMENT_CELL_64K.get();
                       var enchantItem22=ObsidianNetwork.ENCHANTING_CELL.get();
                       var namedBook22=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
-                      namedBook22.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,Component.literal("Mixed Drive regression"));
+                      namedBook22.enchant(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                        .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING),1);
+                      namedBook22.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,net.minecraft.network.chat.Component.literal("Mixed Drive regression"));
                       var desc22=new dev.obsidiannetwork.platform.MinecraftItemStackCodec(level.registryAccess()).describe(namedBook22);
                       var book22=desc22.key();
                       byte[] payload22=desc22.canonicalPayload();
