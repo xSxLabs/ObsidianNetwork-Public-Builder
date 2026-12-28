@@ -50,7 +50,8 @@ public final class V179ArcReactor {
  public static void registerConfig(ModContainer c){c.registerConfig(ModConfig.Type.SERVER,SPEC,"xsxlabs-network-storage-arc-reactor-server.toml");}
  public static int capacity(){return SPEC.isLoaded()?CAPACITY.get():DEFAULT_CAPACITY;}
  public static int rate(){return SPEC.isLoaded()?RATE.get():DEFAULT_RATE;}
- public static int fuelEnergy(ItemStack s){return ReactorControllerBlockEntity.fuelMultiplier(s)*(SPEC.isLoaded()?ROD_FE.get():DEFAULT_ROD_FE);}
+ public static boolean validFuel(ItemStack s){return !s.isEmpty()&&ReactorControllerBlockEntity.fuelMultiplier(s)>0;}
+ public static int fuelEnergy(ItemStack s){return validFuel(s)?ReactorControllerBlockEntity.fuelMultiplier(s)*(SPEC.isLoaded()?ROD_FE.get():DEFAULT_ROD_FE):0;}
  public record State(ItemStack fuel,int energy,boolean inventoryCharging){
   public static final State EMPTY=new State(ItemStack.EMPTY,0,false);
   public static final MapCodec<State> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
@@ -73,7 +74,7 @@ public final class V179ArcReactor {
   return 1;
  }
  public static void setFuel(ServerPlayer p,ItemStack fuel){
-  if(!fuel.isEmpty()&&fuelEnergy(fuel)<=0)return;
+  if(!fuel.isEmpty()&&!validFuel(fuel))return;
   var s=state(p);set(p,new State(fuel,s.energy(),s.inventoryCharging()));
  }
  public static void toggleInventory(ServerPlayer p){
@@ -136,7 +137,7 @@ def vault(s):
  public static int chargeStored(ServerPlayer p,int budget){
   if(budget<=0||busy(p))return 0;
   Vault old=vault(p);
-  if(old.stored().isEmpty())return 0;
+  if(tier(old.stored())==0)return 0;
   // Do not allocate copies for fully charged/idle suits.
   int used=0;
   for(var stack:old.stored()){
@@ -159,7 +160,7 @@ def vault(s):
  }
  public static ItemStack storedPiece(ServerPlayer p,int index){
   var s=vault(p).stored();
-  return index>=0&&index<s.size()?s.get(index).copy():ItemStack.EMPTY;
+  return index>=0&&index<s.size()&&PowerArmorRuntime.tier(s.get(index),index)>0?s.get(index).copy():ItemStack.EMPTY;
  }''')
 edit("powerarmor/V179NanotechVault.java",vault)
 edit("powerarmor/V179NanotechSettings.java",lambda s:once(s,"V179NanotechVault.register(TYPES);TYPES.register(bus);","V179NanotechVault.register(TYPES);V179ArcReactor.register(TYPES);TYPES.register(bus);"))
@@ -208,7 +209,7 @@ public final class V179ArcReactorMenu extends AbstractContainerMenu {
    @Override public boolean isEmpty(){return getItem(0).isEmpty()&&!V179NanotechVault.stored(p);}
   };
   addSlot(new Slot(cells,0,18,30){
-   @Override public boolean mayPlace(ItemStack s){return V179ArcReactor.fuelEnergy(s)>0;}
+   @Override public boolean mayPlace(ItemStack s){return V179ArcReactor.validFuel(s);}
   });
   for(int i=0;i<4;i++)addSlot(new Slot(cells,i+1,64+i*28,30){
    @Override public boolean mayPlace(ItemStack s){return false;}
@@ -330,8 +331,24 @@ a="       backupNano.finish(player18);"
 s=once(s,a,a+r'''
        {
         var rod216=new ItemStack(ObsidianNetwork.URANIUM_ROD.get(),2);
-        var arc216=dev.obsidiannetwork.powerarmor.V179ArcReactor.class;
+        var menu216=new dev.obsidiannetwork.powerarmor.V179ArcReactorMenu(99,player18.getInventory(),player18);
+        var dual216=new ItemStack(ObsidianNetwork.V179_DUAL_ROD.get());
+        var quad216=new ItemStack(ObsidianNetwork.V179_QUAD_ROD.get());
+        var unrelated216=new ItemStack(net.minecraft.world.item.Items.DIAMOND);
+        if(!menu216.getSlot(0).mayPlace(rod216)||!menu216.getSlot(0).mayPlace(dual216)||
+           !menu216.getSlot(0).mayPlace(quad216)||menu216.getSlot(0).mayPlace(unrelated216))
+         throw new IllegalStateException("Arc Reactor fuel slot whitelist");
+        for(int i216=0;i216<4;i216++){
+         var armor216=player18.getItemBySlot(slotsNano[i216]);
+         if(menu216.getSlot(0).mayPlace(armor216)||menu216.getSlot(i216+1).mayPlace(rod216)||
+            menu216.getSlot(i216+1).mayPlace(dual216)||menu216.getSlot(i216+1).mayPlace(quad216)||
+            menu216.getSlot(i216+1).mayPlace(unrelated216)||menu216.getSlot(i216+1).mayPickup(player18))
+          throw new IllegalStateException("Arc Reactor slot separation");
+        }
         dev.obsidiannetwork.powerarmor.V179ArcReactor.setFuel(player18,rod216);
+        dev.obsidiannetwork.powerarmor.V179ArcReactor.setFuel(player18,unrelated216);
+        if(!ItemStack.matches(dev.obsidiannetwork.powerarmor.V179ArcReactor.state(player18).fuel(),rod216))
+         throw new IllegalStateException("Arc Reactor invalid fuel mutation");
         var chest216=player18.getItemBySlot(slotsNano[1]);
         dev.obsidiannetwork.core.EnergyTool.setEnergy(chest216,0);
         dev.obsidiannetwork.powerarmor.V179ArcReactor.service(player18);
@@ -345,6 +362,11 @@ s=once(s,a,a+r'''
         dev.obsidiannetwork.core.EnergyTool.setEnergy(chest216,dev.obsidiannetwork.core.EnergyTool.capacity(chest216)-100);
         if(!dev.obsidiannetwork.powerarmor.V179NanotechVault.retractNow(player18))
          throw new IllegalStateException("Arc Reactor test retract");
+        for(int i216=0;i216<4;i216++){
+         var displayed216=menu216.getSlot(i216+1).getItem();
+         if(dev.obsidiannetwork.powerarmor.PowerArmorRuntime.tier(displayed216,i216)<=0)
+          throw new IllegalStateException("Arc Reactor missing stored MK piece");
+        }
         dev.obsidiannetwork.powerarmor.V179ArcReactor.service(player18);
         var charged216=dev.obsidiannetwork.powerarmor.V179ArcReactor.state(player18);
         int yield216=dev.obsidiannetwork.powerarmor.V179ArcReactor.fuelEnergy(rod216);
@@ -353,7 +375,11 @@ s=once(s,a,a+r'''
         dev.obsidiannetwork.powerarmor.V179ArcReactor.service(player18);
         if(dev.obsidiannetwork.powerarmor.V179ArcReactor.state(player18).energy()!=charged216.energy())
          throw new IllegalStateException("Arc Reactor idle consumption");
-        var hot216=player18.getInventory().getItem(0).copy();
+        var hot216=new java.util.ArrayList<ItemStack>();
+        for(int i216=0;i216<9;i216++){
+         hot216.add(player18.getInventory().getItem(i216).copy());
+         player18.getInventory().setItem(i216,ItemStack.EMPTY);
+        }
         var tool216=new ItemStack(ObsidianNetwork.V179_NETWORK_BUILDING_WAND.get());
         dev.obsidiannetwork.core.EnergyTool.setEnergy(tool216,0);
         player18.getInventory().setItem(0,tool216);
@@ -368,7 +394,7 @@ s=once(s,a,a+r'''
         var decoded216=codec216.parse(ops216,codec216.encodeStart(ops216,next216).getOrThrow()).getOrThrow();
         if(decoded216.energy()!=next216.energy()||!decoded216.inventoryCharging()||!ItemStack.matches(decoded216.fuel(),next216.fuel()))
          throw new IllegalStateException("Arc Reactor persistence");
-        player18.getInventory().setItem(0,hot216);
+        for(int i216=0;i216<9;i216++)player18.getInventory().setItem(i216,hot216.get(i216));
         dev.obsidiannetwork.powerarmor.V179ArcReactor.toggleInventory(player18);
         dev.obsidiannetwork.powerarmor.V179ArcReactor.setFuel(player18,ItemStack.EMPTY);
         if(!dev.obsidiannetwork.powerarmor.V179NanotechVault.deployNow(player18)
