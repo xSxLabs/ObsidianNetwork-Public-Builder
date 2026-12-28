@@ -50,6 +50,13 @@ s=s.replace(anchor,anchor+r'''
        }
       }
       System.out.println("V179_V21_WAND_DIAGONAL_SIX_FACES_PASS");
+      var offGlass21=dev.obsidiannetwork.building.V179BuildingTool.xsxWandOffhand(new ItemStack(net.minecraft.world.item.Items.GLASS));
+      var offStone21=dev.obsidiannetwork.building.V179BuildingTool.xsxWandOffhand(new ItemStack(net.minecraft.world.item.Items.STONE));
+      if(offGlass21==null||!offGlass21.is(net.minecraft.world.level.block.Blocks.GLASS)||offStone21==null||!offStone21.is(net.minecraft.world.level.block.Blocks.STONE)
+         ||dev.obsidiannetwork.building.V179BuildingTool.xsxWandOffhand(ItemStack.EMPTY)!=null
+         ||dev.obsidiannetwork.building.V179BuildingTool.xsxWandOffhand(new ItemStack(net.minecraft.world.item.Items.STICK))!=null)
+       throw new IllegalStateException("Wand offhand material selection");
+      System.out.println("V179_V21_WAND_OFFHAND_MATERIAL_PASS");
       System.out.println("V179_V21_NEW_FEATURES_LOADED_WORLD_PASS");
      }
 ''',1)
