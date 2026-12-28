@@ -5302,7 +5302,7 @@ jobs:
            for cls,tokens in (
             ('client/V176BackpackWornCurios',(b'getRenders',)),
             ('nutrition/V179NutriValues',(b'yield',b'HEAL_HP')),
-            ('nutrition/PowerArmorFeeding',(b'heal',b'HEAL_COST')),
+            ('nutrition/PowerArmorFeeding',(b'heal',b'consume')),
             ('blockentity/FluidPortBlockEntity',(b'preRemoveSideEffects',b'SPEED_UPGRADE',b'STACK_UPGRADE')),
             ('mixin/V179BlockHardnessMixin',(b'xsxV21Hardness',)),
             ('item/EnchantingCellItem',(b'EquipmentCellItem',)),
