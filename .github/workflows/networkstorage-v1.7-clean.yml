@@ -4799,6 +4799,8 @@ jobs:
               python3 features/v179/apply-v179-v212-nanotech-storage.py
               python3 -m py_compile features/v179/apply-v179-v213-nanotech-render.py
               python3 features/v179/apply-v179-v213-nanotech-render.py
+              python3 -m py_compile features/v179/apply-v179-v214-chisel-snow-nano.py
+              python3 features/v179/apply-v179-v214-chisel-snow-nano.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -5042,6 +5044,7 @@ jobs:
               grep -Fq 'V179_V21_WAND_OFFHAND_MATERIAL_PASS' "$log"
               grep -Fq 'V179_V212_NANOTECH_VAULT_EXACT_ROUNDTRIP_CLASSIC_MIGRATION_PASS' "$log"
               grep -Fq 'V179_V213_NANO_TRANSITION_STATE_PASS' "$log"
+              grep -Fq 'V179_V214_CHISEL_RECIPE_AND_SNOW_PASS' "$log"
               grep -Fq 'V179_V21_ENCHANTING_DRIVE_REINSERT_PASS' "$log"
               grep -Fq 'V179_V20_SURVIVAL_WORLD_CONTROLLERS_PASS' "$log"
               grep -Fq 'V179_V20_EQUIPMENT_METER_EXCLUSION_PASS' "$log"
@@ -5313,6 +5316,9 @@ jobs:
              assert 'animation.power_armor.'+name in clips,(mk,name)
            assert b'xsxWandDiagonalOffsets' in z.read(j+'building/V179BuildingTool.class')
            assert b'xsxWandOffhand' in z.read(j+'building/V179BuildingTool.class')
+           assert b'xsxShowNanotechSkin' in z.read(j+'mixin/V176WornSkinRenderTypeMixin.class')
+           assert b'xsxFindChiselStonecutting' in z.read(j+'menu/TemplateCreatorMenu.class')
+           assert b'SNOW' in z.read(j+'building/V179BuildingStates.class')
            wand_jobs=z.read(j+'building/V179BuilderJobs.class')
            assert all(t in wand_jobs for t in (b'WAND_PER_TICK',b'WAND_TICK_NS',b'fastWand',b'nanoTime',b'xsxHasEnergy'))
            for cls,tokens in (
