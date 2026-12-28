@@ -41,4 +41,43 @@ s=s.replace(anchor,anchor+r'''
      }
 ''',1)
 p.write_text(s,"utf8")
+# The original Build103 fixture also runs against the pre-feature baseline.
+# Inject the enchanting-cell-only fixture AFTER the v21 registry exists and
+# the original fixture has been restored. Preserve its dirty-cache anchor.
+p=J/"build103/Build103GameTests.java";s=p.read_text("utf8")
+anchor='System.out.println("FULL_EQUIPMENT_CELL_REINSERT_NS "+elapsed+" cycles=25 count=64000 types=257");'
+assert s.count(anchor)==1
+s=s.replace(anchor,r'''
+                // Separate full enchanted-book cell with 257 distinct keys:
+                // real drive insertion/removal must preserve the shell and all
+                // descriptors, not just the in-memory storage implementation.
+                var enchanting=ObsidianNetwork.ENCHANTING_CELL.get();
+                var bookStack=new net.minecraft.world.item.ItemStack(enchanting);
+                var books=enchanting.readStore(bookStack);
+                var bookKey=dev.obsidiannetwork.core.ItemKey.ofCanonicalComponents("minecraft:enchanted_book",new byte[0]);
+                if(books.insertExact(key,new byte[0],1L)!=0)throw new IllegalStateException("Enchanting Cell accepted sword");
+                for(int i=0;i<256;i++){
+                  byte[] descriptor=java.nio.ByteBuffer.allocate(4).putInt(i).array();
+                  var distinct=dev.obsidiannetwork.core.ItemKey.ofCanonicalComponents("minecraft:enchanted_book",descriptor);
+                  if(books.insertExact(distinct,descriptor,1L)!=1L)throw new IllegalStateException("Enchanting descriptor fill failed");
+                }
+                if(books.insertExact(bookKey,new byte[0],63745L)!=63744L||books.free()!=0)
+                  throw new IllegalStateException("Enchanting Cell capacity");
+                enchanting.writeStore(bookStack,books);
+                for(int cycle=0;cycle<25;cycle++){
+                  if(!drive.insertCellAt(0,bookStack))throw new IllegalStateException("Enchanting Cell drive insert failed "+cycle);
+                  bookStack=drive.removeCellAt(0);
+                  if(bookStack.getItem()!=enchanting)throw new IllegalStateException("Enchanting Cell shell lost");
+                  var decoded=enchanting.readStore(bookStack);
+                  if(decoded.used()!=64000L||decoded.types()!=257||decoded.amount(bookKey)!=63744L||decoded.insertExact(key,new byte[0],1L)!=0)
+                    throw new IllegalStateException("Enchanting Cell roundtrip failed "+cycle);
+                  for(int i=0;i<256;i++){
+                    byte[] descriptor=java.nio.ByteBuffer.allocate(4).putInt(i).array();
+                    var distinct=dev.obsidiannetwork.core.ItemKey.ofCanonicalComponents("minecraft:enchanted_book",descriptor);
+                    if(decoded.amount(distinct)!=1L)throw new IllegalStateException("Enchanting Cell descriptor lost "+i);
+                  }
+                }
+                System.out.println("V179_V21_ENCHANTING_DRIVE_REINSERT_PASS");
+'''+anchor,1)
+p.write_text(s,"utf8")
 print("V179_V21_REGRESSION_SOURCE_PASS")
