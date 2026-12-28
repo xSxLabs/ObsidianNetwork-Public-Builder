@@ -20,7 +20,7 @@ s=s.replace(anchor,anchor+r'''
       if(decoded21.amount(book21)!=64000||decoded21.extract(book21,1)!=1||decoded21.used()!=63999)
        throw new IllegalStateException("v21 enchanting cell roundtrip");
       var equipment21=ObsidianNetwork.EQUIPMENT_CELL_64K.get().readStore(new ItemStack(ObsidianNetwork.EQUIPMENT_CELL_64K.get()));
-      if(equipment21.insertExact(book21,new byte[0],1)!=0)throw new IllegalStateException("v21 books in equipment cell");
+      if(equipment21.insertExact(book21,new byte[0],1)!=1)throw new IllegalStateException("v21 legacy equipment book compatibility");
       for(var tool21:new net.minecraft.world.item.Item[]{ObsidianNetwork.V179_NETWORK_BUILDING_WAND.get(),ObsidianNetwork.V179_NETWORK_EXCHANGER.get(),ObsidianNetwork.V179_NETWORK_COPY_PASTER.get()}){
        var stack21=new ItemStack(tool21);
        if(dev.obsidiannetwork.core.EnergyTool.capacity(stack21)!=100000L||!dev.obsidiannetwork.core.EnergyTool.upgraded(stack21))
