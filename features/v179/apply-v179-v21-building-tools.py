@@ -75,6 +75,18 @@ def tool(s):
   return switch(face.getAxis()){case X->XSX_DIAGONALS_X;case Y->XSX_DIAGONALS_Y;case Z->XSX_DIAGONALS_Z;};
  }
  public Kind kind(){return kind;}''')
+ # Offhand selects material only. The flood fill still follows the original
+ # clicked block type and local plane; without a block in offhand keep the
+ # exact local sampled shapes as before. Capture once per plan, not per node.
+ s=once(s,'  int mode=mode(tool),limit=limit(tool);',r'''  int mode=mode(tool),limit=limit(tool);
+  BlockState offhand=kind==Kind.WAND?xsxWandOffhand(p.getOffhandItem()):null;''')
+ s=once(s,'   BlockState placed=kind==Kind.WAND?V179BuildingStates.placement(local):replacement;',r'''   BlockState placed=kind==Kind.WAND?(offhand==null?V179BuildingStates.placement(local):offhand):replacement;
+   if(offhand!=null&&!V179BuilderJobs.supported(world,dest,placed))continue;''')
+ s=once(s,' public Kind kind(){return kind;}',r''' public static BlockState xsxWandOffhand(ItemStack off){
+  return off.getItem() instanceof net.minecraft.world.item.BlockItem block
+    ?V179BuildingStates.placement(block.getBlock().defaultBlockState()):null;
+ }
+ public Kind kind(){return kind;}''')
  # Native FE bar and tooltip for all three items.
  pos=s.rfind("}")
  s=s[:pos]+r'''
@@ -134,6 +146,17 @@ def jobs(s):
    paused=0;
    if(j.failure.equals("Not enough FE."))j.failure="";
    Change c=j.changes.get(j.index++);''')
+ # Prefer the real offhand stack for wand material, then use the established
+ # inventory and backpack debit path. Keep exact item/component matching and
+ # revalidate at transaction commit. This also covers offhand not in inventory.
+ s=once(s,'  int amount=wanted.getCount();\n  var inv=p.getInventory();',r'''  int amount=wanted.getCount();
+  var inv=p.getInventory();
+  if(j.key.kind()==V179BuildingTool.Kind.WAND){
+   ItemStack offBlock=p.getOffhandItem();
+   if(offBlock.getCount()>=amount&&ItemStack.isSameItemSameComponents(offBlock,wanted))
+    return ()->{if(p.getOffhandItem()!=offBlock||offBlock.getCount()<amount||!ItemStack.isSameItemSameComponents(offBlock,wanted))return false;
+     offBlock.shrink(amount);inv.setChanged();return true;};
+  }''')
  # Plants collected from the wand target; undo removes the built block but
  # does not replant vegetation that has already been returned to the player.
  s=once(s,"j.done.add(new Change(c.pos(),c.old(),j.world.getBlockState(c.pos()),c.face()))",
@@ -165,4 +188,14 @@ def screen(s):
  s=once(s,"  for(Button b:copy)b.visible=isCopy;","  for(Button b:adjust)b.visible=!isCopy;\n  for(Button b:copy)b.visible=isCopy;")
  return s
 edit("client/V179BuildingToolScreen.java",screen)
+def preview(s):
+ # Material choice is relevant to the cached preview even when aim stays still.
+ # Cache only the Item identity (not count or copied stacks).
+ s=once(s,'private static Direction face,look;private static long last=-1;','private static Direction face,look;private static net.minecraft.world.item.Item offhandMaterial;private static long last=-1;')
+ s=once(s,'look=null;last=-1;','look=null;offhandMaterial=null;last=-1;')
+ s=once(s,'  boolean changed=world!=mc.level','  var material=mc.player.getOffhandItem().getItem();\n  boolean changed=offhandMaterial!=material||world!=mc.level')
+ s=once(s,'look=mc.player.getDirection();last=now;','look=mc.player.getDirection();offhandMaterial=material;last=now;')
+ return s
+edit("client/V179BuildingPreviewClient.java",preview)
+
 print("V179_V21_BUILDING_TOOLS_100K_FE_500_LIMIT_PLANT_REFUND_SOURCE_PASS")
