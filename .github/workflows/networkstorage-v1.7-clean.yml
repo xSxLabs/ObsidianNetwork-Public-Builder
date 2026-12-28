@@ -1,4 +1,4 @@
-# v21.2 player-persistent nano armor vault, visible skin, reactor chest position and Actions Wheel integration.
+# v21.1 player-persistent nano armor vault, visible skin, reactor chest position and Actions Wheel integration.
 # v21.1 experimental Nanotech animations and Arc Reactor, legacy equipment-cell compatibility fix.
 # v21 complete batch: Curios, nutrition/heal, ports, hardness, enchanting cell, fill card, powered building tools and reliable Nether timber.
 # v20: Hello Mr. Stark full Power Armor advancement, in addition to armed mob capture fix.
@@ -4797,6 +4797,8 @@ jobs:
               python3 features/v179/apply-v179-v211-nanotech.py
               python3 -m py_compile features/v179/apply-v179-v212-nanotech-storage.py
               python3 features/v179/apply-v179-v212-nanotech-storage.py
+              python3 -m py_compile features/v179/apply-v179-v213-nanotech-render.py
+              python3 features/v179/apply-v179-v213-nanotech-render.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -5037,6 +5039,7 @@ jobs:
               grep -Fq 'V179_HELLO_MR_STARK_FULL_SET_PASS' "$log"
               grep -Fq 'V179_V21_NEW_FEATURES_LOADED_WORLD_PASS' "$log"
               grep -Fq 'V179_V212_NANOTECH_VAULT_EXACT_ROUNDTRIP_CLASSIC_MIGRATION_PASS' "$log"
+              grep -Fq 'V179_V213_NANO_TRANSITION_STATE_PASS' "$log"
               grep -Fq 'V179_V21_ENCHANTING_DRIVE_REINSERT_PASS' "$log"
               grep -Fq 'V179_V20_SURVIVAL_WORLD_CONTROLLERS_PASS' "$log"
               grep -Fq 'V179_V20_EQUIPMENT_METER_EXCLUSION_PASS' "$log"
@@ -5227,17 +5230,17 @@ jobs:
 
           mkdir -p dist
           if [ "$GITHUB_REF_NAME" = "1.7.9" ]; then
-            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.9-v21.2.jar
-            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.9-v21.2.jar
-            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v21.2.jar
-            python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v21.2.jar
-            python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v21.2.jar
-            python3 tests/verify_v179_experience_jar.py dist/xSxLabs-Network-Storage-1.7.9-v21.2.jar
-            python3 tests/verify_v179_fluid_cells_jar.py dist/xSxLabs-Network-Storage-1.7.9-v21.2.jar
-            python3 tests/verify_v179_mob_chamber_jar.py dist/xSxLabs-Network-Storage-1.7.9-v21.2.jar
+            cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.9-v21.1.jar
+            python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.9-v21.1.jar
+            python3 tests/verify_v178_v24_models.py dist/xSxLabs-Network-Storage-1.7.9-v21.1.jar
+            python3 tests/verify_v178_v25_perf.py dist/xSxLabs-Network-Storage-1.7.9-v21.1.jar
+            python3 tests/verify_v179_refinery_jar.py dist/xSxLabs-Network-Storage-1.7.9-v21.1.jar
+            python3 tests/verify_v179_experience_jar.py dist/xSxLabs-Network-Storage-1.7.9-v21.1.jar
+            python3 tests/verify_v179_fluid_cells_jar.py dist/xSxLabs-Network-Storage-1.7.9-v21.1.jar
+            python3 tests/verify_v179_mob_chamber_jar.py dist/xSxLabs-Network-Storage-1.7.9-v21.1.jar
             python3 - <<'PY_V179_V19'
           import json,zipfile
-          with zipfile.ZipFile('dist/xSxLabs-Network-Storage-1.7.9-v21.2.jar') as z:
+          with zipfile.ZipFile('dist/xSxLabs-Network-Storage-1.7.9-v21.1.jar') as z:
            a='assets/obsidiannetwork/';d='data/obsidiannetwork/recipe/';j='dev/obsidiannetwork/'
            def read(p):return json.loads(z.read(p))
            for ident in ('bacon','raw_bacon'):
@@ -5294,7 +5297,8 @@ jobs:
            for cls,tokens in (
             ('powerarmor/V179NanotechSettings',(b'nanotech_settings',b'markReactor',b'copyOnDeath')),
             ('powerarmor/PowerArmorVisualEntity',(b'nanotech_deploy',b'nanotech_retract',b'xsxNanotech')),
-            ('client/V179ArcReactorClient',(b'V179_ARC_REACTOR_VISUAL',b'translateAndRotate')),
+            ('client/V179ArcReactorClient',(b'V179_ARC_REACTOR_VISUAL',b'translateAndRotate',b'getParentModel',b'RenderLayer')),
+            ('client/V179ArcReactorClient$Register',(b'addLayer',b'getPlayerRenderer')),
             ('client/V177JarvisSettingsScreen',(b'Nanotech Animation',b'Armor Animation'))
            ):
             raw=z.read(j+cls+'.class')
@@ -5312,7 +5316,7 @@ jobs:
             ('powerarmor/PowerArmorRecall',(b'V179NanotechVault',b'toggle')),
             ('client/NetworkActionWheelClient',(b'xsxArmorActionLabel',b'DEPLOY ARMOR',b'RETRACT ARMOR',b'PowerArmorExitPayload',b'PowerArmorRecallPayload')),
             ('client/PowerArmorExitRender659',(b'v212_nano_armor_only',b'headEquipment',b'setCanceled')),
-            ('powerarmor/V179NanotechSettings',(b'storedVisual',b'markStored',b'allowMode'))
+            ('powerarmor/V179NanotechSettings',(b'storedVisual',b'markStored',b'allowMode',b'markTransition',b'transitioning'))
            ):
             raw=z.read(j+cls+'.class')
             for token in tokens:assert token in raw,(cls,token)
@@ -5323,7 +5327,7 @@ jobs:
             assert {'obsidiannetwork:uranium_ore','obsidiannetwork:deepslate_uranium_ore'}<=set(read('data/minecraft/tags/block/'+tag+'.json')['values'])
           print('V179_V19_FINAL_JAR_HUNGER_BACON_HARVEST_HORSE_ARMOR_PASS')
           PY_V179_V19
-            python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v21.2.jar
+            python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v21.1.jar
           elif [ "$GITHUB_REF_NAME" = "1.7.8" ]; then
             cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v25.jar
             python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.8-v25.jar
@@ -5651,7 +5655,7 @@ jobs:
         if: github.ref != 'refs/heads/v1.7.6' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '_EXPLICIT_BUILD_')
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref == 'refs/heads/1.7.9' && 'xsxlabs-network-storage-1.7.9-v21.2' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
+          name: ${{ github.ref == 'refs/heads/1.7.9' && 'xsxlabs-network-storage-1.7.9-v21.1' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
