@@ -4803,6 +4803,8 @@ jobs:
               python3 features/v179/apply-v179-v214-chisel-snow-nano.py
               python3 -m py_compile features/v179/apply-v179-v215-reactor-visibility.py
               python3 features/v179/apply-v179-v215-reactor-visibility.py
+              python3 -m py_compile features/v179/apply-v179-v216-arc-reactor.py
+              python3 features/v179/apply-v179-v216-arc-reactor.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -5048,6 +5050,7 @@ jobs:
               grep -Fq 'V179_V213_NANO_TRANSITION_STATE_PASS' "$log"
               grep -Fq 'V179_V214_CHISEL_RECIPE_AND_SNOW_PASS' "$log"
               grep -Fq 'V179_V215_REACTOR_VISIBILITY_INDEPENDENT_FLAGS_PASS' "$log"
+              grep -Fq 'V179_V216_ARC_REACTOR_STORED_ONLY_FUEL_BUFFER_HOTBAR_CODEC_PASS' "$log"
               grep -Fq 'V179_V21_ENCHANTING_DRIVE_REINSERT_PASS' "$log"
               grep -Fq 'V179_V20_SURVIVAL_WORLD_CONTROLLERS_PASS' "$log"
               grep -Fq 'V179_V20_EQUIPMENT_METER_EXCLUSION_PASS' "$log"
@@ -5323,6 +5326,10 @@ jobs:
            assert b'reactorVisible' in z.read(j+'client/V179ArcReactorClient.class')
            assert b'powerarmor reactor toggle' in z.read(j+'client/V177JarvisSettingsScreen.class')
            assert b'toggleReactorVisibility' in z.read(j+'powerarmor/PowerArmorCommands.class')
+           assert b'powerarmor reactor open' in z.read(j+'client/NetworkActionWheelClient.class')
+           assert b'validFuel' in z.read(j+'powerarmor/V179ArcReactorMenu$2.class')
+           assert all(t in z.read(j+'powerarmor/V179ArcReactor.class') for t in (b'fuelMultiplier',b'chargeStored',b'chargeTool',b'copyOnDeath',b'arc_reactor'))
+           assert b'V179_ARC_REACTOR' in z.read(j+'registry/ModMenus.class')
            assert b'xsxFindChiselStonecutting' in z.read(j+'menu/TemplateCreatorMenu.class')
            assert b'SNOW' in z.read(j+'building/V179BuildingStates.class')
            wand_jobs=z.read(j+'building/V179BuilderJobs.class')
