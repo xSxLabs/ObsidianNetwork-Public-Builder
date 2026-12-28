@@ -240,7 +240,7 @@ edit("powerarmor/PowerArmorCommands.java",lambda s:once(s," public static int re
 # Existing action IDs 0/3, payloads and user visibility preferences remain
 # identical. Only the visible name changes when the suit is inside the reactor.
 def wheel(s):
- return once(s,'i==12?"WHEEL SETTINGS":ACTIONS[i];','i==12?"WHEEL SETTINGS":xsxArmorActionLabel(i);')
+ return once(s,':ACTIONS[i];',':xsxArmorActionLabel(i);')
 def wheel_labels(s):
  s=wheel(s)
  pos=s.rfind("}")
