@@ -5039,6 +5039,7 @@ jobs:
               grep -Fq 'V179_HELLO_MR_STARK_FULL_SET_PASS' "$log"
               grep -Fq 'V179_V21_NEW_FEATURES_LOADED_WORLD_PASS' "$log"
               grep -Fq 'V179_V21_WAND_DIAGONAL_SIX_FACES_PASS' "$log"
+              grep -Fq 'V179_V21_WAND_OFFHAND_MATERIAL_PASS' "$log"
               grep -Fq 'V179_V212_NANOTECH_VAULT_EXACT_ROUNDTRIP_CLASSIC_MIGRATION_PASS' "$log"
               grep -Fq 'V179_V213_NANO_TRANSITION_STATE_PASS' "$log"
               grep -Fq 'V179_V21_ENCHANTING_DRIVE_REINSERT_PASS' "$log"
@@ -5311,6 +5312,7 @@ jobs:
             for name in ('equip','unequip','entry_open','entry_close','exit_open','exit_close','recall_flight','recall_dock','nanotech_deploy','nanotech_retract','nanotech_park'):
              assert 'animation.power_armor.'+name in clips,(mk,name)
            assert b'xsxWandDiagonalOffsets' in z.read(j+'building/V179BuildingTool.class')
+           assert b'xsxWandOffhand' in z.read(j+'building/V179BuildingTool.class')
            for cls,tokens in (
             ('powerarmor/V179NanotechVault',(b'nanotech_vault',b'deployNow',b'retractNow',b'toggle',b'copyOnDeath')),
             ('powerarmor/V179NanotechVault$Vault',(b'OPTIONAL_CODEC',b'stored',b'previous')),
