@@ -322,6 +322,20 @@ def preferences(s):
  s=once(s,'"Backpack Magnet"','"Backpack Magnet","Open Arc Reactor"')
  return s
 edit("client/V178WheelPreferences.java",preferences)
+def wheelSettings(s):
+ # The preceding magnet patch has thirteen configurable actions and
+ # skips action id 12 (the always-accessible wheel settings sector).
+ m=re.search(r'for\s*\(\s*int\s+(\w+)\s*=\s*0\s*;\s*\1\s*<\s*13\s*;',s)
+ assert m,"wheel settings action count"
+ old=m.group(0)
+ s=once(s,old,old.replace("13","14"))
+ # Render action ids 0..11, 13, 14 in the seven existing rows.
+ pat=r'(\b(\w+)\s*==\s*12\s*\?\s*13\s*:\s*\2\b)'
+ s,n=re.subn(pat,r'(\2>=12?\2+1:\2)',s)
+ assert n==1,"wheel settings action mapping"
+ return s
+edit("client/V178WheelSettingsScreen.java",wheelSettings)
+
 # The current armored offset is approved. Only unarmored depth is changed.
 edit("client/V179ArcReactorClient.java",lambda s:once(s,"(armored?-3.35F:-2.12F)/16F","(armored?-3.35F:-2.23F)/16F"))
 # Real loaded-world fixture: no worn charging, stored charging, exact fuel
@@ -344,6 +358,13 @@ s=once(s,a,a+r'''
             menu216.getSlot(i216+1).mayPlace(dual216)||menu216.getSlot(i216+1).mayPlace(quad216)||
             menu216.getSlot(i216+1).mayPlace(unrelated216)||menu216.getSlot(i216+1).mayPickup(player18))
           throw new IllegalStateException("Arc Reactor slot separation");
+        }
+        for(int mk216=1;mk216<=24;mk216++)for(int part216=0;part216<4;part216++){
+         String name216="obsidiannetwork:power_armor_"+(mk216==1?"":"mk"+mk216+"_")+suffixNano[part216];
+         var item216=net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.parse(name216)).orElseThrow();
+         var armor216=new ItemStack(item216);
+         if(dev.obsidiannetwork.powerarmor.PowerArmorRuntime.tier(armor216,part216)!=mk216||menu216.getSlot(0).mayPlace(armor216))
+          throw new IllegalStateException("Arc Reactor MK slot type "+name216);
         }
         dev.obsidiannetwork.powerarmor.V179ArcReactor.setFuel(player18,rod216);
         dev.obsidiannetwork.powerarmor.V179ArcReactor.setFuel(player18,unrelated216);
