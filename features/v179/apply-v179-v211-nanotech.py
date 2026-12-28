@@ -133,13 +133,19 @@ def render(s):
 edit("client/PowerArmorExitRender659.java",render)
 # JARVIS settings: a separate tab, both choices explicit and synced on server.
 def screen(s):
- s=once(s,'  button(x,y,58,"VOICE",()->{page=0;subpage=0;});\n  button(x+60,y,58,"SCAN",()->{page=1;subpage=0;});\n  button(x+120,y,58,"ALERTS",()->{page=2;subpage=0;});\n  button(x+180,y,58,"MODULES",()->{page=3;subpage=0;});','''  button(x,y,45,"VOICE",()->{page=0;subpage=0;});
-  button(x+48,y,45,"SCAN",()->{page=1;subpage=0;});
-  button(x+96,y,45,"ALERTS",()->{page=2;subpage=0;});
-  button(x+144,y,46,"MODULES",()->{page=3;subpage=0;});
-  button(x+192,y,46,"ARMOR",()->{page=4;subpage=0;});''')
+ # Preserve all five existing JARVIS categories including the v178 HUD.
+ s=once(s,'''  button(x,y,46,"VOICE",()->{page=0;subpage=0;});
+  button(x+48,y,46,"SCAN",()->{page=1;subpage=0;});
+  button(x+96,y,46,"ALERTS",()->{page=2;subpage=0;});
+  button(x+144,y,46,"MODS",()->{page=3;subpage=0;});
+  button(x+192,y,46,"HUD",()->{page=4;subpage=0;});''','''  button(x,y,38,"VOICE",()->{page=0;subpage=0;});
+  button(x+40,y,38,"SCAN",()->{page=1;subpage=0;});
+  button(x+80,y,38,"ALERTS",()->{page=2;subpage=0;});
+  button(x+120,y,38,"MODS",()->{page=3;subpage=0;});
+  button(x+160,y,38,"HUD",()->{page=4;subpage=0;});
+  button(x+200,y,38,"ARMOR",()->{page=5;subpage=0;});''')
  s=once(s,"  y+=27;\n  if(page==0&&subpage==0){",'''  y+=27;
-  if(page==4){
+  if(page==5){
    button(x,y+20,238,"Classic Animation",()->xsxSelect(false));
    button(x,y+46,238,"Nanotech Animation (Experimental)",()->xsxSelect(true));
    button(x,y+168,238,"DONE",()->this.onClose());
@@ -153,7 +159,7 @@ def screen(s):
  }
  @Override public void extractBackground(''')
  s=once(s,'      this.width/2-105,Math.max(10,this.height/2-148),0xff75d9ea);','''      this.width/2-105,Math.max(10,this.height/2-148),0xff75d9ea);
-  if(page==4){
+  if(page==5){
    var p=net.minecraft.client.Minecraft.getInstance().player;
    int y=Math.max(22,this.height/2-125)+27;
    String mode=p!=null&&dev.obsidiannetwork.powerarmor.V179NanotechSettings.nanotech(p)?"Nanotech":"Classic";
@@ -193,7 +199,10 @@ public final class V179ArcReactorClient {
   try{
    pose.translate(0F,1.5F,0F);pose.scale(-1F,-1F,1F);
    e.getRenderer().getModel().body.translateAndRotate(pose);
-   pose.translate(0F,5.0F/16F,-3.15F/16F);
+   // Standby fits directly against the skin. Lift forward above the worn
+   // chest layer to prevent clipping into the original armor.
+   boolean armored=!p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty();
+   pose.translate(0F,5.0F/16F,(armored?-3.65F:-2.20F)/16F);
    pose.scale(.22F,.22F,.22F);
    model.submit(pose,e.getSubmitNodeCollector(),0xF000F0,OverlayTexture.NO_OVERLAY,0);
   }finally{pose.popPose();}
