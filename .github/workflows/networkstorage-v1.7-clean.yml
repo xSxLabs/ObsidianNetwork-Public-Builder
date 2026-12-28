@@ -4807,6 +4807,8 @@ jobs:
               python3 features/v179/apply-v179-v216-arc-reactor.py
               python3 -m py_compile features/v179/apply-v179-v22-block-hardness.py
               python3 features/v179/apply-v179-v22-block-hardness.py
+              python3 -m py_compile features/v179/apply-v179-v22-enchanting-priority.py
+              python3 features/v179/apply-v179-v22-enchanting-priority.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -5054,6 +5056,7 @@ jobs:
               grep -Fq 'V179_V215_REACTOR_VISIBILITY_INDEPENDENT_FLAGS_PASS' "$log"
               grep -Fq 'V179_V216_ARC_REACTOR_STORED_ONLY_FUEL_BUFFER_HOTBAR_CODEC_PASS' "$log"
               grep -Fq 'V179_V21_ENCHANTING_DRIVE_REINSERT_PASS' "$log"
+              grep -Fq 'V179_V22_ENCHANTING_MIXED_REAL_DRIVE_PRIORITY_PASS' "$log"
               grep -Fq 'V179_V20_SURVIVAL_WORLD_CONTROLLERS_PASS' "$log"
               grep -Fq 'V179_V20_EQUIPMENT_METER_EXCLUSION_PASS' "$log"
               grep -Fq 'V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS' "$log"
