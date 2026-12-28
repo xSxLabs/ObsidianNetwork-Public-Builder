@@ -41,13 +41,7 @@ edit("mixin/V176WornSkinRenderTypeMixin.java",skin)
 def snow(s):
  return once(s,"return s.is(Blocks.LEAF_LITTER)||s.is(Blocks.SHORT_GRASS)","return s.is(Blocks.SNOW)||s.is(Blocks.LEAF_LITTER)||s.is(Blocks.SHORT_GRASS)")
 edit("building/V179BuildingStates.java",snow)
-# Preserve actual layer count when the existing plant-refund path returns
-# a snow layer item. Full snow blocks and powder snow are not replaceable.
-def refund(s):
- a="p.getInventory().placeItemBackInInventory(new ItemStack(c.old().getBlock().asItem(),V179BuildingStates.units(c.old())));"
- b="p.getInventory().placeItemBackInInventory(new ItemStack(c.old().getBlock().asItem(),plantTarget&&c.old().is(net.minecraft.world.level.block.Blocks.SNOW)?c.old().getValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS):V179BuildingStates.units(c.old())));"
- return once(s,a,b)
-edit("building/V179BuilderJobs.java",refund)
+# Existing V179BuildingStates.units already preserves the layers property on refunds.
 def creator(s):
  # Use the server's live RecipeMap (including tags/datapacks), not mod IDs.
  # Preserve the CHISEL kind so the machine gate remains Auto Chiseler.
