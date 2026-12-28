@@ -49,6 +49,32 @@ def tool(s):
  s=once(s,'else if(action>=10&&action<=14)write(tool,"limit",Integer.toString(Math.min(V179BuildingConfig.limit(),new int[]{1,64,128,256,500}[action-10])));',
  '''else if(action>=10&&action<=14)write(tool,"limit",Integer.toString(Math.min(V179BuildingConfig.limit(),new int[]{1,64,128,256,500}[action-10])));
    else if(action>=22&&action<=25)write(tool,"limit",Integer.toString(Math.clamp(limit(tool)+new int[]{-10,-1,1,10}[action-22],1,V179BuildingConfig.limit())));''')
+ # Surface-mode WAND only: retain the four cardinal neighbors first, then
+ # enqueue the four corner neighbors in the same plane. No depth traversal.
+ s=once(s,'''    if(seen.add(next))pending.addLast(next);
+   }
+  }
+  return changes;''','''    if(seen.add(next))pending.addLast(next);
+   }
+   if(kind==Kind.WAND&&mode==0){
+    for(BlockPos offset:xsxWandDiagonalOffsets(face)){
+     BlockPos next=at.offset(offset);
+     if(seen.add(next))pending.addLast(next);
+    }
+   }
+  }
+  return changes;''')
+ s=once(s,' public Kind kind(){return kind;}',r''' // Shared by preview and actual placement through facePlan.
+ private static final java.util.List<BlockPos> XSX_DIAGONALS_X=java.util.List.of(
+  new BlockPos(0,-1,-1),new BlockPos(0,-1,1),new BlockPos(0,1,-1),new BlockPos(0,1,1));
+ private static final java.util.List<BlockPos> XSX_DIAGONALS_Y=java.util.List.of(
+  new BlockPos(-1,0,-1),new BlockPos(-1,0,1),new BlockPos(1,0,-1),new BlockPos(1,0,1));
+ private static final java.util.List<BlockPos> XSX_DIAGONALS_Z=java.util.List.of(
+  new BlockPos(-1,-1,0),new BlockPos(-1,1,0),new BlockPos(1,-1,0),new BlockPos(1,1,0));
+ public static java.util.List<BlockPos> xsxWandDiagonalOffsets(Direction face){
+  return switch(face.getAxis()){case X->XSX_DIAGONALS_X;case Y->XSX_DIAGONALS_Y;case Z->XSX_DIAGONALS_Z;};
+ }
+ public Kind kind(){return kind;}''')
  # Native FE bar and tooltip for all three items.
  pos=s.rfind("}")
  s=s[:pos]+r'''
