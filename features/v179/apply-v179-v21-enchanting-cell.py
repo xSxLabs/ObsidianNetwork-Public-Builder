@@ -63,9 +63,10 @@ def item(s):
  # readStore validates the lane for the shell even when the payload is empty.
  begin=s.index("EquipmentCellStore readStore(");end=s.index("void writeStore(",begin)
  part=s[begin:end]
- part,n=re.subn(r'return\s+(new EquipmentCellStore\(\)|EquipmentCellStore\.decode\([^;]+\))\s*;',r'return \1.xsxSelectEnchanting(this instanceof EnchantingCellItem);',part)
- assert n in (1,2),n
- # Handle a single ternary return if the source uses that form instead.
+ part,n=re.subn(r'new EquipmentCellStore\(\)(?!\.xsxSelectEnchanting)',r'new EquipmentCellStore().xsxSelectEnchanting(this instanceof EnchantingCellItem)',part)
+ assert n==1,n
+ part,n=re.subn(r'EquipmentCellStore\.decode\(([^;]+?)\)(?=\s*;)',r'EquipmentCellStore.decode(\1).xsxSelectEnchanting(this instanceof EnchantingCellItem)',part)
+ assert n==1,n
  s=s[:begin]+part+s[end:]
  return s
 edit("item/EquipmentCellItem.java",item)
