@@ -19,9 +19,9 @@ def store(s):
  s=s[:a]+r'''
  private boolean xsxEnchanting;
  public static boolean xsxIsBook(ItemKey key){return "minecraft:enchanted_book".equals(key.itemId());}
- private boolean xsxAccepts(ItemKey key){return xsxEnchanting?xsxIsBook(key):EquipmentEligibility.isEquipment(key)&&!xsxIsBook(key);}
+ private boolean xsxAccepts(ItemKey key){return xsxEnchanting?xsxIsBook(key):(EquipmentEligibility.isEquipment(key)||xsxIsBook(key));}
  public EquipmentCellStore xsxSelectEnchanting(boolean enchanting){
-  if(xsxEnchanting!=enchanting&&used!=0)throw new IllegalArgumentException("Wrong cell contents for storage type");
+  if(enchanting&&!xsxEnchanting&&used!=0)throw new IllegalArgumentException("Wrong cell contents for storage type");
   xsxEnchanting=enchanting;return this;
  }
  public boolean xsxEnchanting(){return xsxEnchanting;}
@@ -48,7 +48,7 @@ def store(s):
  check=re.search(r'if\s*\(\s*'+re.escape(owner)+r'\.used\s*\+',part)
  assert check,"decode capacity check"
  at=check.start()
- part=part[:at]+f'if({owner}.used==0L){owner}.xsxEnchanting=xsxIsBook({key});\n      if(!{owner}.xsxAccepts({key}))throw new IllegalArgumentException("Mixed cell contents");\n      '+part[at:]
+ part=part[:at]+f'if({owner}.used==0L){owner}.xsxEnchanting=xsxIsBook({key});\n      else if(!xsxIsBook({key})){owner}.xsxEnchanting=false;\n      '+part[at:]
  s=s[:start]+part
  return s
 edit("core/EquipmentCellStore.java",store)
