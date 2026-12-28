@@ -1476,7 +1476,6 @@ jobs:
                 }
                 long elapsed=System.nanoTime()-start;
                 System.out.println("FULL_EQUIPMENT_CELL_PHASE_NS insert="+insertNs+" remove="+removeNs+" decode="+decodeNs+" max_insert="+maxInsertNs+" max_remove="+maxRemoveNs+" max_decode="+maxDecodeNs+" cycles=25 types=257");
-                System.out.println("FULL_EQUIPMENT_CELL_REINSERT_NS "+elapsed+" cycles=25 count=64000 types=257");
                 // Separate full enchanted-book cell with 257 distinct keys:
                 // real drive insertion/removal must preserve the shell and all
                 // descriptors, not just the in-memory storage implementation.
@@ -1507,6 +1506,7 @@ jobs:
                   }
                 }
                 System.out.println("V179_V21_ENCHANTING_DRIVE_REINSERT_PASS");
+                System.out.println("FULL_EQUIPMENT_CELL_REINSERT_NS "+elapsed+" cycles=25 count=64000 types=257");
                 h.succeed();
               }
             }
