@@ -1435,11 +1435,10 @@ jobs:
                 var pos=h.absolutePos(new BlockPos(2,1,2));
                 level.setBlock(pos,ObsidianNetwork.STORAGE_DRIVE.get().defaultBlockState(),3);
                 var drive=(dev.obsidiannetwork.blockentity.StorageDriveBlockEntity)level.getBlockEntity(pos);
-                net.minecraft.world.item.Item cellItem=null;
-                for(var candidate:net.minecraft.core.registries.BuiltInRegistries.ITEM)
-                  if(candidate instanceof dev.obsidiannetwork.item.EquipmentCellItem){cellItem=candidate;break;}
-                if(cellItem==null)throw new IllegalStateException("Equipment cell not registered");
-                var item=(dev.obsidiannetwork.item.EquipmentCellItem)cellItem;
+                // Select the original equipment cell explicitly. The new
+                // Enchanting Cell subclasses it but correctly rejects swords.
+                var cellItem=ObsidianNetwork.EQUIPMENT_CELL_64K.get();
+                var item=cellItem;
                 var store=new dev.obsidiannetwork.core.EquipmentCellStore();
                 var key=dev.obsidiannetwork.core.ItemKey.ofCanonicalComponents("minecraft:diamond_sword",new byte[0]);
                 // Stress distinct equipment descriptors, not only a single 64k stack.
@@ -1478,6 +1477,36 @@ jobs:
                 long elapsed=System.nanoTime()-start;
                 System.out.println("FULL_EQUIPMENT_CELL_PHASE_NS insert="+insertNs+" remove="+removeNs+" decode="+decodeNs+" max_insert="+maxInsertNs+" max_remove="+maxRemoveNs+" max_decode="+maxDecodeNs+" cycles=25 types=257");
                 System.out.println("FULL_EQUIPMENT_CELL_REINSERT_NS "+elapsed+" cycles=25 count=64000 types=257");
+                // Separate full enchanted-book cell with 257 distinct keys:
+                // real drive insertion/removal must preserve the shell and all
+                // descriptors, not just the in-memory storage implementation.
+                var enchanting=ObsidianNetwork.ENCHANTING_CELL.get();
+                var bookStack=new net.minecraft.world.item.ItemStack(enchanting);
+                var books=enchanting.readStore(bookStack);
+                var bookKey=dev.obsidiannetwork.core.ItemKey.ofCanonicalComponents("minecraft:enchanted_book",new byte[0]);
+                if(books.insertExact(key,new byte[0],1L)!=0)throw new IllegalStateException("Enchanting Cell accepted sword");
+                for(int i=0;i<256;i++){
+                  byte[] descriptor=java.nio.ByteBuffer.allocate(4).putInt(i).array();
+                  var distinct=dev.obsidiannetwork.core.ItemKey.ofCanonicalComponents("minecraft:enchanted_book",descriptor);
+                  if(books.insertExact(distinct,descriptor,1L)!=1L)throw new IllegalStateException("Enchanting descriptor fill failed");
+                }
+                if(books.insertExact(bookKey,new byte[0],63745L)!=63744L||books.free()!=0)
+                  throw new IllegalStateException("Enchanting Cell capacity");
+                enchanting.writeStore(bookStack,books);
+                for(int cycle=0;cycle<25;cycle++){
+                  if(!drive.insertCellAt(0,bookStack))throw new IllegalStateException("Enchanting Cell drive insert failed "+cycle);
+                  bookStack=drive.removeCellAt(0);
+                  if(bookStack.getItem()!=enchanting)throw new IllegalStateException("Enchanting Cell shell lost");
+                  var decoded=enchanting.readStore(bookStack);
+                  if(decoded.used()!=64000L||decoded.types()!=257||decoded.amount(bookKey)!=63744L||decoded.insertExact(key,new byte[0],1L)!=0)
+                    throw new IllegalStateException("Enchanting Cell roundtrip failed "+cycle);
+                  for(int i=0;i<256;i++){
+                    byte[] descriptor=java.nio.ByteBuffer.allocate(4).putInt(i).array();
+                    var distinct=dev.obsidiannetwork.core.ItemKey.ofCanonicalComponents("minecraft:enchanted_book",descriptor);
+                    if(decoded.amount(distinct)!=1L)throw new IllegalStateException("Enchanting Cell descriptor lost "+i);
+                  }
+                }
+                System.out.println("V179_V21_ENCHANTING_DRIVE_REINSERT_PASS");
                 h.succeed();
               }
             }
@@ -5034,6 +5063,7 @@ jobs:
               grep -Fq 'V179_V21_ARMED_MOBS_REAL_INTERACTION_CAPTURE_PASS' "$log"
               grep -Fq 'V179_HELLO_MR_STARK_FULL_SET_PASS' "$log"
               grep -Fq 'V179_V21_NEW_FEATURES_LOADED_WORLD_PASS' "$log"
+              grep -Fq 'V179_V21_ENCHANTING_DRIVE_REINSERT_PASS' "$log"
               grep -Fq 'V179_V20_SURVIVAL_WORLD_CONTROLLERS_PASS' "$log"
               grep -Fq 'V179_V20_EQUIPMENT_METER_EXCLUSION_PASS' "$log"
               grep -Fq 'V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS' "$log"
