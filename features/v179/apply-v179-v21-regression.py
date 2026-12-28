@@ -37,6 +37,19 @@ s=s.replace(anchor,anchor+r'''
        throw new IllegalStateException("v21 plant target policy");
       if(!(ObsidianNetwork.V179_FILL_CARD.get() instanceof dev.obsidiannetwork.mining.V178MiningShapeCard))
        throw new IllegalStateException("v21 fill card shape integration");
+      // All six clicked faces: four unique diagonal offsets, no depth.
+      for(var face21:net.minecraft.core.Direction.values()){
+       var diagonal21=dev.obsidiannetwork.building.V179BuildingTool.xsxWandDiagonalOffsets(face21);
+       if(diagonal21.size()!=4||new java.util.HashSet<>(diagonal21).size()!=4)
+        throw new IllegalStateException("Wand diagonal neighbor count");
+       for(var offset21:diagonal21){
+        int normal21=switch(face21.getAxis()){case X->offset21.getX();case Y->offset21.getY();case Z->offset21.getZ();};
+        if(normal21!=0||Math.abs(offset21.getX())+Math.abs(offset21.getY())+Math.abs(offset21.getZ())!=2
+           ||Math.abs(offset21.getX())>1||Math.abs(offset21.getY())>1||Math.abs(offset21.getZ())>1)
+         throw new IllegalStateException("Wand diagonal plane violation");
+       }
+      }
+      System.out.println("V179_V21_WAND_DIAGONAL_SIX_FACES_PASS");
       System.out.println("V179_V21_NEW_FEATURES_LOADED_WORLD_PASS");
      }
 ''',1)
