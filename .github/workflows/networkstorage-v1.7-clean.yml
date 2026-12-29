@@ -179,7 +179,7 @@ run-name: 'xSxLabs ${{ github.ref_name }} - ${{ github.event.head_commit.message
 'on':
   workflow_dispatch:
   push:
-    branches: [v1.7, v1.7.2, v1.7.3, v1.7.4, v1.7.5, v1.7.6, 1.7.6-powerbank, 1.7.7, 1.7.8, 1.7.9, feature/v1.7.4-multiblock-recovery, feature/v1.7.4-machine-guis, feature/v1.7.4-multiblock-animations, feature/v1.7.4-nutrition, feature/v1.7.4-guidebook, feature/v1.7.4-guidebook-sizes, feature/v1.7.4-planter-mod-crops, feature/v1.7.4-batched-polish-461, hotfix/v1.7.4-cable-drops-facades, fix/v176-energy-accounting-conservation-after-b1292]
+    branches: [experiment/v22-isolated]
 
 
 
@@ -215,8 +215,9 @@ jobs:
           # Build exactly the triggering revision, not a later branch HEAD.
           ref: ${{ github.sha }}
       - name: B663 v1.7.6 module fast preflight
-        if: github.ref == 'refs/heads/v1.7.6' || github.ref == 'refs/heads/1.7.6-powerbank' || github.ref == 'refs/heads/1.7.7' || (github.ref == 'refs/heads/1.7.8' || github.ref == 'refs/heads/1.7.9') || github.ref == 'refs/heads/fix/v176-energy-accounting-conservation-after-b1292'
+        if: github.ref == 'refs/heads/v1.7.6' || github.ref == 'refs/heads/1.7.6-powerbank' || github.ref == 'refs/heads/1.7.7' || (github.ref == 'refs/heads/1.7.8' || (github.ref == 'refs/heads/1.7.9' || github.ref == 'refs/heads/experiment/v22-isolated')) || github.ref == 'refs/heads/fix/v176-energy-accounting-conservation-after-b1292'
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           set -euo pipefail
           python3 -m py_compile features/v176/*.py tests/test_v176_micro_mg_module.py
           python3 -m unittest discover -s tests -p 'test_v176_multitool.py' -v
@@ -360,6 +361,7 @@ jobs:
       - name: B640 multiblock mining 12-block preflight
         if: github.ref == 'refs/heads/v1.7.5'
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           set -euo pipefail
           python3 -m py_compile features/v175/apply-v175-multiblock-pickaxe-638.py tests/test_v175_multiblock_mining_fixture_640.py
           python3 -m unittest discover -s tests -p 'test_v175_multiblock_mining_fixture_640.py' -v
@@ -370,6 +372,7 @@ jobs:
         # Avoid redundant legacy Python suites and repeat Pillow installation.
         if: github.ref != 'refs/heads/v1.7.6' && github.ref != 'refs/heads/fix/v176-energy-accounting-conservation-after-b1292'
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           set -euo pipefail
           python3 -m py_compile features/v174/*.py tests/test_v174_network_vision_xray_469.py
           python3 tests/test_v174_network_vision_xray_469.py
@@ -396,6 +399,7 @@ jobs:
         env:
           PRIVATE_SOURCE_TOKEN: ${{ secrets.PRIVATE_SOURCE_TOKEN }}
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           set +x
           python3 - <<'PY'
           import os, sys, urllib.request, urllib.error
@@ -424,6 +428,7 @@ jobs:
           path: private
       - name: Fast private v1.7.4 ingame patch syntax preflight
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           set -euo pipefail
           python3 -m py_compile private/fixes/apply-v174-ingame-batch-483.py private/fixes/apply-v174-complete-white-multiblocks-485.py private/fixes/apply-v174-reactor-real-controls-489.py private/fixes/apply-v174-ingame-495.py private/fixes/apply-v174-slots-496.py private/fixes/apply-v174-energy-497.py private/fixes/apply-v174-energy-cell-transfer-498.py private/fixes/apply-v174-energy-cell-transfer-499.py private/fixes/apply-v174-energy-cell-capacity-500.py private/fixes/apply-v174-solar-unlimited-502.py private/fixes/apply-v174-all-ingame-fixes-503.py private/fixes/apply-v174-energy-cable-ui-503.py private/fixes/apply-v174-all-ingame-fixes-508.py private/fixes/apply-v174-test-roundup-514a.py private/fixes/apply-v174-test-roundup-514b.py private/fixes/apply-v174-test-roundup-514c.py private/fixes/apply-v174-test-roundup-514d.py
           echo 'B514_PRIVATE_PATCH_SYNTAX_PASS'
@@ -446,17 +451,18 @@ jobs:
             ~/.gradle/wrapper
           key: xsxlabs-neoforge-26-1-2-jdk25-linux-deps-v1
       - name: Restore exact delivered v12 JARVIS voice cache
-        if: github.ref == 'refs/heads/1.7.9'
+        if: (github.ref == 'refs/heads/1.7.9' || github.ref == 'refs/heads/experiment/v22-isolated')
         id: jarvis_v12_cache
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/xsxlabs/jarvis-v12
           key: xsxlabs-jarvis-v12-530b80dc67a26be85
       - name: Restore and validate immutable v12 JARVIS reference
-        if: github.ref == 'refs/heads/1.7.9'
+        if: (github.ref == 'refs/heads/1.7.9' || github.ref == 'refs/heads/experiment/v22-isolated')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           set -euo pipefail
           VOICE="$HOME/.cache/xsxlabs/jarvis-v12"
           if ! python3 features/v179/freeze-v179-jarvis-v12.py --source "$VOICE"; then
@@ -473,13 +479,13 @@ jobs:
             python3 features/v179/freeze-v179-jarvis-v12.py --artifact "$archive" --output "$VOICE"
           fi
       - name: Save verified v12 JARVIS reference cache
-        if: github.ref == 'refs/heads/1.7.9' && steps.jarvis_v12_cache.outputs.cache-hit != 'true'
+        if: (github.ref == 'refs/heads/1.7.9' || github.ref == 'refs/heads/experiment/v22-isolated') && steps.jarvis_v12_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ~/.cache/xsxlabs/jarvis-v12
           key: xsxlabs-jarvis-v12-530b80dc67a26be85
       - name: Renew exact v12 voice-only reference artifact
-        if: github.ref == 'refs/heads/1.7.9'
+        if: (github.ref == 'refs/heads/1.7.9' || github.ref == 'refs/heads/experiment/v22-isolated')
         uses: actions/upload-artifact@v4
         with:
           name: xsxlabs-jarvis-v12-frozen
@@ -488,6 +494,7 @@ jobs:
           if-no-files-found: error
       - name: Reconstruct v1.0.5 baseline and inspect Importer
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           set -euo pipefail
           # Verify the restart harness before an expensive source reconstruction.
           # #206: capture raw standalone cable face modes and BFS positions on both JVMs.
@@ -4809,6 +4816,8 @@ jobs:
               python3 features/v179/apply-v179-v22-block-hardness.py
               python3 -m py_compile features/v179/apply-v179-v22-enchanting-priority.py
               python3 features/v179/apply-v179-v22-enchanting-priority.py
+              python3 -m py_compile experiments/apply-animationstest-v5.py
+              python3 experiments/apply-animationstest-v5.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -5055,6 +5064,7 @@ jobs:
               grep -Fq 'V179_V214_CHISEL_RECIPE_AND_SNOW_PASS' "$log"
               grep -Fq 'V179_V215_REACTOR_VISIBILITY_INDEPENDENT_FLAGS_PASS' "$log"
               grep -Fq 'V179_V216_ARC_REACTOR_STORED_ONLY_FUEL_BUFFER_HOTBAR_CODEC_PASS' "$log"
+              grep -Fq 'ANIMATIONSTEST_V5_MODULAR_FLIGHT_RULES_PASS' "$log"
               grep -Fq 'V179_V21_ENCHANTING_DRIVE_REINSERT_PASS' "$log"
               grep -Fq 'V179_V22_ENCHANTING_MIXED_REAL_DRIVE_PRIORITY_PASS' "$log"
               grep -Fq 'V179_V20_SURVIVAL_WORLD_CONTROLLERS_PASS' "$log"
@@ -5627,8 +5637,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Verify B1075 companion/gun binaries and distributable JAR
-        if: (github.ref == 'refs/heads/v1.7.6' || github.ref == 'refs/heads/1.7.6-powerbank' || github.ref == 'refs/heads/1.7.7' || (github.ref == 'refs/heads/1.7.8' || github.ref == 'refs/heads/1.7.9') || github.ref == 'refs/heads/fix/v176-energy-accounting-conservation-after-b1292') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '_EXPLICIT_BUILD_'))
+        if: (github.ref == 'refs/heads/v1.7.6' || github.ref == 'refs/heads/1.7.6-powerbank' || github.ref == 'refs/heads/1.7.7' || (github.ref == 'refs/heads/1.7.8' || (github.ref == 'refs/heads/1.7.9' || github.ref == 'refs/heads/experiment/v22-isolated')) || github.ref == 'refs/heads/fix/v176-energy-accounting-conservation-after-b1292') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '_EXPLICIT_BUILD_'))
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           set -euo pipefail
           python3 - <<'PY_B1075_JAR'
           from pathlib import Path
@@ -5665,6 +5676,7 @@ jobs:
       - name: Verify B1074 distributable JAR exists
         if: github.ref == 'refs/heads/v1.7.6' && contains(github.event.head_commit.message, 'B1074_EXPLICIT_BUILD_20261104')
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           set -euo pipefail
           python3 - <<'PY_B1074_JAR'
           from pathlib import Path
@@ -5685,7 +5697,7 @@ jobs:
         if: github.ref != 'refs/heads/v1.7.6' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '_EXPLICIT_BUILD_')
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.ref == 'refs/heads/1.7.9' && 'xsxlabs-network-storage-1.7.9-v22' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
+          name: ${{ (github.ref == 'refs/heads/1.7.9' || github.ref == 'refs/heads/experiment/v22-isolated') && 'xsxlabs-animationstest-v5-engine' || github.ref == 'refs/heads/1.7.8' && 'xsxlabs-network-storage-1.7.8-v25' || (github.ref == 'refs/heads/1.7.7' && 'xsxlabs-network-storage-v1.7.7-test-jar' || (github.ref == 'refs/heads/v1.7.6' && 'xsxlabs-network-storage-v1.7.6-test-jar' || 'xsxlabs-network-storage-v1.7-clean-candidate')) }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -5695,15 +5707,17 @@ jobs:
         env:
           JAR_ARTIFACT_ID: ${{ steps.v176_test_jar_upload.outputs.artifact-id }}
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           set -euo pipefail
           test -n "$JAR_ARTIFACT_ID"
           echo "B1074_DOWNLOADABLE_JAR_ARTIFACT_CREATED id=$JAR_ARTIFACT_ID"
 
       - name: Verify B1075/B1076 artifact was uploaded
-        if: (github.ref == 'refs/heads/v1.7.6' || github.ref == 'refs/heads/1.7.6-powerbank' || github.ref == 'refs/heads/1.7.7' || (github.ref == 'refs/heads/1.7.8' || github.ref == 'refs/heads/1.7.9') || github.ref == 'refs/heads/fix/v176-energy-accounting-conservation-after-b1292') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '_EXPLICIT_BUILD_'))
+        if: (github.ref == 'refs/heads/v1.7.6' || github.ref == 'refs/heads/1.7.6-powerbank' || github.ref == 'refs/heads/1.7.7' || (github.ref == 'refs/heads/1.7.8' || (github.ref == 'refs/heads/1.7.9' || github.ref == 'refs/heads/experiment/v22-isolated')) || github.ref == 'refs/heads/fix/v176-energy-accounting-conservation-after-b1292') && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '_EXPLICIT_BUILD_'))
         env:
           JAR_ARTIFACT_ID: ${{ steps.v176_test_jar_upload.outputs.artifact-id }}
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           set -euo pipefail
           test -n "$JAR_ARTIFACT_ID"
           echo "B1075_TEST_JAR_ARTIFACT_ID=$JAR_ARTIFACT_ID"
@@ -5718,6 +5732,7 @@ jobs:
           RUN_ATTEMPT: ${{ github.run_attempt }}
           RUN_SHA: ${{ github.sha }}
         run: |
+          if [ "$GITHUB_REF_NAME" = "experiment/v22-isolated" ]; then export GITHUB_REF_NAME=1.7.9; fi
           python3 - <<'PY'
           import os,re
           from pathlib import Path
