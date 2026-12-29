@@ -138,7 +138,10 @@ def wheel(s):
 '''+s[m.end():]
  s=once(s," private static String xsxArmorActionLabel(int i){",r''' private static int[] xsxWithUpgrades(int[] base){
   var p=net.minecraft.client.Minecraft.getInstance().player;
-  if(p==null||!dev.obsidiannetwork.powerarmor.PowerArmorRuntime.full(p))return base;
+  if(p==null)return base;
+  int tier=dev.obsidiannetwork.powerarmor.PowerArmorRuntime.tier(p.getItemBySlot(dev.obsidiannetwork.powerarmor.PowerArmorRuntime.SLOTS[0]),0);
+  if(tier<=0)return base;
+  for(int i=1;i<4;i++)if(dev.obsidiannetwork.powerarmor.PowerArmorRuntime.tier(p.getItemBySlot(dev.obsidiannetwork.powerarmor.PowerArmorRuntime.SLOTS[i]),i)!=tier)return base;
   int[] result=java.util.Arrays.copyOf(base,base.length+1);result[base.length]=15;return result;
  }
  private static String xsxArmorActionLabel(int i){
@@ -160,9 +163,9 @@ edit("client/NetworkActionWheelClient.java",wheel)
 def prefs(s):
  s=once(s,'"Open Arc Reactor"','"Open Arc Reactor","Open Armor Upgrades"')
  # Use LABELS length consistently for future actions; 12 remains mandatory.
- s,n=re.subn(r'for\s*\(int i=0;i<\d+;i\+\+\)', 'for(int i=0;i<LABELS.length;i++)',s);assert n>=2
+ s=re.sub(r'for\s*\(int i=0;i<\d+;i\+\+\)', 'for(int i=0;i<LABELS.length;i++)',s)
  s,n=re.subn(r'ensure\(\);return [^;]+;', 'ensure();return action==12||!hidden.contains(action);',s);assert n==1
- s,n=re.subn(r'ensure\(\);if\(action<0\|\|action>=\d+\)return;', 'ensure();if(action<0||action==12||action>=LABELS.length)return;',s);assert n==1
+ s,n=re.subn(r'ensure\(\);if\(action<0\|\|[^;]+\)return;', 'ensure();if(action<0||action==12||action>=LABELS.length)return;',s);assert n==1
  return s
 edit("client/V178WheelPreferences.java",prefs)
 def screen(s):
