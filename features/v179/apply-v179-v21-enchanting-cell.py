@@ -80,7 +80,12 @@ import net.minecraft.world.item.component.TooltipDisplay;
 public final class EnchantingCellItem extends EquipmentCellItem {
  public EnchantingCellItem(Properties p){super(p.stacksTo(1));}
  @Override public void appendHoverText(ItemStack s,TooltipContext c,TooltipDisplay d,Consumer<Component> text,TooltipFlag f){
-  super.appendHoverText(s,c,d,text,f);
+  super.appendHoverText(s,c,d,line->{
+   String value=line.getString();
+   if(value.startsWith("Tools/Armor:")){
+    text.accept(Component.literal("Enchanted Books:"+value.substring("Tools/Armor:".length())).setStyle(line.getStyle()));
+   }else text.accept(line);
+  },f);
   text.accept(Component.literal("Enchanted Books only - 64,000 capacity"));
  }
 }
