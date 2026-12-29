@@ -194,7 +194,81 @@ public final class V24DeathRecovery {
    for(int i=0;i<36&&!stack.isEmpty();i++)if(inv.getItem(i).isEmpty())put(inv,i,stack);
    if(!stack.isEmpty())rest.add(new Entry(e.slot(),stack));
   }
-  p.setData(TYPE,new Cargo(rest));inv.setChanged();
+  long originalCount=0,remainingCount=0;
+  for(Entry e:cargo.entries())originalCount+=e.stack().getCount();
+  for(Entry e:rest)remainingCount+=e.stack().getCount();
+  if(originalCount!=remainingCount){p.setData(TYPE,new Cargo(rest));inv.setChanged();}
+ }
+ // CI uses real ItemStacks, actual world owner entity, native recall entry
+ // and original-slot/overflow delivery. No fake item entities are world-added.
+ public static void regression(ServerLevel w,BlockPos at){
+  var player=net.neoforged.neoforge.common.util.FakePlayerFactory.get(w,
+    new com.mojang.authlib.GameProfile(UUID.fromString("b4b3a0de-ec4b-4a47-bc3f-70333e8d2402"),"ArmorRecoveryTest"));
+  var backup=ArmorLoadoutData.get(w.getServer());
+  player.setPos(at.getX()+.5,at.getY()+.5,at.getZ()+.5);
+  var drops=new ArrayList<ItemEntity>();
+  var armor=new ArrayList<ItemStack>();
+  String[] names={"helmet","chestplate","leggings","boots"};
+  var inv=player.getInventory();
+  try{
+   for(int i=0;i<36;i++)inv.setItem(i,ItemStack.EMPTY);
+   player.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+   for(int i=0;i<4;i++){
+    ItemStack stack=new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(
+      net.minecraft.resources.Identifier.parse("obsidiannetwork:power_armor_"+names[i])).orElseThrow());
+    stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,Component.literal("Recovery exact "+i));
+    armor.add(stack.copy());player.setItemSlot(PowerArmorRuntime.SLOTS[i],stack);
+    drops.add(new ItemEntity(w,player.getX(),player.getY(),player.getZ(),stack.copy()));
+   }
+   ItemStack diamond=new ItemStack(net.minecraft.world.item.Items.DIAMOND,3);
+   ItemStack gold=new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT,7);
+   ItemStack torch=new ItemStack(net.minecraft.world.item.Items.TORCH,5);
+   inv.setItem(0,diamond.copy());inv.setItem(35,gold.copy());player.setItemInHand(InteractionHand.OFF_HAND,torch.copy());
+   for(ItemStack stack:List.of(diamond,gold,torch))drops.add(new ItemEntity(w,player.getX(),player.getY(),player.getZ(),stack.copy()));
+   if(V179NanotechSettings.select(player,true)==0||!V179NanotechSettings.nanotech(player))throw new IllegalStateException("Death test mode");
+   ItemStack prior=new ItemStack(net.minecraft.world.item.Items.IRON_HELMET);
+   if(!backup.save(player,List.of(prior,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY)))throw new IllegalStateException("Death test backup");
+   Snapshot before=snapshot(player);
+   // Missing real armor must refuse without deleting any drop.
+   var incomplete=new ArrayList<>(drops);incomplete.remove(0);
+   if(capture(player,before,incomplete)||incomplete.size()!=6||!backup.has(player))
+    throw new IllegalStateException("Death missing-drop guard");
+   for(int i=0;i<4;i++)player.setItemSlot(PowerArmorRuntime.SLOTS[i],ItemStack.EMPTY);
+   for(int i=0;i<36;i++)inv.setItem(i,ItemStack.EMPTY);
+   player.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+   if(!capture(player,before,drops)||!drops.isEmpty()||backup.has(player)
+      ||V179NanotechSettings.nanotech(player)||V179NanotechSettings.modular(player))
+    throw new IllegalStateException("Death exact cargo capture / Classic reset");
+   var locations=PowerArmorRecallIndex.get(w.getServer()).owned(player.getUUID());
+   if(locations.size()!=1)throw new IllegalStateException("Death suit recall index");
+   var stand=(ArmorStand)w.getEntity(locations.get(0).suitUUID());
+   if(stand==null||!recoveryStand(stand)||stand.getData(TYPE).entries().size()!=4)
+    throw new IllegalStateException("Death suit exact cargo");
+   for(int i=1;i<36;i++)inv.setItem(i,new ItemStack(net.minecraft.world.item.Items.COBBLESTONE,64));
+   if(!PowerArmorSuitWorld.recallEquip(stand,player)||!stand.isRemoved())
+    throw new IllegalStateException("Death suit recall transfer");
+   for(int i=0;i<4;i++)if(!ItemStack.matches(player.getItemBySlot(PowerArmorRuntime.SLOTS[i]),armor.get(i)))
+    throw new IllegalStateException("Death armor components");
+   if(!ItemStack.matches(inv.getItem(0),diamond)||!ItemStack.matches(player.getOffhandItem(),torch)
+     ||player.getData(TYPE).entries().size()!=2||!inv.getItem(35).is(net.minecraft.world.item.Items.COBBLESTONE))
+    throw new IllegalStateException("Death slot recovery or overflow");
+   inv.setItem(1,ItemStack.EMPTY);inv.setItem(2,ItemStack.EMPTY);flush(player);
+   if(!ItemStack.matches(inv.getItem(1),gold)||!ItemStack.matches(inv.getItem(2),prior)
+      ||!player.getData(TYPE).entries().isEmpty())throw new IllegalStateException("Death overflow recovery");
+   flush(player);
+   if(!ItemStack.matches(inv.getItem(1),gold)||!ItemStack.matches(inv.getItem(2),prior))
+    throw new IllegalStateException("Death inventory delivered twice");
+   System.out.println("V179_V24_DEATH_RECOVERY_REAL_STAND_EXACT_ITEMS_OVERFLOW_PASS");
+  }finally{
+   backup.finish(player);
+   for(var loc:PowerArmorRecallIndex.get(w.getServer()).owned(player.getUUID())){
+    var entity=w.getEntity(loc.suitUUID());if(entity!=null)entity.discard();
+   }
+   for(int i=0;i<4;i++)player.setItemSlot(PowerArmorRuntime.SLOTS[i],ItemStack.EMPTY);
+   for(int i=0;i<36;i++)inv.setItem(i,ItemStack.EMPTY);
+   player.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);player.setData(TYPE,Cargo.EMPTY);
+   V179NanotechSettings.deathClassic(player);
+  }
  }
  @SubscribeEvent public static void overflow(PlayerTickEvent.Post e){
   if(e.getEntity() instanceof ServerPlayer p&&p.isAlive()&&!p.isSpectator()
@@ -251,6 +325,10 @@ r''' static ArmorStand xsxSpawnDeathRecovery(ServerPlayer p,List<ItemStack> suit
 edit("powerarmor/PowerArmorSuitWorld.java",
  '  stand.discard();\n  player.sendSystemMessage(Component.literal(\n   "Power Armor engaged. Press the configurable Exit key to leave."));',
  '  V24DeathRecovery.onEngaged(stand,player);\n  stand.discard();\n  player.sendSystemMessage(Component.literal(\n   "Power Armor engaged. Press the configurable Exit key to leave."));')
+# Run within existing real loaded-world fixture after the other v24 mob checks.
+test=J/"build103/V179RefineryGameTests.java"
+a='     System.out.println("V179_V24_CHAMBER_BOSS_DROPS_PASS");'
+edit("build103/V179RefineryGameTests.java",a,a+"\n     dev.obsidiannetwork.powerarmor.V24DeathRecovery.regression(w,p18);")
 # Source checks keep the capture ordered and death-mode behavior isolated.
 s=p.read_text("utf8")
 assert s.index("if(stand==null)return false")<s.index("drops.clear()")
