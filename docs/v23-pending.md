@@ -1,0 +1,5 @@
+# v23 — pending normal development
+
+Based on green v22 build 2059 (c48ea4ee529a07f2cfeb8a387ede77b55ccbba3d). Animation experiments remain entirely separate.
+
+Pending: `features/v179/apply-v179-v23-wand-supply-connections.py` after the v22 overlays. Offhand selects material, normal inventory and backpacks are debited first, offhand last. Resolve actual neighboring glass pane/bar/fence/wall/stair connections at placement while retaining claim checks and transactional material conservation. Before the regular v23 build, wire the new overlay into the normal 1.7.9 build path, add loaded-world regressions (one offhand selector + inventory/backpack, connected glass endpoints, undo and conservation), and validate against actual generated sources. No v23 build requested yet.
