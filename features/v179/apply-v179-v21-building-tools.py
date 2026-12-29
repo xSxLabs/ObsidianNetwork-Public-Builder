@@ -111,7 +111,9 @@ def states(s):
      ||s.is(Blocks.FERN)||s.is(Blocks.LARGE_FERN)||s.is(net.minecraft.tags.BlockTags.FLOWERS)
      ||(s.canBeReplaced()&&s.getBlock() instanceof net.minecraft.world.level.block.BushBlock);
  }
- public static boolean xsxWandTarget(BlockState s){return s.isAir()||xsxPlant(s);}
+ // Only free-standing vanilla water/lava, never waterlogged solid blocks or tanks.
+ public static boolean xsxWandLiquid(BlockState s){return s.is(Blocks.WATER)||s.is(Blocks.LAVA);}
+ public static boolean xsxWandTarget(BlockState s){return s.isAir()||xsxPlant(s)||xsxWandLiquid(s);}
 '''+s[pos:]
 edit("building/V179BuildingStates.java",states)
 def jobs(s):
@@ -179,11 +181,12 @@ def jobs(s):
  # Plants collected from the wand target; undo removes the built block but
  # does not replant vegetation that has already been returned to the player.
  s=once(s,"j.done.add(new Change(c.pos(),c.old(),j.world.getBlockState(c.pos()),c.face()))",
- 'j.done.add(new Change(c.pos(),j.key.kind()==V179BuildingTool.Kind.WAND&&V179BuildingStates.xsxPlant(c.old())?net.minecraft.world.level.block.Blocks.AIR.defaultBlockState():c.old(),j.world.getBlockState(c.pos()),c.face()))')
+ 'j.done.add(new Change(c.pos(),j.key.kind()==V179BuildingTool.Kind.WAND&&(V179BuildingStates.xsxPlant(c.old())||V179BuildingStates.xsxWandLiquid(c.old()))?net.minecraft.world.level.block.Blocks.AIR.defaultBlockState():c.old(),j.world.getBlockState(c.pos()),c.face()))')
  s=once(s,"  if(live!=c.old()){\n   if(!j.undo||!V179BuildingStates.undoMatches(c.old(),live))",
  '''  boolean plantTarget=!j.undo&&j.key.kind()==V179BuildingTool.Kind.WAND&&V179BuildingStates.xsxPlant(c.old());
+  boolean liquidTarget=!j.undo&&j.key.kind()==V179BuildingTool.Kind.WAND&&V179BuildingStates.xsxWandLiquid(c.old());
   if(live!=c.old()){
-   if(!(plantTarget&&live.isAir())&&(!j.undo||!V179BuildingStates.undoMatches(c.old(),live)))''')
+   if(!(plantTarget&&live.isAir())&&!(liquidTarget&&(live.isAir()||live.getBlock()==c.old().getBlock()))&&(!j.undo||!V179BuildingStates.undoMatches(c.old(),live)))''')
  s=once(s,"  if((exchange&&V179BuildingStates.secondary(c.old()))||","  if((exchange&&!plantTarget&&V179BuildingStates.secondary(c.old()))||")
  s=once(s,"  if(exchange&&(!supported(w,pos,c.old())||!V179BuildingStates.emptyForExchange(w,pos,c.old())))","  if(exchange&&((!plantTarget&&!supported(w,pos,c.old()))||!V179BuildingStates.emptyForExchange(w,pos,c.old())))")
  s=once(s,"  BlockPos oldMate=exchange?V179BuildingStates.mate(pos,c.old()):null;",
@@ -197,6 +200,12 @@ def jobs(s):
  # Exact material item, even plants with no normal hand-break loot (as if sheared).
  s=once(s,"    if(accepted)accepted=material.getAsBoolean();","    if(accepted)accepted=xsxHasEnergy(j)&&material.getAsBoolean();")
  s=once(s,"   tx.commit();p.getInventory().setChanged();","   tx.commit();\n   dev.obsidiannetwork.core.EnergyTool.consume(j.liveTool,V179BuildingConfig.cost());\n   p.getInventory().setChanged();")
+ # A fluid is a displaced target, not an item to exchange/refund. Preserve
+ # break/place events, snapshots, revalidation, claim checks, FE and stock.
+ s=once(s,"boolean exchange=!c.old().isAir(),removing=c.replacement().isAir();",
+          "boolean exchange=!c.old().isAir()&&!liquidTarget,removing=c.replacement().isAir();")
+ s=once(s,"if(!cell.getValue().isAir()&&!V179BuildingStates.emptyForExchange(w,cell.getKey(),cell.getValue()))return false;",
+          "if(!cell.getValue().isAir()&&!(liquidTarget&&cell.getKey().equals(pos)&&V179BuildingStates.xsxWandLiquid(cell.getValue()))&&!V179BuildingStates.emptyForExchange(w,cell.getKey(),cell.getValue()))return false;")
  return s
 edit("building/V179BuilderJobs.java",jobs)
 def screen(s):
