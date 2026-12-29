@@ -148,16 +148,16 @@ def wheel(s):
   if(i==15)return "OPEN ARMOR UPGRADES";''')
  m=re.search(r'return V178WheelPreferences\.customize\(([^;\n]+)\);',s);assert m
  s=s[:m.start()]+"return V178WheelPreferences.customize(xsxWithUpgrades("+m.group(1)+"));"+s[m.end():]
- # Scale each label independently to its available sector width. The
- # extractor uses a JOML 2D matrix stack; no GUI scale change outside labels.
- m=re.search(r'(\w+)\.text\(mc\.font,\s*label,\s*(\w+)\s*-\s*mc\.font\.width\(label\)\s*/\s*2,\s*(\w+)\s*-\s*4,\s*([^;]+)\);',s)
+ # Match the real renderer's local name/cx/cy/color arguments. Preserve
+ # the center anchor and all HUD transforms outside the individual label.
+ m=re.search(r'(\w+)\.text\(\s*mc\.font,\s*(\w+),\s*(\w+)\s*-\s*mc\.font\.width\(\2\)\s*/\s*2,\s*(\w+)\s*-\s*4,\s*([^;]+)\);',s)
  assert m,"wheel label drawing"
- g,x,y,color=m.groups()
+ g,label,x,y,color=m.groups()
  return s[:m.start()]+f'''{g}.pose().pushMatrix();
    try{{
-    float scale=Math.min(.78F,Math.max(.42F,57F/Math.max(1,mc.font.width(label))));
+    float scale=Math.min(.78F,Math.max(.42F,57F/Math.max(1,mc.font.width({label}))));
     {g}.pose().translate({x},{y});{g}.pose().scale(scale,scale);
-    {g}.text(mc.font,label,-mc.font.width(label)/2,-4,{color});
+    {g}.text(mc.font,{label},-mc.font.width({label})/2,-4,{color});
    }}finally{{{g}.pose().popMatrix();}}'''+s[m.end():]
 edit("client/NetworkActionWheelClient.java",wheel)
 def prefs(s):
