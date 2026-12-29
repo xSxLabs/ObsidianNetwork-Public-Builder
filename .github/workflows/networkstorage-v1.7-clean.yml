@@ -4830,6 +4830,7 @@ jobs:
               python3 features/v179/apply-v179-v24-death-recovery.py
               python3 -m py_compile features/v179/apply-v179-v24-tank-hold-fill.py
               python3 features/v179/apply-v179-v24-tank-hold-fill.py
+              # v24: continuous portable tank source pickup enabled
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
