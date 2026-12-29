@@ -115,9 +115,17 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for k in en:
   if k.startswith("gui.obsidiannetwork.refinery.") or k=="block.obsidiannetwork.ore_refinery":assert en[k]==de[k]
  assert not any(n.startswith(j+"build103/") for n in z.namelist())
- for cls,markers in (("client/V179CaveMap",("MOTION_BLOCKING","getEyeY","caveMode","autoSamples","onGround","candidateTicks","PREFETCH_DOWN","PREFETCH_UP","visibleReady","observedY")),("client/V178ClaimsClient",("cave_auto","caveModeLabel","cycleCaveMode")),("client/V178MapSettingsScreen",("caveModeLabel","cycleCaveMode")),("client/V179MiniPlayerHeads",("extractRenderState","edgeFactor","getPlayerInfo","V179PlayerPositions")),("claims/V179PlayerPositions",("v179_player_positions","playToServer","isInvisibleTo","sendToPlayer"))):
+ for cls,markers in (("client/V179CaveMap",("MOTION_BLOCKING","getEyeY","caveMode","autoSamples","onGround","candidateTicks","SECTIONS","MAX_SECTIONS","NEAR_RADIUS","sectionKey","sectionOffset","sampleForeground","sampleBackground","publish","exact","hasChunk","nanoTime")),("client/V178ClaimsClient",("cave_auto","caveModeLabel","cycleCaveMode")),("client/V178MapSettingsScreen",("caveModeLabel","cycleCaveMode")),("client/V179MiniPlayerHeads",("extractRenderState","edgeFactor","getPlayerInfo","V179PlayerPositions")),("claims/V179PlayerPositions",("v179_player_positions","playToServer","isInvisibleTo","sendToPlayer"))):
   data=z.read(j+cls+".class")
   for marker in markers:assert marker.encode() in data,(cls,marker)
+ for cls,markers in (
+  ("client/V179CaveMap$SectionTask",("floorY","floorColor","lowest","step","layers")),
+  ("client/V179CaveMap$Section",("layers","complete")),
+  ("client/V179CaveMap$SectionKey",("x","z","y")),
+ ):
+  data=z.read(j+cls+".class")
+  for marker in markers:assert marker.encode() in data,(cls,marker)
+ print("V179_V24_CAVE_CHUNK_SECTION_FINAL_JAR_PASS")
  for name,source,result in (
   ("decompress_cobblestone_1x","compressed_cobblestone_1x","minecraft:cobblestone"),
   ("decompress_cobblestone_2x","compressed_cobblestone_3x","obsidiannetwork:compressed_cobblestone_1x"),
