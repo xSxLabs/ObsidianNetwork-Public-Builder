@@ -5062,6 +5062,7 @@ jobs:
               grep -Fq 'V179_MOB_CHAMBER_REAL_CAPTURE_LOOT_UPGRADES_ATOMIC_PORTS_AND_DROP_PASS' "$log"
               grep -Fq 'V179_V19_REAL_HARVEST_HUNGER_HORSE_ARMOR_PASS' "$log"
               grep -Fq 'V179_V20_MOB_CAPTURE_LOOT_COPPER_LEATHER_PASS' "$log"
+              grep -Fq 'V179_V24_MAGMA_CUBE_REAL_LOOT_PASS' "$log"
               grep -Fq 'V179_V21_ARMED_MOBS_REAL_INTERACTION_CAPTURE_PASS' "$log"
               grep -Fq 'V179_HELLO_MR_STARK_FULL_SET_PASS' "$log"
               grep -Fq 'V179_V21_NEW_FEATURES_LOADED_WORLD_PASS' "$log"
