@@ -53,6 +53,21 @@ s=replace(s,'  var key=mob.getLootTable().orElseThrow();','''  if(mob instanceof
 s=replace(s,"var key=mob.getLootTable().orElseThrow();","var key=mob.getLootTable();")
 s=replace(s,"w.getServer().reloadableRegistries().getLootTable(key).getRandomItems","if(key.isPresent())w.getServer().reloadableRegistries().getLootTable(key.get()).getRandomItems")
 s=replace(s,"int xp=mob.getExperienceReward(w,actor);","int xp=type==EntityType.ENDER_DRAGON?500:mob.getExperienceReward(w,actor);")
+# v24 chamber-only boss bonus drops. Respect native/datapack loot already
+# containing the item. Add at most the three requested item types, before
+# the existing pending-batch, output-capacity and FE/XP transaction.
+s=replace(s,"   if(beheading&&w.getRandom().nextInt(100)<HEAD_CHANCE){",'''   if(type==EntityType.WARDEN)xsxEnsureDrop(out,Items.ECHO_SHARD);
+   if(type==EntityType.ENDER_DRAGON){
+    xsxEnsureDrop(out,Items.DRAGON_BREATH);
+    xsxEnsureDrop(out,Items.DRAGON_EGG);
+   }
+   if(beheading&&w.getRandom().nextInt(100)<HEAD_CHANCE){''')
+s=replace(s," public static ItemStack head(EntityType<?> type){",''' private static void xsxEnsureDrop(List<ItemStack> out,net.minecraft.world.item.Item item){
+  for(ItemStack stack:out)if(stack.is(item))return;
+  if(out.size()>=MAX_BATCH)throw new IllegalStateException("Oversized mob loot batch");
+  out.add(new ItemStack(item));
+ }
+ public static ItemStack head(EntityType<?> type){''')
 s=replace(s,"if(type==EntityType.SKELETON)return","if(type==EntityType.ENDER_DRAGON)return new ItemStack(Items.DRAGON_HEAD);\n  if(type==EntityType.SKELETON)return")
 p.write_text(s,"utf8")
 edit("mobchamber/MobChamberUpgrade.java","10% chance","30% chance")
@@ -124,6 +139,15 @@ s=replace(s,anchor,anchor+r'''
       if(cream24==0)throw new IllegalStateException("Magma Cube native loot missing (Looting="+looting24+")");
      }
      System.out.println("V179_V24_MAGMA_CUBE_REAL_LOOT_PASS");
+     for(boolean lootingBoss24:new boolean[]{false,true}){
+      var warden24=dev.obsidiannetwork.mobchamber.MobChamberLoot.roll(w,p18,net.minecraft.world.entity.EntityType.WARDEN,lootingBoss24,false);
+      var dragon24=dev.obsidiannetwork.mobchamber.MobChamberLoot.roll(w,p18,net.minecraft.world.entity.EntityType.ENDER_DRAGON,lootingBoss24,false);
+      if(warden24.items().stream().noneMatch(stack->stack.is(Items.ECHO_SHARD))
+        ||dragon24.items().stream().noneMatch(stack->stack.is(Items.DRAGON_BREATH))
+        ||dragon24.items().stream().noneMatch(stack->stack.is(Items.DRAGON_EGG)))
+       throw new IllegalStateException("v24 chamber boss drops missing");
+     }
+     System.out.println("V179_V24_CHAMBER_BOSS_DROPS_PASS");
      System.out.println("V179_V20_MOB_CAPTURE_LOOT_COPPER_LEATHER_PASS");
 ''')
 p.write_text(s,"utf8")
