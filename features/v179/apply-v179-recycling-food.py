@@ -601,3 +601,22 @@ d.ellipse((6,6,9,9),fill=(0,0,0,0))
 for xy in [(3,5),(5,3),(10,4),(12,7),(4,10),(10,11)]:d.point(xy,fill="#fff9ed")
 im.save(A/"textures/item/donut.png")
 print("V179_SEVEN_EXTRA_FOOD_RECIPES_AND_SPRITES_PASS")
+
+# v24: one portion of French Fries + one Fried Egg, additive nutrition.
+# Hunger 1+4=5, saturation 1.5+4.8=6.3.
+register_food("fries_n_egg","Fries n Egg",5,"0.63F")
+put(recipe_root/"fries_n_egg.json",{"type":"minecraft:crafting_shapeless","category":"misc",
+    "ingredients":["obsidiannetwork:french_fries","obsidiannetwork:fried_egg"],
+    "result":{"id":"obsidiannetwork:fries_n_egg","count":1}})
+# Original 16x16 plated meal, matching the existing pixel-art ingredients.
+im=Image.new("RGBA",(16,16));d=ImageDraw.Draw(im)
+d.ellipse((0,3,15,15),fill="#566b79")
+d.ellipse((0,2,15,14),fill="#a8bec7")
+d.ellipse((2,4,13,12),fill="#dce6e7")
+fries=Image.open(A/"textures/item/french_fries.png").convert("RGBA").resize((9,10),Image.Resampling.NEAREST)
+egg=Image.open(A/"textures/item/fried_egg.png").convert("RGBA").resize((10,10),Image.Resampling.NEAREST)
+im.alpha_composite(fries,(0,1))
+im.alpha_composite(egg,(6,5))
+im.save(A/"textures/item/fries_n_egg.png")
+print("V179_V24_FRIES_N_EGG_ADDITIVE_FOOD_ASSET_PASS")
+
