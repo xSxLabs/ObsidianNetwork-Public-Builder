@@ -4826,6 +4826,8 @@ jobs:
               python3 experiments/apply-animationstest-v6.py
               python3 -m py_compile experiments/apply-v23-classic-open-preview.py
               python3 experiments/apply-v23-classic-open-preview.py
+              python3 -m py_compile features/v179/apply-v179-v24-death-recovery.py
+              python3 features/v179/apply-v179-v24-death-recovery.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -5080,6 +5082,7 @@ jobs:
               grep -Fq 'ANIMATIONSTEST_V5_MODULAR_FLIGHT_RULES_PASS' "$log"
               grep -Fq 'ANIMATIONSTEST_V6_BOOTS_FIRST_BOTH_DIRECTIONS_PASS' "$log"
               grep -Fq 'V179_V23_CLASSIC_EXACT_OPEN_PREVIEW_PASS' "$log"
+              grep -Fq 'V179_V24_DEATH_RECOVERY_REAL_STAND_EXACT_ITEMS_OVERFLOW_PASS' "$log"
               grep -Fq 'V179_V20_SURVIVAL_WORLD_CONTROLLERS_PASS' "$log"
               grep -Fq 'V179_V20_EQUIPMENT_METER_EXCLUSION_PASS' "$log"
               grep -Fq 'V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS' "$log"
