@@ -284,8 +284,8 @@ public final class V24DeathRecovery {
 ''',"utf8")
 # Existing attachment register, no new event bus or sync of large inventories.
 edit("powerarmor/V179NanotechSettings.java",
- "public static void register(IEventBus bus){V179NanotechVault.register(TYPES);TYPES.register(bus);}",
- "public static void register(IEventBus bus){V179NanotechVault.register(TYPES);V24DeathRecovery.register(TYPES);TYPES.register(bus);}")
+ "public static void register(IEventBus bus){V179NanotechVault.register(TYPES);V179ArcReactor.register(TYPES);TYPES.register(bus);}",
+ "public static void register(IEventBus bus){V179NanotechVault.register(TYPES);V179ArcReactor.register(TYPES);V24DeathRecovery.register(TYPES);TYPES.register(bus);}")
 edit("powerarmor/V179NanotechSettings.java"," public static boolean modular(Player p){",
  """ public static void deathClassic(ServerPlayer p){
   int old=flags(p),next=old&~(1|4|8|32);
