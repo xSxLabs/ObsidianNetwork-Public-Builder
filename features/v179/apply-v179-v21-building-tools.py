@@ -139,11 +139,13 @@ def jobs(s):
  }
 '''+anchor)
  # Fast wand jobs share a bounded server-wide attempt and elapsed-time budget.
+ # v24: permit a complete 500-block operation in one tick when cheap,
+ # but stop at 8ms even with many players or expensive neighbor updates.
  # Other tools and undo retain their original 16 attempts / 1.3ms allowance.
  s=once(s,"private static final int PER_TICK=16,MAX_JOBS=32;",
  """private static final int PER_TICK=16,MAX_JOBS=32;
- private static final int WAND_PER_TICK=128;
- private static final long NORMAL_TICK_NS=1_300_000L,WAND_TICK_NS=4_000_000L;
+ private static final int WAND_PER_TICK=512;
+ private static final long NORMAL_TICK_NS=1_300_000L,WAND_TICK_NS=8_000_000L;
  private static boolean fastWand(Job j){return !j.undo&&j.key.kind()==V179BuildingTool.Kind.WAND;}""")
  s=once(s,"  int budget=PER_TICK;\n  long deadline=System.nanoTime()+1_300_000L;",
  """  boolean fast=false;
