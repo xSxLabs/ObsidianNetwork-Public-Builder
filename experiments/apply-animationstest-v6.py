@@ -22,9 +22,13 @@ p.write_text(s,"utf8")
 # Do not let legacy orphan recovery restore a stand while a modular job
 # legitimately owns its temporary visual state.
 p=J/"powerarmor/PowerArmorEntrySequence655.java";s=p.read_text("utf8")
-a="if(p.tickCount%40==0&&!OPEN.containsKey(id)&&!CLOSING.containsKey(id))"
-assert s.count(a)==1
-s=s.replace(a,"if(p.tickCount%40==0&&!V5ModularSequence.busy(p)&&!OPEN.containsKey(id)&&!CLOSING.containsKey(id))",1)
+import re
+# No classic entry or orphan restoration can run while this exact owner
+# has an active modular job. The original tick routine remains unchanged
+# for all other players, including its recovery path after logout/reload.
+m=re.search(r'public static void tick\(PlayerTickEvent\.Post\s+(\w+)\)\s*\{\s*if\s*\(!\(\1\.getEntity\(\)\s+instanceof\s+ServerPlayer\s+(\w+)\)\)\s*return\s*;',s)
+assert m,"classic entry tick guard anchor"
+s=s[:m.end()]+"\n  if(V5ModularSequence.busy("+m.group(2)+"))return;"+s[m.end():]
 p.write_text(s,"utf8")
 # Keep vanilla invisibility status on exit untouched, and the cosmetic
 # visual-only armor suppression provided by the v5 client guard.
