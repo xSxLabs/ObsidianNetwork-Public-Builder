@@ -45,6 +45,11 @@ p.write_text(s,"utf8")
 p=J/"mobchamber/MobChamberLoot.java";s=p.read_text("utf8")
 s=replace(s,"HEAD_CHANCE=10;","HEAD_CHANCE=30;")
 s=replace(s,"instanceof Mob mob","instanceof LivingEntity mob")
+# Mob Cells store entity type only. A newly constructed Magma Cube defaults
+# to the smallest size, which is not eligible for vanilla magma cream loot.
+# Simulate a medium cube, without spawning, ticking or splitting entities.
+s=replace(s,'  var key=mob.getLootTable().orElseThrow();','''  if(mob instanceof net.minecraft.world.entity.monster.MagmaCube cube)cube.setSize(2,true);
+  var key=mob.getLootTable().orElseThrow();''')
 s=replace(s,"var key=mob.getLootTable().orElseThrow();","var key=mob.getLootTable();")
 s=replace(s,"w.getServer().reloadableRegistries().getLootTable(key).getRandomItems","if(key.isPresent())w.getServer().reloadableRegistries().getLootTable(key.get()).getRandomItems")
 s=replace(s,"int xp=mob.getExperienceReward(w,actor);","int xp=type==EntityType.ENDER_DRAGON?500:mob.getExperienceReward(w,actor);")
@@ -108,6 +113,17 @@ s=replace(s,anchor,anchor+r'''
      }
      if(dev.obsidiannetwork.mobchamber.MobCellItem.allowedType(net.minecraft.world.entity.EntityType.PLAYER)||dev.obsidiannetwork.mobchamber.MobChamberLoot.HEAD_CHANCE!=30)
       throw new IllegalStateException("v20 player guard or head chance");
+     // Sample native loot tables, not a hardcoded fallback drop. Zero-drop
+     // rolls are legal; repeated samples must produce magma cream.
+     for(boolean looting24:new boolean[]{false,true}){
+      int cream24=0;
+      for(int i24=0;i24<64;i24++){
+       var batch24=dev.obsidiannetwork.mobchamber.MobChamberLoot.roll(w,p18,net.minecraft.world.entity.EntityType.MAGMA_CUBE,looting24,false);
+       for(var drop24:batch24.items())if(drop24.is(Items.MAGMA_CREAM))cream24+=drop24.getCount();
+      }
+      if(cream24==0)throw new IllegalStateException("Magma Cube native loot missing (Looting="+looting24+")");
+     }
+     System.out.println("V179_V24_MAGMA_CUBE_REAL_LOOT_PASS");
      System.out.println("V179_V20_MOB_CAPTURE_LOOT_COPPER_LEATHER_PASS");
 ''')
 p.write_text(s,"utf8")
