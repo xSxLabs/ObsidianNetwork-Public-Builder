@@ -4762,6 +4762,8 @@ jobs:
               python3 features/v179/apply-v179-planter-universal-plants.py
               python3 -m py_compile features/v179/apply-v179-v10-cave-backpack.py
               python3 features/v179/apply-v179-v10-cave-backpack.py
+              python3 -m py_compile features/v179/apply-v179-v24-cave-chunk-cache.py
+              python3 features/v179/apply-v179-v24-cave-chunk-cache.py
               python3 -m py_compile features/v179/apply-v179-backpack-sort-rejoin.py
               python3 features/v179/apply-v179-backpack-sort-rejoin.py
               python3 -m py_compile features/v179/apply-v179-five-device-network-style.py
