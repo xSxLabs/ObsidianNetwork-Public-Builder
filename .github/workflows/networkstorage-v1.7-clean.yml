@@ -4828,6 +4828,8 @@ jobs:
               python3 experiments/apply-v23-classic-open-preview.py
               python3 -m py_compile features/v179/apply-v179-v24-death-recovery.py
               python3 features/v179/apply-v179-v24-death-recovery.py
+              python3 -m py_compile features/v179/apply-v179-v24-tank-hold-fill.py
+              python3 features/v179/apply-v179-v24-tank-hold-fill.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
