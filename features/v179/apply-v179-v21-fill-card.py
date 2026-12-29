@@ -26,7 +26,7 @@ public final class V179FillCard extends V178MiningShapeCard {
  public V179FillCard(Properties p){super(p);}
  @Override public void appendHoverText(ItemStack s,TooltipContext c,TooltipDisplay d,Consumer<Component> text,TooltipFlag f){
   super.appendHoverText(s,c,d,text,f);
-  text.accept(Component.literal("Mine selected blocks and replace with Dirt"));
+  text.accept(Component.literal("Mine selected blocks and fill blocks, fluids and air with Dirt"));
   text.accept(Component.literal("Supply Dirt in an adjacent inventory or via an Item Exporter"));
  }
 }
@@ -41,7 +41,7 @@ def register(s):
 edit("ObsidianNetwork.java",register)
 # Fill mode uses the same inventory transaction as the existing loot buffer.
 # On failure nothing is consumed and cursor doesn't advance. Existing dirt is
-# a net-zero exchange; air is not filled. Never mine or place outside claims.
+# a net-zero exchange; air in fill mode is a paid placement. Never mine or place outside claims.
 def builder(s):
  anchor="private static void mineTick(Level level,BlockPos at,BlockState state,V178MiningBuilderBE machine){"
  s=once(s,anchor,r'''
@@ -66,7 +66,12 @@ def builder(s):
  # dirt in the buffer as supply; never export it out and immediately re-import.
  # This also permits feeding an ordinary adjacent inventory by an exporter.
  s=once(s,"if(what.isEmpty())continue;","if(what.isEmpty()||(xsxFill()&&what.equals(ItemResource.of(new ItemStack(Items.DIRT)))))continue;")
- # Liquid branch has no drops but uses the same transactional debit.
+ # Air remains free to skip with ordinary cards. Fill Card uses the same
+ # bounded, paid, claim-checked no-loot branch for both air and liquids.
+ s=once(s,"if(current.isAir()||","if((current.isAir()&&!machine.xsxFill())||")
+ s=once(s,"if(current.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock){",
+ "if((machine.xsxFill()&&current.isAir())||current.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock){")
+ # Air/liquid branch has no drops but uses the same transactional debit.
  s=once(s,"if(!world.setBlock(target,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),3))return;",
  r'''try(Transaction fillTx=Transaction.openRoot()){
        if(!machine.xsxReserveDirt(world,fillTx,target))return;
