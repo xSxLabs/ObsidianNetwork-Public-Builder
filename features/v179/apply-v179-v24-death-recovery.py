@@ -306,7 +306,7 @@ r''' static ArmorStand xsxSpawnDeathRecovery(ServerPlayer p,List<ItemStack> suit
   int tier=PowerArmorRuntime.tier(suit.get(0),0);
   if(tier<=0)return null;
   for(int i=1;i<4;i++)if(PowerArmorRuntime.tier(suit.get(i),i)!=tier)return null;
-  ServerLevel level=p.level();
+  net.minecraft.server.level.ServerLevel level=p.level();
   double y=Math.max(level.getMinY()+1D,Math.min(level.getMinY()+level.getHeight()-2D,p.getY()));
   BlockPos pos=BlockPos.containing(p.getX(),y,p.getZ());
   if(!level.hasChunkAt(pos)||!level.isInWorldBounds(pos))return null;
