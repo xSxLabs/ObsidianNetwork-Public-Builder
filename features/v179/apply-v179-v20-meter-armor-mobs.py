@@ -43,7 +43,7 @@ p.write_text(s,"utf8")
 (D/"tags/entity_type/mob_chamber_blacklist.json").unlink()
 
 p=J/"mobchamber/MobChamberLoot.java";s=p.read_text("utf8")
-s=replace(s,"HEAD_CHANCE=10;","HEAD_CHANCE=30;")
+s=replace(s,"HEAD_CHANCE=10;","HEAD_CHANCE=5;")
 s=replace(s,"instanceof Mob mob","instanceof LivingEntity mob")
 # Mob Cells store entity type only. A newly constructed Magma Cube defaults
 # to the smallest size, which is not eligible for vanilla magma cream loot.
@@ -70,7 +70,7 @@ s=replace(s," public static ItemStack head(EntityType<?> type){",''' private sta
  public static ItemStack head(EntityType<?> type){''')
 s=replace(s,"if(type==EntityType.SKELETON)return","if(type==EntityType.ENDER_DRAGON)return new ItemStack(Items.DRAGON_HEAD);\n  if(type==EntityType.SKELETON)return")
 p.write_text(s,"utf8")
-edit("mobchamber/MobChamberUpgrade.java","10% chance","30% chance")
+edit("mobchamber/MobChamberUpgrade.java","10% chance","5% chance")
 p=D/"recipe/mob_chamber_beheading_upgrade.json";v=json.loads(p.read_text("utf8"))
 assert v["key"]["S"]=="minecraft:skeleton_skull" and sum(row.count("S") for row in v["pattern"])==2
 v["key"]["S"]="minecraft:diamond_block"
@@ -126,7 +126,7 @@ s=replace(s,anchor,anchor+r'''
       var loot20=dev.obsidiannetwork.mobchamber.MobChamberLoot.roll(w,p18,type20,true,true);
       if(loot20==null||loot20.xp()<0)throw new IllegalStateException("v20 mob loot failed");
      }
-     if(dev.obsidiannetwork.mobchamber.MobCellItem.allowedType(net.minecraft.world.entity.EntityType.PLAYER)||dev.obsidiannetwork.mobchamber.MobChamberLoot.HEAD_CHANCE!=30)
+     if(dev.obsidiannetwork.mobchamber.MobCellItem.allowedType(net.minecraft.world.entity.EntityType.PLAYER)||dev.obsidiannetwork.mobchamber.MobChamberLoot.HEAD_CHANCE!=5)
       throw new IllegalStateException("v20 player guard or head chance");
      // Sample native loot tables, not a hardcoded fallback drop. Zero-drop
      // rolls are legal; repeated samples must produce magma cream.
