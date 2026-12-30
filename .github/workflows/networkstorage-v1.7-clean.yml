@@ -4823,6 +4823,8 @@ jobs:
               python3 -m py_compile features/v179/apply-v179-v23-wand-supply-connections.py features/v179/apply-v179-v23-potion-wheel-upgrades.py
               python3 features/v179/apply-v179-v23-wand-supply-connections.py
               python3 features/v179/apply-v179-v23-potion-wheel-upgrades.py
+              python3 -m py_compile features/v179/apply-v179-v24-music-disc-cell-elytra.py
+              python3 features/v179/apply-v179-v24-music-disc-cell-elytra.py
               python3 -m py_compile experiments/apply-animationstest-v5.py experiments/apply-animationstest-v6.py
               python3 experiments/apply-animationstest-v5.py
               python3 experiments/apply-animationstest-v6.py
@@ -5087,6 +5089,7 @@ jobs:
               grep -Fq 'V179_V21_ENCHANTING_DRIVE_REINSERT_PASS' "$log"
               grep -Fq 'V179_V22_ENCHANTING_MIXED_REAL_DRIVE_PRIORITY_PASS' "$log"
               grep -Fq 'V179_V23_POTION_16K_MIXED_DRIVE_PASS' "$log"
+              grep -Fq 'V179_V24_MUSIC_DISC_64K_MIXED_DRIVE_PASS' "$log"
               grep -Fq 'ANIMATIONSTEST_V5_MODULAR_FLIGHT_RULES_PASS' "$log"
               grep -Fq 'ANIMATIONSTEST_V6_BOOTS_FIRST_BOTH_DIRECTIONS_PASS' "$log"
               grep -Fq 'V179_V23_CLASSIC_EXACT_OPEN_PREVIEW_PASS' "$log"
