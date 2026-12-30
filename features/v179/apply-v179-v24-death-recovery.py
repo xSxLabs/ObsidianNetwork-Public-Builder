@@ -164,15 +164,25 @@ public final class V24DeathRecovery {
   for(ItemStack stack:nano)if(!stack.isEmpty())cargo.add(new Entry(ANY,stack));
   var suit=armorDrops.stream().map(d->d.getItem().copy()).toList();
   ArmorStand stand=PowerArmorSuitWorld.xsxSpawnDeathRecovery(p,suit,new Cargo(cargo));
-  if(stand==null)return false; // untouched vanilla drops on spawn refusal
-  // Commit only after the real owner entity and all its persistent cargo exist.
-  // Do not spawn any ItemEntity from the captured event.
+  if(stand==null){
+   // A protection plugin or invalid entity location must not lose any item.
+   // The persistent copy-on-death player attachment is a fallback owner.
+   // Only real death drops are transferred; never recreate snapshot items.
+   var secured=new ArrayList<Entry>();
+   if(p.hasData(TYPE))secured.addAll(p.getData(TYPE).entries());
+   for(ItemStack piece:suit)secured.add(new Entry(ANY,piece));
+   secured.addAll(cargo);
+   p.setData(TYPE,new Cargo(secured));
+  }
+  // Commit only after a persistent destination owns all actual stacks.
   drops.clear();
   if(prior!=null)backup.finish(p);
   if(!nano.isEmpty())V179NanotechVault.finishDeathPrevious(p);
   V179NanotechSettings.deathClassic(p);
-  PowerArmorRecall.rememberLastWorn(p,stand);
-  p.sendSystemMessage(Component.literal("Power Armor recovery saved at "+stand.blockPosition().toShortString()+". Use Armor Recall or return to your suit."));
+  if(stand!=null){
+   PowerArmorRecall.rememberLastWorn(p,stand);
+   p.sendSystemMessage(Component.literal("Power Armor recovery saved at "+stand.blockPosition().toShortString()+". Use Armor Recall or return to your suit."));
+  }else p.sendSystemMessage(Component.literal("Power Armor recovery secured: world refused the suit entity. Items will be returned after respawn."));
   return true;
  }
  @SubscribeEvent public static void protect(AttackEntityEvent e){
@@ -367,6 +377,8 @@ r''' static ArmorStand xsxSpawnDeathRecovery(ServerPlayer p,List<ItemStack> suit
   for(int i=1;i<4;i++)if(PowerArmorRuntime.tier(suit.get(i),i)!=tier)return null;
   net.minecraft.server.level.ServerLevel level=p.level();
   double y=Math.max(level.getMinY()+1D,Math.min(level.getMinY()+level.getHeight()-2D,p.getY()));
+  // Death recovery is a private owned entity, never a block placement.
+  // Do not apply claim ownership, land access or redstone restrictions.
   BlockPos pos=BlockPos.containing(p.getX(),y,p.getZ());
   if(!level.hasChunkAt(pos)||!level.isInWorldBounds(pos))return null;
   ArmorStand stand=new ArmorStand(level,p.getX(),y,p.getZ());
@@ -390,7 +402,7 @@ a='     System.out.println("V179_V24_CHAMBER_BOSS_DROPS_PASS");'
 edit("build103/V179RefineryGameTests.java",a,a+"\n     dev.obsidiannetwork.powerarmor.V24DeathRecovery.regression(w,p18);")
 # Source checks keep the capture ordered and death-mode behavior isolated.
 s=p.read_text("utf8")
-assert s.index("if(stand==null)return false")<s.index("drops.clear()")
+assert s.index("p.setData(TYPE,new Cargo(secured))")<s.index("drops.clear()")
 assert "if(match==null)return false" in s and "if(drops.isEmpty())return false" in s
 assert "sameWornPiece" in s and "Repeated death event erased snapshot" in s
 assert "copyOnDeath()" in s and "p.setData(TYPE,new Cargo(merged));stand.setData(TYPE,Cargo.EMPTY)" in s
