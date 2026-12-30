@@ -15,6 +15,10 @@ p.write_text(r'''package dev.obsidiannetwork.building;
 import dev.obsidiannetwork.backpack.*;
 import dev.obsidiannetwork.platform.MinecraftItemStackCodec;
 import java.lang.reflect.Method;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import com.google.gson.JsonParser;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,7 +45,8 @@ public final class V33FramedWand{
  // Lazy, once per JVM. Without FramedBlocks no class is ever resolved.
  private static final class Api{
   final Class<?> single,doubled;
-  final Method write,apply,camos,copyable,materials,custom,isEmpty;
+  final Method write,apply,camos,copyable,materials,custom,isEmpty,block;
+  final Codec<Object> codec;
   Api()throws ReflectiveOperationException{
    String root="io.github.xfacthd.framedblocks.";
    single=Class.forName(root+"api.block.blockentity.FramedBlockEntity");
@@ -50,7 +55,8 @@ public final class V33FramedWand{
    Class<?> list=Class.forName(root+"api.camo.CamoList");
    Class<?> item=Class.forName(root+"common.item.FramedBlueprintItem");
    write=single.getMethod("writeToBlueprint");apply=single.getMethod("applyBlueprintData",data);
-   custom=data.getMethod("customData");isEmpty=data.getMethod("isEmpty");
+   custom=data.getMethod("customData");isEmpty=data.getMethod("isEmpty");block=data.getMethod("block");
+   codec=(Codec<Object>)data.getField("CODEC").get(null);
    camos=item.getMethod("getCamoContainers",data);
    copyable=item.getDeclaredMethod("canCopyAllCamos",list);copyable.setAccessible(true);
    materials=item.getDeclaredMethod("collectMaterials",data,list);materials.setAccessible(true);
@@ -72,8 +78,11 @@ public final class V33FramedWand{
   BlockEntity be=w.getBlockEntity(pos);
   if(!a.plain(be))return null; // no chests, pot contents, doors or custom storage
   try{
-   Object data=a.write.invoke(be);
-   if((boolean)a.isEmpty.invoke(data)||((Optional<?>)a.custom.invoke(data)).isPresent())return null;
+   return payload(a,a.write.invoke(be),state);
+  }catch(ReflectiveOperationException|RuntimeException|LinkageError ex){return null;}
+ }
+ private static Payload payload(Api a,Object data,BlockState state)throws ReflectiveOperationException{
+   if((boolean)a.isEmpty.invoke(data)||a.block.invoke(data)!=state.getBlock()||((Optional<?>)a.custom.invoke(data)).isPresent())return null;
    Object list=a.camos.invoke(null,data);
    if(!(boolean)a.copyable.invoke(null,list))return null;
    Object raw=a.materials.invoke(null,data,list);
@@ -84,6 +93,23 @@ public final class V33FramedWand{
     required.add(stack.copy());
    }
    return new Payload(data,required);
+ }
+ public static String encode(Level w,Payload payload){
+  if(payload==null||Lazy.API==null)return "";
+  try{
+   var ops=w.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+   String json=Lazy.API.codec.encodeStart(ops,payload.data()).getOrThrow().toString();
+   String encoded=Base64.getUrlEncoder().withoutPadding().encodeToString(json.getBytes(StandardCharsets.UTF_8));
+   return encoded.length()<=8192?encoded:"";
+  }catch(RuntimeException|LinkageError ex){return "";}
+ }
+ public static Payload decode(Level w,BlockState state,String raw){
+  if(!framed(state)||raw.isEmpty()||raw.length()>8192||Lazy.API==null)return null;
+  try{
+   String json=new String(Base64.getUrlDecoder().decode(raw),StandardCharsets.UTF_8);
+   var ops=w.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+   Object data=Lazy.API.codec.parse(ops,JsonParser.parseString(json)).getOrThrow();
+   return payload(Lazy.API,data,state);
   }catch(ReflectiveOperationException|RuntimeException|LinkageError ex){return null;}
  }
  public static boolean matches(Level w,BlockPos pos,Payload expected){
@@ -150,10 +176,10 @@ public final class V33FramedWand{
    }
    return left==0;
   }
-  public static Payment prepare(ServerPlayer p,ServerLevel w,Payload payload){
+  public static Payment prepare(ServerPlayer p,ServerLevel w,List<ItemStack> materials){
    Payment result=new Payment(p,w);
    if(p.isCreative())return result;
-   for(ItemStack required:payload.materials())if(!result.take(required))return null;
+   for(ItemStack required:materials)if(!result.take(required))return null;
    return result;
   }
   public boolean commit(){
@@ -184,60 +210,110 @@ def planner(s):
     var payload=V33FramedWand.capture(world,at,local);
     if(payload==null||!world.getBlockState(dest).isAir())continue;
     changes.add(new V179BuilderJobs.Change(dest,world.getBlockState(dest),local,face,payload));
+   }else if(kind==Kind.EXCHANGER&&(V33FramedWand.framed(local)||V33FramedWand.framed(replacement))){
+    var oldPayload=V33FramedWand.framed(local)?V33FramedWand.capture(world,at,local):null;
+    var newPayload=V33FramedWand.framed(replacement)?V33FramedWand.decode(world,replacement,read(tool,"framed_replacement")):null;
+    if(V33FramedWand.framed(local)&&oldPayload==null||V33FramedWand.framed(replacement)&&newPayload==null)continue;
+    if(local==replacement&&Objects.equals(oldPayload==null?null:oldPayload.data(),newPayload==null?null:newPayload.data()))continue;
+    changes.add(new V179BuilderJobs.Change(dest,local,replacement,face,newPayload,oldPayload));
    }else changes.add(new V179BuilderJobs.Change(dest,world.getBlockState(dest),placed,face));''')
+ # Store selected data on the actual tool, not a transient per-player map.
+ s=once(s,'   write(tool,"replacement",V177SchematicStore.serialize(sample));',r'''   String framed="";
+   if(V33FramedWand.framed(sample)){
+    framed=V33FramedWand.encode(world,V33FramedWand.capture(world,hit,sample));
+    if(framed.isEmpty()){tell(p,"This framed block cannot be copied safely.");return InteractionResult.FAIL;}
+   }
+   write(tool,"framed_replacement",framed);
+   write(tool,"replacement",V177SchematicStore.serialize(sample));''')
+ # Preserve full framed geometry rather than the generic placement whitelist.
+ a='replacement=V179BuildingStates.placement(V177SchematicStore.toState(target));'
+ assert s.count(a)==2
+ s=s.replace(a,'replacement=V177SchematicStore.toState(target);if(!V33FramedWand.framed(replacement))replacement=V179BuildingStates.placement(replacement);')
+ s=once(s,'if(!V179BuilderJobs.supported(world,hit,replacement)){tell(p,"Selected replacement is unsupported.");', 'if(!(V33FramedWand.framed(replacement)?V33FramedWand.decode(world,replacement,read(tool,"framed_replacement"))!=null:V179BuilderJobs.supported(world,hit,replacement))){tell(p,"Selected replacement is unsupported.");')
+ s=once(s,'if(replacement==sample){tell(p,"Target already matches the selected block.");','if(replacement==sample&&!V33FramedWand.framed(sample)){tell(p,"Target already matches the selected block.");')
+ s=once(s,'if(replacement==sample||!V179BuilderJobs.supported(world,hit,replacement))return List.of();','if(!V33FramedWand.framed(replacement)&&(replacement==sample||!V179BuilderJobs.supported(world,hit,replacement)))return List.of();')
+ # Extend existing palette entries with a URL-safe codec payload. Same overall
+ # 32KiB plan cap and cell cap; legacy state-only plans remain readable.
+ s=once(s,'     String key=state.isAir()?"minecraft:air":V177SchematicStore.serialize(state);',r'''     String key=state.isAir()?"minecraft:air":V177SchematicStore.serialize(state);
+     if(V33FramedWand.framed(state)){
+      String encoded=V33FramedWand.encode(world,V33FramedWand.capture(world,at,state));
+      if(encoded.isEmpty()){tell(p,"Selection contains unsupported framed data.");return InteractionResult.FAIL;}
+      key+="~"+encoded;
+     }''')
+ s=once(s,'   var states=new BlockState[keys.length];','   var states=new BlockState[keys.length];\n   var framed=new V33FramedWand.Payload[keys.length];')
+ s=once(s,'    if(keys[k].length()>1024)return List.of();\n    states[k]=V177SchematicStore.toState(keys[k]);',r'''    String[] parts=keys[k].split("~",2);
+    if(parts[0].length()>1024)return List.of();
+    states[k]=V177SchematicStore.toState(parts[0]);
+    if(parts.length==2){
+     framed[k]=V33FramedWand.decode(world,states[k],parts[1]);
+     if(framed[k]==null)return List.of();
+    }else if(V33FramedWand.framed(states[k]))return List.of();''')
+ s=once(s,'    state=V179BuildingStates.placement(state);','    if(framed[index]==null)state=V179BuildingStates.placement(state);')
+ s=once(s,'if(!allowed.test(at)||!V179BuilderJobs.supported(world,at,state)||!world.getBlockState(at).isAir())continue;','if(!allowed.test(at)||(framed[index]==null&&!V179BuilderJobs.supported(world,at,state))||!world.getBlockState(at).isAir())continue;')
+ s=once(s,'    changes.add(new V179BuilderJobs.Change(at,world.getBlockState(at),state,face));','    changes.add(new V179BuilderJobs.Change(at,world.getBlockState(at),state,face,framed[index]));')
+ return s
 edit("building/V179BuildingTool.java",planner)
 def jobs(s):
- s=once(s,"public record Change(BlockPos pos,BlockState old,BlockState replacement,Direction face){}",r'''public record Change(BlockPos pos,BlockState old,BlockState replacement,Direction face,V33FramedWand.Payload framed){
-  public Change(BlockPos pos,BlockState old,BlockState replacement,Direction face){this(pos,old,replacement,face,null);}
+ s=once(s,"public record Change(BlockPos pos,BlockState old,BlockState replacement,Direction face){}",r'''public record Change(BlockPos pos,BlockState old,BlockState replacement,Direction face,V33FramedWand.Payload framed,V33FramedWand.Payload oldFramed){
+  public Change(BlockPos pos,BlockState old,BlockState replacement,Direction face){this(pos,old,replacement,face,null,null);}
+  public Change(BlockPos pos,BlockState old,BlockState replacement,Direction face,V33FramedWand.Payload framed){this(pos,old,replacement,face,framed,null);}
  }''')
- s=once(s,"reverse.add(new Change(c.pos(),c.replacement(),c.old(),c.face()));","reverse.add(new Change(c.pos(),c.replacement(),c.old(),c.face(),c.framed()));")
+ s=once(s,"reverse.add(new Change(c.pos(),c.replacement(),c.old(),c.face()));","reverse.add(new Change(c.pos(),c.replacement(),c.old(),c.face(),c.oldFramed(),c.framed()));")
  # Preserve the payload in the actual history entry rather than the state-only
  # entry. All unrelated building tool changes still carry null.
  a="j.world.getBlockState(c.pos()),c.face()))"
- s=once(s,a,"j.world.getBlockState(c.pos()),c.face(),c.framed()))")
+ s=once(s,a,"j.world.getBlockState(c.pos()),c.face(),c.framed(),c.oldFramed()))")
  s=once(s," private static boolean apply(Job j,Change c){",r''' // The regular building path deliberately never transfers block entity
  // contents. The recognized framed path has its own exact material owner.
  private static boolean applyFramed(Job j,Change c){
   ServerLevel w=j.world;ServerPlayer p=j.player;BlockPos pos=c.pos();
   if(!allowed(w,p,pos)||w.getBlockState(pos)!=c.old()){j.failure="Framed target changed or protected.";return false;}
-  boolean undo=j.undo;
-  if(undo){
-   if(!c.replacement().isAir()||!V33FramedWand.matches(w,pos,c.framed())){j.failure="Framed block data changed.";return false;}
+  boolean oldFrame=c.oldFramed()!=null,newFrame=c.framed()!=null;
+  boolean exchange=!c.old().isAir(),removing=c.replacement().isAir();
+  if(oldFrame!=V33FramedWand.framed(c.old())||newFrame!=V33FramedWand.framed(c.replacement()))return false;
+  if(exchange){
+   if(oldFrame?!V33FramedWand.matches(w,pos,c.oldFramed()):
+      c.old().hasBlockEntity()||!c.old().getFluidState().isEmpty()||V179BuildingStates.mate(pos,c.old())!=null||V179BuildingStates.secondary(c.old()))return false;
    if(CommonHooks.fireBlockBreak(w,p.gameMode(),p,pos,c.old()).isCanceled()){j.failure="Block break denied.";return false;}
-  }else{
-   if(!c.old().isAir()||!c.replacement().canSurvive(w,pos)||!w.isUnobstructed(c.replacement(),pos,CollisionContext.empty())){
-    j.failure="Framed placement obstructed.";return false;
-   }
+  }
+  if(!removing&&(V179BuildingStates.mate(pos,c.replacement())!=null||V179BuildingStates.secondary(c.replacement())||
+     (!newFrame&&(c.replacement().hasBlockEntity()||!c.replacement().getFluidState().isEmpty()))||
+     !c.replacement().canSurvive(w,pos)||!w.isUnobstructed(c.replacement(),pos,CollisionContext.empty()))){
+   j.failure="Framed placement obstructed or unsupported.";return false;
   }
   if(xsxWorldBusy(w)){j.failure="World edit busy.";return false;}
-  V33FramedWand.Payment payment=undo?null:V33FramedWand.Payment.prepare(p,w,c.framed());
-  if(!undo&&payment==null){j.failure="Missing frame or camo materials.";return false;}
-  if(!allowed(w,p,pos)||w.getBlockState(pos)!=c.old()||(undo&&!V33FramedWand.matches(w,pos,c.framed())))return false;
+  List<ItemStack> cost=removing?List.of():newFrame?c.framed().materials():List.of(new ItemStack(c.replacement().getBlock().asItem(),V179BuildingStates.units(c.replacement())));
+  List<ItemStack> refund=!exchange?List.of():oldFrame?c.oldFramed().materials():List.of(new ItemStack(c.old().getBlock().asItem(),V179BuildingStates.units(c.old())));
+  if(cost.stream().anyMatch(ItemStack::isEmpty)||refund.stream().anyMatch(ItemStack::isEmpty))return false;
+  V33FramedWand.Payment payment=V33FramedWand.Payment.prepare(p,w,cost);
+  if(payment==null){j.failure="Missing frame or camo materials.";return false;}
+  if(!allowed(w,p,pos)||w.getBlockState(pos)!=c.old()||(oldFrame&&!V33FramedWand.matches(w,pos,c.oldFramed())))return false;
   boolean placed=false;
   w.captureBlockSnapshots=true;
   try{
-   placed=w.setBlock(pos,c.replacement(),3);
-   // Do not invoke setPlacedBy: FramedBlocks auto-apply could consume
-   // offhand materials independently of our staged exact payment.
-   if(placed&&!undo)placed=V33FramedWand.apply(w,pos,c.framed());
+   // Force a real snapshot when exchanging two identical frame states with
+   // different camo data. No vanilla loot is spawned by setBlock.
+   boolean cleared=c.old()!=c.replacement()||w.setBlock(pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),3);
+   placed=cleared&&w.setBlock(pos,c.replacement(),3);
+   if(placed&&newFrame)placed=V33FramedWand.apply(w,pos,c.framed());
   }catch(RuntimeException ex){placed=false;}
   finally{w.captureBlockSnapshots=false;}
   List<BlockSnapshot> snapshots=List.copyOf(w.capturedBlockSnapshots);w.capturedBlockSnapshots.clear();
   boolean accepted=placed&&!snapshots.isEmpty();
   try{
    for(var snapshot:snapshots)if(!snapshot.getPos().equals(pos)){accepted=false;break;}
-   if(accepted&&!undo&&EventHooks.onBlockPlace(p,snapshots.getFirst(),c.face()))accepted=false;
+   if(accepted&&!removing&&EventHooks.onBlockPlace(p,snapshots.getFirst(),c.face()))accepted=false;
    if(accepted)accepted=allowed(w,p,pos)&&xsxHasEnergy(j)&&
-     (undo?w.getBlockState(pos).isAir():w.getBlockState(pos).getBlock()==c.replacement().getBlock()&&V33FramedWand.matches(w,pos,c.framed()));
-   if(accepted&&!undo)accepted=payment.commit();
+     (removing?w.getBlockState(pos).isAir():w.getBlockState(pos).getBlock()==c.replacement().getBlock()&&(!newFrame||V33FramedWand.matches(w,pos,c.framed())));
+   if(accepted)accepted=payment.commit();
   }catch(RuntimeException ex){restore(w,snapshots);throw ex;}
   if(!accepted){restore(w,snapshots);j.failure="Framed placement rejected.";return false;}
-  if(undo&&!p.isCreative())for(ItemStack stack:c.framed().materials())p.getInventory().placeItemBackInInventory(stack.copy());
+  if(!p.isCreative())for(ItemStack stack:refund)p.getInventory().placeItemBackInInventory(stack.copy());
   w.markAndNotifyBlock(pos,w.getChunkAt(pos),c.old(),w.getBlockState(pos),3,512);
   return true;
  }
  private static boolean apply(Job j,Change c){
-  if(c.framed()!=null)return applyFramed(j,c);''')
+  if(c.framed()!=null||c.oldFramed()!=null)return applyFramed(j,c);''')
  return s
 edit("building/V179BuilderJobs.java",jobs)
 # Use the same native frame entity path for no-item double variants (for
@@ -247,4 +323,4 @@ def states(s):
  a="return !s.isAir()&&s.getDestroySpeed(w,pos)>=0&&s.getBlock().asItem() instanceof BlockItem;"
  return once(s,a,"return !s.isAir()&&s.getDestroySpeed(w,pos)>=0&&(s.getBlock().asItem() instanceof BlockItem||(V33FramedWand.framed(s)&&w.getBlockState(pos)==s&&V33FramedWand.capture(w,pos,s)!=null));")
 edit("building/V179BuildingStates.java",states)
-print("V33_FRAMED_WAND_OPTIONAL_NATIVE_BLUEPRINT_MATERIALS_HISTORY_SOURCE_PASS")
+print("V33_FRAMED_WAND_EXCHANGER_COPY_PASTE_OPTIONAL_NATIVE_CODEC_MATERIALS_HISTORY_SOURCE_PASS")
