@@ -64,7 +64,7 @@ public final class V24DeathRecovery {
   TYPE=types.register("armor_death_cargo",()->AttachmentType.builder(()->Cargo.EMPTY)
     .serialize(Cargo.CODEC).copyOnDeath().build());
  }
- private record Snapshot(List<ItemStack> armor,List<ItemStack> inventory){}
+ private record Snapshot(List<ItemStack> armor,List<ItemStack> inventory,int tick){}
  // Ephemeral matching hints; no items are owned by these copies.
  private static final Map<ServerPlayer,Snapshot> DYING=new WeakHashMap<>();
  private static Snapshot snapshot(ServerPlayer p){
@@ -73,32 +73,72 @@ public final class V24DeathRecovery {
   var slots=new ArrayList<ItemStack>(37);
   for(int i=0;i<36;i++)slots.add(p.getInventory().getItem(i).copy());
   slots.add(p.getOffhandItem().copy());
-  return new Snapshot(List.copyOf(armor),List.copyOf(slots));
+  return new Snapshot(List.copyOf(armor),List.copyOf(slots),p.tickCount);
  }
  public static boolean recoveryStand(ArmorStand stand){
   return stand.entityTags().contains(TAG);
  }
  static void attach(ArmorStand stand,Cargo cargo){stand.setData(TYPE,cargo);}
- @SubscribeEvent(priority=EventPriority.LOWEST)
+ // Capture the worn slot identities before any other death listener mutates
+ // equipment. Repeated death hooks in the same tick may not erase this hint.
+ // No inventory mutation happens here, even if another mod cancels death.
+ @SubscribeEvent(priority=EventPriority.HIGHEST)
  public static void death(LivingDeathEvent e){
   if(!(e.getEntity() instanceof ServerPlayer p))return;
+  Snapshot old=DYING.get(p);
+  if(old!=null&&old.tick()==p.tickCount)return;
   DYING.remove(p);
   if(PowerArmorRuntime.full(p)&&!V179NanotechVault.stored(p))DYING.put(p,snapshot(p));
  }
- @SubscribeEvent(priority=EventPriority.LOWEST)
+ @SubscribeEvent(priority=EventPriority.LOW)
  public static void drops(LivingDropsEvent e){
   if(!(e.getEntity() instanceof ServerPlayer p))return;
   Snapshot before=DYING.remove(p);
-  if(before!=null)capture(p,before,e.getDrops());
+  if(before!=null&&before.tick()==p.tickCount){
+   var actual=e.getDrops();
+   if(actual==null||actual.isEmpty())return;
+   if(!capture(p,before,actual))
+    p.sendSystemMessage(Component.literal("Power Armor recovery unavailable: original death drops were left untouched."));
+  }
+ }
+ // Only the actual event ItemEntity can become suit cargo. Allow FE, wear
+ // and durability to change between death snapshot and actual drop.
+ private static boolean sameWornPiece(ItemStack wanted,ItemStack actual){
+  if(wanted.isEmpty()||actual.isEmpty()||!actual.is(wanted.getItem())||actual.getCount()!=1||wanted.getCount()!=1)return false;
+  ItemStack copy=wanted.copy();
+  var fe=dev.obsidiannetwork.registry.ModDataComponents.ENERGY_TOOL_FE.get();
+  var actualFe=actual.get(fe);
+  if(actualFe==null)copy.remove(fe);else copy.set(fe,actualFe);
+  var damage=net.minecraft.core.component.DataComponents.DAMAGE;
+  var actualDamage=actual.get(damage);
+  if(actualDamage==null)copy.remove(damage);else copy.set(damage,actualDamage);
+  return ItemStack.matches(copy,actual);
+ }
+ private static ItemEntity findWornDrop(Snapshot before,Collection<ItemEntity> drops,List<ItemEntity> assigned,int slot){
+  ItemStack wanted=before.armor().get(slot);
+  ItemEntity exact=null,mutable=null;
+  int exactCount=0,mutableCount=0;
+  for(ItemEntity d:drops){
+   if(assigned.contains(d)||d.getItem().isEmpty())continue;
+   ItemStack actual=d.getItem();
+   if(ItemStack.matches(wanted,actual)){exact=d;exactCount++;}
+   else if(sameWornPiece(wanted,actual)){mutable=d;mutableCount++;}
+  }
+  if(exactCount==1)return exact;
+  if(exactCount>1)return exact; // exact interchangeable stacks, no extra items created
+  // If a second matching item was carried in inventory, don't mistake it
+  // for worn armor intentionally kept by another mod or Curse of Vanishing.
+  if(mutableCount!=1)return null;
+  for(ItemStack carried:before.inventory())if(sameWornPiece(wanted,carried))return null;
+  return mutable;
  }
  private static boolean capture(ServerPlayer p,Snapshot before,Collection<ItemEntity> drops){
   if(drops.isEmpty())return false; // keepInventory and other drop suppression
-  // Require all four exact worn stacks to be present in the authoritative
-  // drops. Never synthesize missing armor kept by another mod or vanishing.
+  // Require four real worn-piece drops. A valid suit can contain FE/wear
+  // changes from native death processing; retain the exact dropped stacks.
   var armorDrops=new ArrayList<ItemEntity>(4);
-  for(ItemStack wanted:before.armor()){
-   ItemEntity match=null;
-   for(ItemEntity d:drops)if(!armorDrops.contains(d)&&ItemStack.matches(wanted,d.getItem())){match=d;break;}
+  for(int slot=0;slot<4;slot++){
+   ItemEntity match=findWornDrop(before,drops,armorDrops,slot);
    if(match==null)return false;
    armorDrops.add(match);
   }
@@ -117,7 +157,9 @@ public final class V24DeathRecovery {
   var prior=backup.get(p);
   var nano=V179NanotechVault.deathPrevious(p);
   // An inconsistent pair of old backups is not safe to merge automatically.
-  if(prior!=null&&!nano.isEmpty())return false;
+  boolean classicItems=prior!=null&&prior.previous().stream().anyMatch(stack->!stack.isEmpty());
+  boolean nanoItems=nano.stream().anyMatch(stack->!stack.isEmpty());
+  if(classicItems&&nanoItems)return false;
   if(prior!=null)for(ItemStack stack:prior.previous())if(!stack.isEmpty())cargo.add(new Entry(ANY,stack));
   for(ItemStack stack:nano)if(!stack.isEmpty())cargo.add(new Entry(ANY,stack));
   var suit=armorDrops.stream().map(d->d.getItem().copy()).toList();
@@ -228,7 +270,14 @@ public final class V24DeathRecovery {
    if(V179NanotechSettings.select(player,true)==0||!V179NanotechSettings.nanotech(player))throw new IllegalStateException("Death test mode");
    ItemStack prior=new ItemStack(net.minecraft.world.item.Items.IRON_HELMET);
    if(!backup.save(player,List.of(prior,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY)))throw new IllegalStateException("Death test backup");
-   Snapshot before=snapshot(player);
+   death(new LivingDeathEvent(player,player.damageSources().generic()));
+   Snapshot before=DYING.get(player);
+   if(before==null)throw new IllegalStateException("Death event worn snapshot missing");
+   // Simulate FE changes in the actual native drop objects after snapshot.
+   // The exact resulting stacks (not the hint copies) must be equipped.
+   var fe=dev.obsidiannetwork.registry.ModDataComponents.ENERGY_TOOL_FE.get();
+   drops.get(1).getItem().set(fe,12345L);
+   armor.set(1,drops.get(1).getItem().copy());
    // Missing real armor must refuse without deleting any drop.
    var incomplete=new ArrayList<>(drops);incomplete.remove(0);
    if(capture(player,before,incomplete)||incomplete.size()!=6||!backup.has(player))
@@ -236,9 +285,14 @@ public final class V24DeathRecovery {
    for(int i=0;i<4;i++)player.setItemSlot(PowerArmorRuntime.SLOTS[i],ItemStack.EMPTY);
    for(int i=0;i<36;i++)inv.setItem(i,ItemStack.EMPTY);
    player.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
-   if(!capture(player,before,drops)||!drops.isEmpty()||backup.has(player)
+   // Test the public event route rather than only the internal capture helper.
+   // The early death hook normally captured the fully equipped player.
+   death(new LivingDeathEvent(player,player.damageSources().generic()));
+   if(DYING.get(player)!=before)throw new IllegalStateException("Repeated death event erased snapshot");
+   drops(new LivingDropsEvent(player,player.damageSources().generic(),drops,false));
+   if(!drops.isEmpty()||backup.has(player)
       ||V179NanotechSettings.nanotech(player)||V179NanotechSettings.modular(player))
-    throw new IllegalStateException("Death exact cargo capture / Classic reset");
+    throw new IllegalStateException("Death event exact cargo capture / Classic reset");
    var locations=PowerArmorRecallIndex.get(w.getServer()).owned(player.getUUID());
    if(locations.size()!=1)throw new IllegalStateException("Death suit recall index");
    var stand=(ArmorStand)w.getEntity(locations.get(0).suitUUID());
@@ -260,7 +314,7 @@ public final class V24DeathRecovery {
     throw new IllegalStateException("Death inventory delivered twice");
    System.out.println("V179_V24_DEATH_RECOVERY_REAL_STAND_EXACT_ITEMS_OVERFLOW_PASS");
   }finally{
-   backup.finish(player);
+   DYING.remove(player);backup.finish(player);
    for(var loc:PowerArmorRecallIndex.get(w.getServer()).owned(player.getUUID())){
     var entity=w.getEntity(loc.suitUUID());if(entity!=null)entity.discard();
    }
@@ -271,8 +325,13 @@ public final class V24DeathRecovery {
   }
  }
  @SubscribeEvent public static void overflow(PlayerTickEvent.Post e){
-  if(e.getEntity() instanceof ServerPlayer p&&p.isAlive()&&!p.isSpectator()
-     &&p.tickCount%20==0&&p.hasData(TYPE)&&!p.getData(TYPE).entries().isEmpty())flush(p);
+  if(!(e.getEntity() instanceof ServerPlayer p))return;
+  if(p.isAlive()){
+   // Remove stale hints from canceled death events without touching items.
+   Snapshot pending=DYING.get(p);
+   if(pending!=null&&pending.tick()!=p.tickCount)DYING.remove(p);
+   if(!p.isSpectator()&&p.tickCount%20==0&&p.hasData(TYPE)&&!p.getData(TYPE).entries().isEmpty())flush(p);
+  }
  }
  @SubscribeEvent public static void clone(PlayerEvent.Clone e){
   if(e.getOriginal() instanceof ServerPlayer p)DYING.remove(p);
@@ -333,5 +392,6 @@ edit("build103/V179RefineryGameTests.java",a,a+"\n     dev.obsidiannetwork.power
 s=p.read_text("utf8")
 assert s.index("if(stand==null)return false")<s.index("drops.clear()")
 assert "if(match==null)return false" in s and "if(drops.isEmpty())return false" in s
+assert "sameWornPiece" in s and "Repeated death event erased snapshot" in s
 assert "copyOnDeath()" in s and "p.setData(TYPE,new Cargo(merged));stand.setData(TYPE,Cargo.EMPTY)" in s
 print("V179_V24_DEATH_RECOVERY_EXACT_DROPS_PERSISTENT_CARGO_CLASSIC_SOURCE_PASS")
