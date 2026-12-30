@@ -4857,6 +4857,7 @@ jobs:
               python3 -m py_compile features/v179/apply-v179-v27-miner-progress.py
               python3 features/v179/apply-v179-v27-miner-progress.py
               # v27: Repulsor Flight Module, suit energy and schematic fixes
+              # Retry 2077: preserve Death Recovery registration and fix Mining Builder progress
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
