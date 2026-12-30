@@ -18,7 +18,9 @@ once("NORMAL_TICK_NS=1_300_000L,WAND_TICK_NS=10_000_000L;",
  }""")
 once("Job predecessor;boolean finished;","Job predecessor;boolean finished;int xsxChargeTick=Integer.MIN_VALUE;")
 once("  JOBS.addLast(job);return true;","""  JOBS.addLast(job);
-  if(fastWand(job))xsxDrain(true,w.getServer().getTickCount());
+  // NeoForge owns the snapshot capture during Item.useOn. Queue until the
+  // normal server tick rather than entering a nested block transaction.
+  if(fastWand(job)&&!xsxWorldBusy(w))xsxDrain(true,w.getServer().getTickCount());
   return true;""")
 once("JOBS.clear();HISTORY.clear();","JOBS.clear();HISTORY.clear();xsxWandTick=Integer.MIN_VALUE;xsxWandRemaining=WAND_PER_TICK;xsxDraining=false;")
 once(""" @SubscribeEvent public static void tick(ServerTickEvent.Post e){
@@ -59,6 +61,31 @@ once("   budget--;\n   if(!fastWand(j))normalBudget--;",
 pattern=r'(?m)^([ \t]*)\}\s*\n[ \t]*\}\s*\n([ \t]*private static boolean xsxSameTool\(Job j\)\{)'
 s,n=re.subn(pattern,lambda m:m.group(1)+"}\n  }finally{xsxDraining=false;}\n }\n\n"+m.group(2),s)
 assert n==1,("xsxDrain closing boundary",n)
+# A queued job must not consume its cursor, materials or FE while another
+# operation owns the world snapshot transaction. Keep the existing global
+# caps and round-robin skip behavior. Never clear another owner's snapshots.
+once(" private static boolean xsxSameTool(Job j){",r''' private static boolean xsxWorldBusy(ServerLevel w){
+  return w.captureBlockSnapshots||!w.capturedBlockSnapshots.isEmpty()||w.restoringBlockSnapshots;
+ }
+ private static boolean xsxSameTool(Job j){''')
+once("   if(fastWand(j)&&j.xsxChargeTick!=tick){",r'''   if(xsxWorldBusy(j.world)){
+    JOBS.addLast(j);
+    if(++paused>=JOBS.size())break;
+    continue;
+   }
+   if(fastWand(j)&&j.xsxChargeTick!=tick){''')
+# If a protection or placement callback starts capture after the precheck,
+# preserve the attempted cell and retry on a later tick. Count the attempt
+# against the existing work cap; stop this drain to avoid a busy-spin.
+once('   if(j.index<j.changes.size())JOBS.addLast(j);',r'''   if(j.failure.equals("World edit busy.")){
+    j.index--;j.failure="";JOBS.addLast(j);break;
+   }
+   if(j.index<j.changes.size())JOBS.addLast(j);''')
+# The pre-existing apply() guard remains the final owner check.
+once('if(w.captureBlockSnapshots||!w.capturedBlockSnapshots.isEmpty()){',
+     'if(xsxWorldBusy(w)){')
+assert s.index("if(xsxWorldBusy(j.world))")<s.index("Change c=j.changes.get(j.index++);")
+assert "if(fastWand(job)&&!xsxWorldBusy(w))" in s
 # Updating the private comparison snapshot does not mutate the live tool.
 # Avoid copying it on every successful placement while FE changes.
 once("  var before=j.tool.copy();","  var before=j.tool;")
