@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Immediate Wand execution with shared tick cap and demand-driven authorized FE.
 No elapsed-time throttle on Wand placement; all other tools retain their budget."""
-import os
+import os,re
 from pathlib import Path
 J=Path(os.environ["V1_SOURCE_ROOT"])/"dev/obsidiannetwork"
 p=J/"building/V179BuilderJobs.java";s=p.read_text("utf8")
@@ -54,8 +54,11 @@ once("   if(!xsxHasEnergy(j)){","""   if(fastWand(j)&&j.xsxChargeTick!=tick){
    if(!xsxHasEnergy(j)){""")
 once("   budget--;\n   if(!fastWand(j))normalBudget--;",
      "   if(fastWand(j))xsxWandRemaining--;else normalBudget--;")
-once("  }\n }\n private static boolean xsxSameTool(Job j){",
-     "  }\n  }finally{xsxDraining=false;}\n }\n private static boolean xsxSameTool(Job j){")
+# The preceding overlay inserts a blank line before xsxSameTool.
+# Match the method boundary, irrespective of indentation and blank lines.
+pattern=r'(?m)^([ \t]*)\}\s*\n[ \t]*\}\s*\n([ \t]*private static boolean xsxSameTool\(Job j\)\{)'
+s,n=re.subn(pattern,lambda m:m.group(1)+"}\n  }finally{xsxDraining=false;}\n }\n\n"+m.group(2),s)
+assert n==1,("xsxDrain closing boundary",n)
 # Updating the private comparison snapshot does not mutate the live tool.
 # Avoid copying it on every successful placement while FE changes.
 once("  var before=j.tool.copy();","  var before=j.tool;")
