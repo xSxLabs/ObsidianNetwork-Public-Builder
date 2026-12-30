@@ -25,7 +25,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 @EventBusSubscriber(modid="obsidiannetwork")
 public final class V27SchematicPreview {
  public static final String KEY="xsxlabs_schem_preview_v27";
- public static final int MAX_SAMPLES=1536,MAX_CHARS=180000;
+ public static final int MAX_SAMPLES=1536,MAX_CHARS=60000;
  private static final Set<UUID> PENDING=new HashSet<>();
  private static final ExecutorService WORKER=Executors.newSingleThreadExecutor(r->{
   Thread t=new Thread(r,"xsxlabs-schematic-preview");t.setDaemon(true);return t;
@@ -104,7 +104,13 @@ public final class V27SchematicPreview {
  }
 }
 ''',"utf8")
-edit("schematic/V177SchematicStore.java",lambda s:once(s,"private static BlockState toState(String raw)","public static BlockState toState(String raw)"))
+def expose_parser(s):
+ # Earlier overlays may already expose the shared blockstate parser.
+ pattern=r'(?m)^([ \t]*)(?:(?:private|public|protected)\s+)?static\s+BlockState\s+toState\s*\(\s*String\s+\w+\s*\)'
+ s,n=re.subn(pattern,lambda m:m.group(1)+"public "+re.sub(r'^(?:private|public|protected)\s+','',m.group(0).strip(),count=1),s)
+ assert n==1,("schematic state parser declaration",n)
+ return s
+edit("schematic/V177SchematicStore.java",expose_parser)
 # Reuse the existing world renderer's anchor, rotation, mirror, loaded chunk,
 # blocked-cell colouring and draw logic. Never call server store on client.
 def renderer(s):
