@@ -205,7 +205,7 @@ public final class V33FramedWand{
 ''',"utf8")
 def planner(s):
  a="   changes.add(new V179BuilderJobs.Change(dest,world.getBlockState(dest),placed,face));"
- return once(s,a,r'''   // Copy each framed source independently, not merely the clicked camo.
+ s=once(s,a,r'''   // Copy each framed source independently, not merely the clicked camo.
    if(kind==Kind.WAND&&V33FramedWand.framed(local)&&placed.getBlock()==local.getBlock()){
     var payload=V33FramedWand.capture(world,at,local);
     if(payload==null||!world.getBlockState(dest).isAir())continue;
