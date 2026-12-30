@@ -215,7 +215,7 @@ def planner(s):
     var newPayload=V33FramedWand.framed(replacement)?V33FramedWand.decode(world,replacement,read(tool,"framed_replacement")):null;
     if(V33FramedWand.framed(local)&&oldPayload==null||V33FramedWand.framed(replacement)&&newPayload==null)continue;
     if(local==replacement&&Objects.equals(oldPayload==null?null:oldPayload.data(),newPayload==null?null:newPayload.data()))continue;
-    changes.add(new V179BuilderJobs.Change(dest,local,replacement,face,newPayload,oldPayload));
+    changes.add(new V179BuilderJobs.Change(dest,local,placed,face,newPayload,oldPayload));
    }else changes.add(new V179BuilderJobs.Change(dest,world.getBlockState(dest),placed,face));''')
  # Store selected data on the actual tool, not a transient per-player map.
  s=once(s,'   write(tool,"replacement",V177SchematicStore.serialize(sample));',r'''   String framed="";
@@ -226,9 +226,9 @@ def planner(s):
    write(tool,"framed_replacement",framed);
    write(tool,"replacement",V177SchematicStore.serialize(sample));''')
  # Preserve full framed geometry rather than the generic placement whitelist.
- a='replacement=V179BuildingStates.placement(V177SchematicStore.toState(target));'
- assert s.count(a)==2
- s=s.replace(a,'replacement=V177SchematicStore.toState(target);if(!V33FramedWand.framed(replacement))replacement=V179BuildingStates.placement(replacement);')
+ a='V179BuildingStates.placement(V177SchematicStore.toState(target)),'
+ assert s.count(a)==2,("look-relative exchanger target",s.count(a))
+ s=s.replace(a,'(V33FramedWand.framed(V177SchematicStore.toState(target))?V177SchematicStore.toState(target):V179BuildingStates.placement(V177SchematicStore.toState(target))),')
  s=once(s,'if(!V179BuilderJobs.supported(world,hit,replacement)){tell(p,"Selected replacement is unsupported.");', 'if(!(V33FramedWand.framed(replacement)?V33FramedWand.decode(world,replacement,read(tool,"framed_replacement"))!=null:V179BuilderJobs.supported(world,hit,replacement))){tell(p,"Selected replacement is unsupported.");')
  s=once(s,'if(replacement==sample){tell(p,"Target already matches the selected block.");','if(replacement==sample&&!V33FramedWand.framed(sample)){tell(p,"Target already matches the selected block.");')
  s=once(s,'if(replacement==sample||!V179BuilderJobs.supported(world,hit,replacement))return List.of();','if(!V33FramedWand.framed(replacement)&&(replacement==sample||!V179BuilderJobs.supported(world,hit,replacement)))return List.of();')
