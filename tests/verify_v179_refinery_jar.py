@@ -115,7 +115,17 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for k in en:
   if k.startswith("gui.obsidiannetwork.refinery.") or k=="block.obsidiannetwork.ore_refinery":assert en[k]==de[k]
  assert not any(n.startswith(j+"build103/") for n in z.namelist())
- for cls,markers in (("client/V179CaveMap",("MOTION_BLOCKING","getEyeY","caveMode","autoSamples","onGround","candidateTicks","SECTIONS","MAX_SECTIONS","NEAR_RADIUS","sectionKey","sectionOffset","sampleForeground","sampleBackground","publish","exact","hasChunk","nanoTime","xsxLiveTunnel","xsxRoofSolid","xsxRepairLive","LIVE_RADIUS","LIVE_COLUMNS")),("client/V178ClaimsClient",("cave_auto","caveModeLabel","cycleCaveMode")),("client/V178MapSettingsScreen",("caveModeLabel","cycleCaveMode")),("client/V179MiniPlayerHeads",("extractRenderState","edgeFactor","getPlayerInfo","V179PlayerPositions")),("claims/V179PlayerPositions",("v179_player_positions","playToServer","isInvisibleTo","sendToPlayer"))):
+ # Live block updates must reach both map caches via a client-only mixin.
+ mix26=json.loads(z.read("obsidiannetwork.mixins.json"))
+ assert "V26LiveMapMixin" in mix26["client"] and "V26LiveMapMixin" not in mix26["mixins"]
+ for cls,markers in (
+  ("mixin/V26LiveMapMixin",("setBlock(","onChunkLoaded(","xsxMapChanged","xsxMapChunkLoaded")),
+  ("client/V178TerrainMap",("XSX_DIRTY_SURFACE_LIMIT","XSX_DIRTY_SURFACE","xsxDrainSurface","xsxMapChanged","xsxMapChunkLoaded","refreshSurface")),
+ ):
+  raw=z.read(j+cls+".class")
+  for marker in markers:assert marker.encode() in raw,(cls,marker)
+ print("V179_V26_LIVE_MAP_BOTH_CACHES_CLIENT_HOOK_FINAL_JAR_PASS")
+ for cls,markers in (("client/V179CaveMap",("MOTION_BLOCKING","getEyeY","caveMode","autoSamples","onGround","candidateTicks","SECTIONS","MAX_SECTIONS","NEAR_RADIUS","sectionKey","sectionOffset","sampleForeground","sampleBackground","publish","exact","hasChunk","nanoTime","xsxLiveTunnel","xsxRoofSolid","xsxRepairLive","LIVE_RADIUS","LIVE_COLUMNS","XSX_DIRTY_CAVE","XSX_DIRTY_CAVE_LIMIT","xsxDrainCave","xsxMapChanged","xsxMapChunkLoaded","xsxInvalidateSection")),("client/V178ClaimsClient",("cave_auto","caveModeLabel","cycleCaveMode")),("client/V178MapSettingsScreen",("caveModeLabel","cycleCaveMode")),("client/V179MiniPlayerHeads",("extractRenderState","edgeFactor","getPlayerInfo","V179PlayerPositions")),("claims/V179PlayerPositions",("v179_player_positions","playToServer","isInvisibleTo","sendToPlayer"))):
   data=z.read(j+cls+".class")
   for marker in markers:assert marker.encode() in data,(cls,marker)
  for cls,markers in (
