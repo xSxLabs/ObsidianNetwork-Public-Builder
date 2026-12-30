@@ -35,12 +35,12 @@ public final class MobChamberSpawnEggUpgrade extends Item {
 }
 ''',"utf8")
 def loot(s):
- return once(s," public static Batch roll(ServerLevel w,BlockPos pos,EntityType<?> type,boolean looting,boolean beheading){",r''' public static final int SUCCESS_CHANCE=50,SPAWN_EGG_CHANCE=5;
+ return once(s," public static Batch roll(ServerLevel w,BlockPos pos,EntityType<?> type,boolean looting,boolean beheading){",r''' public static final int MIN_SUCCESS_CHANCE=5,MAX_SUCCESS_CHANCE=30,SPAWN_EGG_CHANCE=5;
  // Explicit rolls also permit deterministic boundary tests. A failed
  // simulation returns a paid empty batch, never a free retry.
  public static Batch attempt(ServerLevel w,BlockPos pos,EntityType<?> type,
-      boolean looting,boolean beheading,boolean spawnEgg,int successRoll,int eggRoll){
-  if(successRoll>=SUCCESS_CHANCE)return new Batch(List.of(),0);
+      boolean looting,boolean beheading,boolean spawnEgg,int chance,int successRoll,int eggRoll){
+  if(successRoll>=Math.clamp(chance,MIN_SUCCESS_CHANCE,MAX_SUCCESS_CHANCE))return new Batch(List.of(),0);
   Batch result=roll(w,pos,type,looting,beheading);
   if(!spawnEgg||eggRoll>=SPAWN_EGG_CHANCE)return result;
   var egg=SpawnEggItem.byId(type);
@@ -56,7 +56,7 @@ def be(s):
  s=once(s,"LOOTING=29,BEHEADING=30,SLOTS=31;","LOOTING=29,BEHEADING=30,SPAWN_EGG=31,SLOTS=32;")
  s=once(s,"case BEHEADING->s.is(ObsidianNetwork.V179_MOB_CHAMBER_BEHEADING.get());","case BEHEADING->s.is(ObsidianNetwork.V179_MOB_CHAMBER_BEHEADING.get());\n   case SPAWN_EGG->s.is(ObsidianNetwork.V179_MOB_CHAMBER_SPAWN_EGG.get());")
  s=once(s,"MobChamberLoot.roll(w,p,type,accepts(LOOTING,be.stacks[LOOTING]),accepts(BEHEADING,be.stacks[BEHEADING]))",
- "MobChamberLoot.attempt(w,p,type,accepts(LOOTING,be.stacks[LOOTING]),accepts(BEHEADING,be.stacks[BEHEADING]),accepts(SPAWN_EGG,be.stacks[SPAWN_EGG]),w.getRandom().nextInt(100),w.getRandom().nextInt(100))")
+ "MobChamberLoot.attempt(w,p,type,accepts(LOOTING,be.stacks[LOOTING]),accepts(BEHEADING,be.stacks[BEHEADING]),accepts(SPAWN_EGG,be.stacks[SPAWN_EGG]),MobChamberLoot.MIN_SUCCESS_CHANCE+w.getRandom().nextInt(MobChamberLoot.MAX_SUCCESS_CHANCE-MobChamberLoot.MIN_SUCCESS_CHANCE+1),w.getRandom().nextInt(100),w.getRandom().nextInt(100))")
  s=once(s,"list.size()<=MobChamberLoot.MAX_BATCH+1","list.size()<=MobChamberLoot.MAX_BATCH+2")
  return s
 edit("mobchamber/MobChamberBE.java",be)
@@ -70,7 +70,7 @@ def screen(s):
  # Slot 31 is at (190,109). Move Redstone control below the new slot.
  s=once(s,"topPos+113,75,20","topPos+151,75,20")
  s=once(s,'g.text(font,"Redstone",187,102,0xffddc6ff);','g.text(font,"Redstone",187,140,0xffddc6ff);')
- s=once(s,'g.text(font,"Heads",230,61,0xffddc6ff);','g.text(font,"Heads",230,61,0xffddc6ff);\n  g.text(font,"Eggs",190,98,0xffddc6ff);\n  g.text(font,"Success: 50%",184,183,0xffaedce3);')
+ s=once(s,'g.text(font,"Heads",230,61,0xffddc6ff);','g.text(font,"Heads",230,61,0xffddc6ff);\n  g.text(font,"Eggs",190,98,0xffddc6ff);\n  g.text(font,"Success: 5-30%",184,183,0xffaedce3);')
  return s
 edit("client/MobChamberScreen.java",screen)
 ident="mob_chamber_spawn_egg_upgrade"
@@ -89,11 +89,12 @@ def fixture(s):
  s=once(s,"chamber18.getContainerSize()!=31","chamber18.getContainerSize()!=32||!ItemStack.matches(chamber18.getItem(31),eggUpgrade24)")
  s=once(s,"for(int k=0;k<4;k++)dev.obsidiannetwork.mobchamber.MobChamberBE.tick(w,p18,state18,chamber18);",r'''for(int k=0;k<3;k++)dev.obsidiannetwork.mobchamber.MobChamberBE.tick(w,p18,state18,chamber18);
     var cowType24=net.minecraft.world.entity.EntityType.COW;
-    var failed24=dev.obsidiannetwork.mobchamber.MobChamberLoot.attempt(w,p18,cowType24,true,true,true,50,0);
-    if(!failed24.items().isEmpty()||failed24.xp()!=0)throw new IllegalStateException("failed simulation generated loot");
-    var successful24=dev.obsidiannetwork.mobchamber.MobChamberLoot.attempt(w,p18,cowType24,true,true,true,49,4);
-    var noEgg24=dev.obsidiannetwork.mobchamber.MobChamberLoot.attempt(w,p18,cowType24,true,true,true,49,5);
-    var disabledEgg24=dev.obsidiannetwork.mobchamber.MobChamberLoot.attempt(w,p18,cowType24,true,true,false,49,0);
+    var failed24=dev.obsidiannetwork.mobchamber.MobChamberLoot.attempt(w,p18,cowType24,true,true,true,30,30,0);
+    var lowFail24=dev.obsidiannetwork.mobchamber.MobChamberLoot.attempt(w,p18,cowType24,true,true,true,5,5,0);
+    if(!failed24.items().isEmpty()||failed24.xp()!=0||!lowFail24.items().isEmpty()||lowFail24.xp()!=0)throw new IllegalStateException("failed simulation generated loot");
+    var successful24=dev.obsidiannetwork.mobchamber.MobChamberLoot.attempt(w,p18,cowType24,true,true,true,5,4,4);
+    var noEgg24=dev.obsidiannetwork.mobchamber.MobChamberLoot.attempt(w,p18,cowType24,true,true,true,30,29,5);
+    var disabledEgg24=dev.obsidiannetwork.mobchamber.MobChamberLoot.attempt(w,p18,cowType24,true,true,false,30,29,0);
     if(successful24.items().stream().noneMatch(st->st.is(Items.COW_SPAWN_EGG))
        ||noEgg24.items().stream().anyMatch(st->st.is(Items.COW_SPAWN_EGG))
        ||disabledEgg24.items().stream().anyMatch(st->st.is(Items.COW_SPAWN_EGG)))
