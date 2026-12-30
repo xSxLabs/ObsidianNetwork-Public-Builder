@@ -53,7 +53,10 @@ def mix(s):
    wing=dev.obsidiannetwork.wireless.NetworkElytraCurios.find(player);
    virtual=wing.getItem() instanceof NetworkElytraItem&&EnergyTool.energy(wing)>=NetworkElytraItem.FLIGHT_COST_PER_5_TICKS;
   }
-  if(virtual)ci.cancel(); // server tick already accounts for FE, never double debit
+  // An empty native list cannot be sampled, even if FE ran out or the
+  // equipment changed between takeoff and this durability tick.
+  if(!virtual)player.stopFallFlying();
+  ci.cancel(); // server tick already accounts for FE, never double debit
  }
 '''+s[idx:]
 edit("mixin/NetworkElytraCuriosGlideMixin.java",mix)
