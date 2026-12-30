@@ -101,7 +101,7 @@ put(D/"recipe/music_disc_cell.json",{"type":"minecraft:crafting_shaped","pattern
 for loc in ("en_us","de_de"):
  p=A/"lang"/(loc+".json");v=json.loads(p.read_text("utf8"));v["item.obsidiannetwork.music_disc_cell"]="Music Disc Cell";put(p,v)
 # Craft vanilla Elytra; endgame ingredient requirement is intentional.
-put(D/"recipe/elytra.json",{"type":"minecraft:crafting_shaped","pattern":["P P","PSP","P P"],"key":{"P":"minecraft:phantom_membrane","S":"minecraft:shulker_shell"},"result":{"id":"minecraft:elytra","count":1}})
+put(D/"recipe/elytra.json",{"type":"minecraft:crafting_shaped","pattern":["S S","PNP","SPS"],"key":{"P":"minecraft:phantom_membrane","S":"minecraft:shulker_shell","N":"minecraft:netherite_ingot"},"result":{"id":"minecraft:elytra","count":1}})
 def fixture(s):
  a='System.out.println("V179_V23_POTION_16K_MIXED_DRIVE_PASS");'
  return once(s,a,a+r'''
