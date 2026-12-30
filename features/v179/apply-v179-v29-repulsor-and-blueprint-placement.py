@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fixed-position schematic tool overlay and independent Repulsor effects."""
-import os
+import os,re
 from pathlib import Path
 J=Path(os.environ["V1_SOURCE_ROOT"])/"dev/obsidiannetwork"
 def once(s,a,b):
@@ -457,8 +457,11 @@ public final class V29BlueprintTools{
 # rendered 3D repulsor exhaust and pose active regardless of this setting.
 def flight_particle_default(s):
  s=once(s,"private static boolean enabled=true;","private static boolean enabled=false;")
- return once(s,'enabled?"Creative Flight-Partikel AN":"Creative Flight-Partikel AUS"',
-               'enabled?"Flight Particles: ON":"Flight Particles: OFF"')
+ # Earlier localization patches may have translated these two labels.
+ s,n=re.subn(r'enabled\s*\?\s*"[^"\n]*"\s*:\s*"[^"\n]*"',
+             'enabled?"Flight Particles: ON":"Flight Particles: OFF"',s)
+ assert n==1,("flight overlay labels",n)
+ return s
 edit("client/V176CreativeFlightParticles.java",flight_particle_default)
 import json
 for locale in ("en_us","de_de"):
