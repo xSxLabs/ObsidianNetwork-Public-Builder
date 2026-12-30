@@ -4837,6 +4837,8 @@ jobs:
               # v24: continuous portable tank source pickup enabled
               # Exact approved Classic, Nanotech and Modular resources from Build 2067.
               python3 experiments/apply-approved-v23-animations.py
+              python3 -m py_compile features/v179/apply-v179-v24-connected-wall-signs.py
+              python3 features/v179/apply-v179-v24-connected-wall-signs.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
@@ -5396,6 +5398,7 @@ jobs:
           PY_V179_V19
             python3 features/v179/freeze-v179-jarvis-v12.py --jar dist/xSxLabs-Network-Storage-1.7.9-v24.jar
             python3 experiments/apply-approved-v23-animations.py --verify-jar dist/xSxLabs-Network-Storage-1.7.9-v24.jar
+            python3 tests/verify_v179_v24_signs_jar.py dist/xSxLabs-Network-Storage-1.7.9-v24.jar
           elif [ "$GITHUB_REF_NAME" = "1.7.8" ]; then
             cp work/build/libs/*.jar dist/xSxLabs-Network-Storage-1.7.8-v25.jar
             python3 tests/verify_v178_v23_template_models.py dist/xSxLabs-Network-Storage-1.7.8-v25.jar
