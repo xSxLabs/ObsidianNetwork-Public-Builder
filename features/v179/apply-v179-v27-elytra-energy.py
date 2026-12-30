@@ -67,4 +67,28 @@ def jets(s):
  s=once(s,"(gliding?125L:20L)","(gliding?dev.obsidiannetwork.item.NetworkElytraItem.flightCost(chest)/5L:20L)")
  return once(s,"EnergyTool.energy(chest)>=1500L","EnergyTool.energy(chest)>=dev.obsidiannetwork.item.NetworkElytraItem.boostCost(chest)/5L")
 edit("client/PowerArmorBuild98Client.java",jets)
+
+def runtime(s):
+ s=once(s," public static boolean powered(ServerPlayer p){",r''' public static final long BASE_FE_PER_5_TICKS=40L,CREATIVE_FLIGHT_FE_PER_5_TICKS=400L,NIGHT_VISION_FE_PER_5_TICKS=100L;
+ public static boolean xsxCanPaySuit(ServerPlayer p,long cost){
+  for(EquipmentSlot slot:SLOTS)if(EnergyTool.energy(p.getItemBySlot(slot))<cost)return false;
+  return true;
+ }
+ public static long xsxSuitDrain(boolean flying){
+  return flying?CREATIVE_FLIGHT_FE_PER_5_TICKS:BASE_FE_PER_5_TICKS;
+ }
+ public static boolean powered(ServerPlayer p){''')
+ s=once(s,"if(EnergyTool.energy(p.getItemBySlot(slot))<20L)return false;","if(EnergyTool.energy(p.getItemBySlot(slot))<BASE_FE_PER_5_TICKS)return false;")
+ s=once(s,'boolean canFly=powered(p)&&hasCard(p,"flight");','boolean canFly=powered(p)&&hasCard(p,"flight")&&xsxCanPaySuit(p,CREATIVE_FLIGHT_FE_PER_5_TICKS);')
+ s=once(s,"long suitDrain=canFly&&p.getAbilities().flying?80L:20L;","long suitDrain=xsxSuitDrain(canFly&&p.getAbilities().flying);")
+ s=once(s,'''   if(hasCard(p,"night_vision")&&hasCard(p,"nightvision_on"))
+    p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+      net.minecraft.world.effect.MobEffects.NIGHT_VISION,225,0,true,false,false));''',r'''   if(hasCard(p,"night_vision")&&hasCard(p,"nightvision_on")&&xsxCanPaySuit(p,NIGHT_VISION_FE_PER_5_TICKS)){
+    for(EquipmentSlot armorSlot:SLOTS)EnergyTool.consume(p.getItemBySlot(armorSlot),NIGHT_VISION_FE_PER_5_TICKS);
+    p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+      net.minecraft.world.effect.MobEffects.NIGHT_VISION,225,0,true,false,false));
+   }''')
+ return s
+edit("powerarmor/PowerArmorRuntime.java",runtime)
 print("V179_V27_VIRTUAL_GLIDER_NO_EMPTY_RANDOM_ARMOR_FE_SOURCE_PASS")
+print("V179_V27_ARMOR_BASE_CREATIVE_FLIGHT_NIGHT_VISION_ENERGY_SOURCE_PASS")
