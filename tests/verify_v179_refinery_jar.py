@@ -115,7 +115,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for k in en:
   if k.startswith("gui.obsidiannetwork.refinery.") or k=="block.obsidiannetwork.ore_refinery":assert en[k]==de[k]
  assert not any(n.startswith(j+"build103/") for n in z.namelist())
- for cls,markers in (("client/V179CaveMap",("MOTION_BLOCKING","getEyeY","caveMode","autoSamples","onGround","candidateTicks","SECTIONS","MAX_SECTIONS","NEAR_RADIUS","sectionKey","sectionOffset","sampleForeground","sampleBackground","publish","exact","hasChunk","nanoTime")),("client/V178ClaimsClient",("cave_auto","caveModeLabel","cycleCaveMode")),("client/V178MapSettingsScreen",("caveModeLabel","cycleCaveMode")),("client/V179MiniPlayerHeads",("extractRenderState","edgeFactor","getPlayerInfo","V179PlayerPositions")),("claims/V179PlayerPositions",("v179_player_positions","playToServer","isInvisibleTo","sendToPlayer"))):
+ for cls,markers in (("client/V179CaveMap",("MOTION_BLOCKING","getEyeY","caveMode","autoSamples","onGround","candidateTicks","SECTIONS","MAX_SECTIONS","NEAR_RADIUS","sectionKey","sectionOffset","sampleForeground","sampleBackground","publish","exact","hasChunk","nanoTime","xsxLiveTunnel","xsxRoofSolid","xsxRepairLive","LIVE_RADIUS","LIVE_COLUMNS")),("client/V178ClaimsClient",("cave_auto","caveModeLabel","cycleCaveMode")),("client/V178MapSettingsScreen",("caveModeLabel","cycleCaveMode")),("client/V179MiniPlayerHeads",("extractRenderState","edgeFactor","getPlayerInfo","V179PlayerPositions")),("claims/V179PlayerPositions",("v179_player_positions","playToServer","isInvisibleTo","sendToPlayer"))):
   data=z.read(j+cls+".class")
   for marker in markers:assert marker.encode() in data,(cls,marker)
  for cls,markers in (
