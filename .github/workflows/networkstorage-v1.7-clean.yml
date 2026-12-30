@@ -4826,6 +4826,8 @@ jobs:
               python3 features/v179/apply-v179-v22-enchanting-priority.py
               python3 -m py_compile features/v179/apply-v179-v23-wand-supply-connections.py features/v179/apply-v179-v23-potion-wheel-upgrades.py
               python3 features/v179/apply-v179-v23-wand-supply-connections.py
+              python3 -m py_compile features/v179/apply-v179-v26-wand-fast-chain.py
+              python3 features/v179/apply-v179-v26-wand-fast-chain.py
               python3 features/v179/apply-v179-v23-potion-wheel-upgrades.py
               python3 -m py_compile features/v179/apply-v179-v24-music-disc-cell-elytra.py
               python3 features/v179/apply-v179-v24-music-disc-cell-elytra.py
@@ -5383,7 +5385,7 @@ jobs:
            assert b'xsxFindChiselStonecutting' in z.read(j+'menu/TemplateCreatorMenu.class')
            assert b'SNOW' in z.read(j+'building/V179BuildingStates.class')
            wand_jobs=z.read(j+'building/V179BuilderJobs.class')
-           assert all(t in wand_jobs for t in (b'WAND_PER_TICK',b'WAND_TICK_NS',b'fastWand',b'nanoTime',b'xsxHasEnergy'))
+           assert all(t in wand_jobs for t in (b'WAND_PER_TICK',b'WAND_TICK_NS',b'fastWand',b'nanoTime',b'xsxHasEnergy',b'MAX_WAND_PER_PLAYER',b'predecessor',b'finished'))
            for cls,tokens in (
             ('powerarmor/V179NanotechVault',(b'nanotech_vault',b'deployNow',b'retractNow',b'toggle',b'copyOnDeath')),
             ('powerarmor/V179NanotechVault$Vault',(b'OPTIONAL_CODEC',b'stored',b'previous')),
