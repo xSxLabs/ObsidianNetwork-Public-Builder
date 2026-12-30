@@ -4851,6 +4851,9 @@ jobs:
               python3 -m py_compile features/v179/apply-v179-v27-elytra-energy.py features/v179/apply-v179-v27-schematic-filenames.py
               python3 features/v179/apply-v179-v27-elytra-energy.py
               python3 features/v179/apply-v179-v27-schematic-filenames.py
+              python3 -m py_compile features/v179/apply-v179-v27-repulsor-flight.py features/v179/apply-v179-v27-schematic-preview.py
+              python3 features/v179/apply-v179-v27-repulsor-flight.py
+              python3 features/v179/apply-v179-v27-schematic-preview.py
             fi
             # Existing exhaustive recipe overlap gate must remain green.
             python3 features/v175/apply-v175-recipe-collisions-659.py work/src/main/resources
