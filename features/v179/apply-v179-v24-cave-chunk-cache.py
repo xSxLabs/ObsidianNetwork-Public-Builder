@@ -235,6 +235,39 @@ s=s[:a]+r'''
  }
 }
 '''
+# A dug shaft may expose the exact player column to the sky. Recognize
+# surrounding terrain as well, without mistaking a single cliff or tree
+# for an underground area. Use only loaded columns and a bounded number
+# of heightmap lookups; no additional chunk requests or render work.
+old="  boolean covered=roofCovered(world,at,(int)Math.floor(player.getEyeY()));"
+assert s.count(old)==1
+s=s.replace(old,r'''  int eyeY=(int)Math.floor(player.getEyeY());
+  boolean covered=roofCovered(world,at,eyeY);
+  if(!covered)covered=xsxEnclosedShaft(world,at,eyeY);''',1)
+old=" public static boolean active(ClientLevel world){"
+assert s.count(old)==1
+s=s.replace(old,r''' private static boolean xsxEnclosedShaft(ClientLevel world,BlockPos at,int eyeY){
+  int x=at.getX(),z=at.getZ(),loaded=0,high=0,quadrants=0;
+  // Eight samples around a 5x5 area, only when directly overhead is open.
+  for(int dz=-2;dz<=2;dz+=2)for(int dx=-2;dx<=2;dx+=2){
+   if(dx==0&&dz==0)continue;
+   int nx=x+dx,nz=z+dz;
+   if(!world.hasChunk(nx>>4,nz>>4))continue;
+   loaded++;
+   int top=world.getHeight(Heightmap.Types.MOTION_BLOCKING,nx,nz)-1;
+   if(top<eyeY+1)continue;
+   BlockState surface=world.getBlockState(ROOF_POS.set(nx,top,nz));
+   if(surface.is(BlockTags.LEAVES)||surface.is(BlockTags.LOGS)
+      ||!surface.getFluidState().isEmpty())continue;
+   if(surface.getCollisionShape(world,ROOF_POS).isEmpty())continue;
+   high++;
+   if(dx<0)quadrants|=1;if(dx>0)quadrants|=2;
+   if(dz<0)quadrants|=4;if(dz>0)quadrants|=8;
+  }
+  return loaded>=6&&high>=5&&high*4>=loaded*3&&quadrants==15;
+ }
+ public static boolean active(ClientLevel world){''',1)
+assert "if(!covered)covered=xsxEnclosedShaft(world,at,eyeY);" in s
 p.write_text(s,"utf8")
 assert "MAX_SECTIONS=3072" in s and "NEAR_RADIUS=3" in s
 assert "BUDGET_NS=1_200_000L" in s and "SECTIONS.clear()" in s
