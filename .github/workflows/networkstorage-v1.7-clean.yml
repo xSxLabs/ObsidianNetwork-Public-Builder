@@ -5329,7 +5329,7 @@ jobs:
             assert t in raw,t
            for token in (b'xsxEquipmentOnly',b'LivingEntityEquipmentWrapper',b'CombinedResourceHandler'):
             assert token in z.read(j+'mobchamber/MobCellItem.class'),token
-           assert b'30% chance' in z.read(j+'mobchamber/MobChamberUpgrade.class')
+           assert b'5% chance' in z.read(j+'mobchamber/MobChamberUpgrade.class'), 'Beheading must use v24 five percent chance'
            for cls,api in (('V179WeatherControllerBlock',b'setWeatherParameters'),('V179TimeControllerBlock',b'moveToTimeMarker')):
             raw=z.read(j+'worldcontrol/'+cls+'.class')
             assert api in raw and b'hasPermission' not in raw and b'performPrefixedCommand' not in raw,cls
