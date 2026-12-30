@@ -24,7 +24,7 @@ def flight(s):
  @SubscribeEvent public static void visualTick(PlayerTickEvent.Post event){
   if(!(event.getEntity() instanceof ServerPlayer p))return;
   int next=0;
-  if(p.isAlive()&&!p.onGround()&&!p.isPassenger()&&!V179NanotechSettings.transitioning(p)&&equipped(p)){
+  if((p.getAbilities().flying||cruising(p))&&p.isAlive()&&!p.onGround()&&!p.isPassenger()&&!V179NanotechSettings.transitioning(p)&&equipped(p)){
    if(cruising(p)&&p.isFallFlying()){
     long fe=EnergyTool.energy(p.getItemBySlot(EquipmentSlot.CHEST));
     if(fe>=NetworkElytraItem.flightCost(p.getItemBySlot(EquipmentSlot.CHEST))/5L)
@@ -160,11 +160,16 @@ public final class V28RepulsorPose{
   float wave=.035F*(float)Math.sin(avatar.ageInTicks*.22F);
   float arms=.18F+.22F*speed;
   float angle=(mode==3?.08F:.24F)*cruise;
+  var movement=p.getDeltaMovement();
+  var look=p.getLookAngle();
+  double horizontal=Math.hypot(look.x,look.z);
+  float forward=horizontal<1.0e-4?0F:(float)Math.clamp((movement.x*look.x+movement.z*look.z)/horizontal,-1D,1D);
+  float lateral=horizontal<1.0e-4?0F:(float)Math.clamp((-movement.x*look.z+movement.z*look.x)/horizontal,-1D,1D);
   // Hover palms angled outward, cruise arms streamlined along the suit.
-  model.rightArm.xRot=angle+.09F*speed*(1F-cruise)+wave;
-  model.leftArm.xRot=angle+.09F*speed*(1F-cruise)-wave;
-  model.rightArm.zRot=arms*(1F-cruise)+.12F*cruise;
-  model.leftArm.zRot=-model.rightArm.zRot;
+  model.rightArm.xRot=angle+.38F*forward*(1F-cruise)+wave;
+  model.leftArm.xRot=angle+.38F*forward*(1F-cruise)-wave;
+  model.rightArm.zRot=arms*(1F-cruise)+.12F*cruise+.18F*lateral*(1F-cruise);
+  model.leftArm.zRot=-arms*(1F-cruise)-.12F*cruise+.18F*lateral*(1F-cruise);
   model.rightArm.yRot=.10F*(1F-cruise);
   model.leftArm.yRot=-model.rightArm.yRot;
   model.rightLeg.xRot=.10F*(1F-cruise)+wave;
