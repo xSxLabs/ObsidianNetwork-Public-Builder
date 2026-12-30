@@ -94,6 +94,8 @@ def repulsor(s):
    int v29Mode=V29RepulsorEffects.mode(p);
    if(v29Mode>0){V29RepulsorEffects.emit(mc,p,v29Mode);continue;}
    V29RepulsorEffects.clear(p);
+   // Apply the same opt-in to the remaining mod-generated flight trails.
+   if(!V176CreativeFlightParticles.enabled())continue;
    if(p.onGround())continue;''')
  return s[:a]+tail
 edit("client/PowerArmorBuild98Client.java",repulsor)
@@ -451,4 +453,21 @@ public final class V29BlueprintTools{
  }
 }
 ''')
+# Flight particles are opt-in on every client launch. Keep the independently
+# rendered 3D repulsor exhaust and pose active regardless of this setting.
+def flight_particle_default(s):
+ s=once(s,"private static boolean enabled=true;","private static boolean enabled=false;")
+ return once(s,'enabled?"Creative Flight-Partikel AN":"Creative Flight-Partikel AUS"',
+               'enabled?"Flight Particles: ON":"Flight Particles: OFF"')
+edit("client/V176CreativeFlightParticles.java",flight_particle_default)
+import json
+for locale in ("en_us","de_de"):
+ p=Path(os.environ["V1_RESOURCE_ROOT"])/"assets/obsidiannetwork/lang"/(locale+".json")
+ d=json.loads(p.read_text("utf8"))
+ assert "key.obsidiannetwork.creative_flight_particles" in d
+ d["key.obsidiannetwork.creative_flight_particles"]="Flight: Toggle Particles"
+ p.write_text(json.dumps(d,indent=2,ensure_ascii=False)+"\n","utf8")
+assert "private static boolean enabled=false;" in (J/"client/V176CreativeFlightParticles.java").read_text("utf8")
+assert "if(mode==0)return;" in (J/"client/V28RepulsorLayer.java").read_text("utf8")
+print("V31_FLIGHT_PARTICLES_OPT_IN_3D_REPULSOR_UNCHANGED_SOURCE_PASS")
 print("V29_REPULSOR_EARLY_EFFECTS_AND_FIXED_BLUEPRINT_TOOLBAR_SOURCE_PASS")
