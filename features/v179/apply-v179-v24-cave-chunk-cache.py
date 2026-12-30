@@ -248,6 +248,21 @@ old=" public static boolean active(ClientLevel world){"
 assert s.count(old)==1
 s=s.replace(old,r''' private static boolean xsxEnclosedShaft(ClientLevel world,BlockPos at,int eyeY){
   int x=at.getX(),z=at.getZ(),loaded=0,high=0,quadrants=0;
+  // Tight freshly dug shafts: detect their actual walls even if the
+  // heightmap has not yet caught up with the block update.
+  int walls=0;
+  for(int d=0;d<4;d++){
+   int nx=x+(d==0?1:d==1?-1:0),nz=z+(d==2?1:d==3?-1:0);
+   if(!world.hasChunk(nx>>4,nz>>4))continue;
+   BlockState side=world.getBlockState(ROOF_POS.set(nx,eyeY,nz));
+   BlockState above=world.getBlockState(ROOF_POS.set(nx,eyeY+1,nz));
+   if(side.is(BlockTags.LEAVES)||side.is(BlockTags.LOGS)||!side.getFluidState().isEmpty()
+      ||side.getCollisionShape(world,ROOF_POS.set(nx,eyeY,nz)).isEmpty())continue;
+   if(above.is(BlockTags.LEAVES)||above.is(BlockTags.LOGS)||!above.getFluidState().isEmpty()
+      ||above.getCollisionShape(world,ROOF_POS.set(nx,eyeY+1,nz)).isEmpty())continue;
+   walls++;
+  }
+  if(walls>=3)return true;
   // Eight samples around a 5x5 area, only when directly overhead is open.
   for(int dz=-2;dz<=2;dz+=2)for(int dx=-2;dx<=2;dx+=2){
    if(dx==0&&dz==0)continue;
