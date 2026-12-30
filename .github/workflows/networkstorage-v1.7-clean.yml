@@ -4828,6 +4828,7 @@ jobs:
               python3 features/v179/apply-v179-v23-wand-supply-connections.py
               python3 -m py_compile features/v179/apply-v179-v26-wand-fast-chain.py
               python3 features/v179/apply-v179-v26-wand-fast-chain.py
+              # v26: live maps, faster chained wand and rebalanced Elytra
               python3 features/v179/apply-v179-v23-potion-wheel-upgrades.py
               python3 -m py_compile features/v179/apply-v179-v24-music-disc-cell-elytra.py
               python3 features/v179/apply-v179-v24-music-disc-cell-elytra.py
