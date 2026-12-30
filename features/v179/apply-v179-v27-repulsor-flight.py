@@ -96,7 +96,7 @@ public final class V27RepulsorFlight {
 }
 ''')
 # Use an existing registration path; mode is synchronized but never saved.
-edit("powerarmor/V179NanotechSettings.java",lambda s:once(s,"V179ArcReactor.register(TYPES);TYPES.register(bus);","V179ArcReactor.register(TYPES);V27RepulsorFlight.register(TYPES);TYPES.register(bus);"))
+edit("powerarmor/V179NanotechSettings.java",lambda s:once(s,"TYPES.register(bus);","V27RepulsorFlight.register(TYPES);TYPES.register(bus);"))
 edit("powerarmor/PowerArmorCommands.java",lambda s:once(s,'e.getDispatcher().register(Commands.literal("powerarmor")','''e.getDispatcher().register(Commands.literal("powerarmor")
     .then(Commands.literal("repulsor").executes(c->V27RepulsorFlight.toggle(c.getSource().getPlayerOrException())))'''))
 # Flight Module qualifies only in its explicit cruise mode. Normal hover
