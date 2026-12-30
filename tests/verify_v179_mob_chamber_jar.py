@@ -7,7 +7,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  def data(p):return json.loads(z.read(p))
  def image(p):
   with Image.open(io.BytesIO(z.read(p))) as im:return im.convert("RGBA")
- for ident in ("network_mob_chamber","mob_cell","mob_chamber_looting_upgrade","mob_chamber_beheading_upgrade"):
+ for ident in ("network_mob_chamber","mob_cell","mob_chamber_looting_upgrade","mob_chamber_beheading_upgrade","mob_chamber_spawn_egg_upgrade"):
   assert data(d+"recipe/"+ident+".json")["result"]["id"]=="obsidiannetwork:"+ident
   assert a+"items/"+ident+".json" in z.namelist()
   for lang in ("en_us","de_de"):
@@ -22,7 +22,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert data(a+"models/item/network_mob_chamber.json")["parent"]=="obsidiannetwork:block/network_mob_chamber"
  assert data(a+"models/item/network_mob_chamber.json")["display"]["gui"]["rotation"]==[30,225,0]
  assert image(a+"textures/item/mob_cell.png").size==(64,64)
- for name in ("mob_chamber_looting_upgrade","mob_chamber_beheading_upgrade"):
+ for name in ("mob_chamber_looting_upgrade","mob_chamber_beheading_upgrade","mob_chamber_spawn_egg_upgrade"):
   assert image(a+"textures/item/"+name+".png").size==(32,32)
  loot=data(d+"loot_table/blocks/network_mob_chamber.json")
  entry=loot["pools"][0]["entries"][0]
@@ -31,13 +31,14 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for cls,tokens in (
  ("mobchamber/MobCellItem",(b"xsx_mob_type",b"MAX_STACK_SIZE",b"discard",b"mayModify",b"capture",b"getFreeSlot")),
  ("mobchamber/MobCellCaptureEvents",(b"setCanceled",b"capture")),
- ("mobchamber/MobChamberLoot",(b"getLootTable",b"getRandomItems",b"LOOTING",b"LAST_DAMAGE_PLAYER",b"getExperienceReward",b"head")),
- ("mobchamber/MobChamberBE",(b"commitPending",b"chamberPendingItems",b"chamberXp",b"openRoot",b"commit",b"restorePortable",b"preRemoveSideEffects",b"budget",b"outputHasRoom")),
+ ("mobchamber/MobChamberLoot",(b"getLootTable",b"getRandomItems",b"LOOTING",b"LAST_DAMAGE_PLAYER",b"getExperienceReward",b"head",b"attempt",b"SUCCESS_CHANCE",b"SPAWN_EGG_CHANCE",b"spawnsEntity")),
+ ("mobchamber/MobChamberBE",(b"commitPending",b"chamberPendingItems",b"chamberXp",b"openRoot",b"commit",b"restorePortable",b"preRemoveSideEffects",b"budget",b"outputHasRoom",b"SPAWN_EGG")),
  ("mobchamber/MobChamberMenu",(b"quickMoveStack",b"stillValid")),
  ("mobchamber/MobChamberMenu$2",(b"mayPlace",b"mayPickup",b"accepts",b"getMaxStackSize")),
  ("mobchamber/MobChamberCapabilities",(b"BLOCK",b"fluids",b"items",b"energy")),
  ("mobchamber/MobChamberUpgrade",(b"Looting III",b"30% chance",b"Max installed: 1")),
- ("client/MobChamberScreen",(b"Output",b"Speed",b"Looting",b"Heads",b"Redstone")),
+ ("mobchamber/MobChamberSpawnEggUpgrade",(b"5% chance",b"Max installed: 1")),
+ ("client/MobChamberScreen",(b"Output",b"Speed",b"Looting",b"Heads",b"Redstone",b"Eggs",b"Success: 50%")),
  ):
   raw=z.read(j+cls+".class")
   for token in tokens:assert token in raw,(cls,token)
