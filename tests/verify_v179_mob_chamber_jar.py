@@ -31,14 +31,14 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for cls,tokens in (
  ("mobchamber/MobCellItem",(b"xsx_mob_type",b"MAX_STACK_SIZE",b"discard",b"mayModify",b"capture",b"getFreeSlot")),
  ("mobchamber/MobCellCaptureEvents",(b"setCanceled",b"capture")),
- ("mobchamber/MobChamberLoot",(b"getLootTable",b"getRandomItems",b"LOOTING",b"LAST_DAMAGE_PLAYER",b"getExperienceReward",b"head",b"attempt",b"SUCCESS_CHANCE",b"SPAWN_EGG_CHANCE",b"spawnsEntity")),
+ ("mobchamber/MobChamberLoot",(b"getLootTable",b"getRandomItems",b"LOOTING",b"LAST_DAMAGE_PLAYER",b"getExperienceReward",b"head",b"attempt",b"MIN_SUCCESS_CHANCE",b"MAX_SUCCESS_CHANCE",b"SPAWN_EGG_CHANCE",b"spawnsEntity")),
  ("mobchamber/MobChamberBE",(b"commitPending",b"chamberPendingItems",b"chamberXp",b"openRoot",b"commit",b"restorePortable",b"preRemoveSideEffects",b"budget",b"outputHasRoom",b"SPAWN_EGG")),
  ("mobchamber/MobChamberMenu",(b"quickMoveStack",b"stillValid")),
  ("mobchamber/MobChamberMenu$2",(b"mayPlace",b"mayPickup",b"accepts",b"getMaxStackSize")),
  ("mobchamber/MobChamberCapabilities",(b"BLOCK",b"fluids",b"items",b"energy")),
- ("mobchamber/MobChamberUpgrade",(b"Looting III",b"30% chance",b"Max installed: 1")),
+ ("mobchamber/MobChamberUpgrade",(b"Looting III",b"5% chance",b"Max installed: 1")),
  ("mobchamber/MobChamberSpawnEggUpgrade",(b"5% chance",b"Max installed: 1")),
- ("client/MobChamberScreen",(b"Output",b"Speed",b"Looting",b"Heads",b"Redstone",b"Eggs",b"Success: 50%")),
+ ("client/MobChamberScreen",(b"Output",b"Speed",b"Looting",b"Heads",b"Redstone",b"Eggs",b"Success: 5-30%")),
  ):
   raw=z.read(j+cls+".class")
   for token in tokens:assert token in raw,(cls,token)
