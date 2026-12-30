@@ -4784,6 +4784,8 @@ jobs:
               python3 features/v179/apply-v179-v19-food-hunger-harvest.py
               python3 -m py_compile features/v179/apply-v179-v20-meter-armor-mobs.py
               python3 features/v179/apply-v179-v20-meter-armor-mobs.py
+              python3 -m py_compile features/v179/apply-v179-v24-mob-chamber-chance-eggs.py
+              python3 features/v179/apply-v179-v24-mob-chamber-chance-eggs.py
               python3 -m py_compile features/v179/apply-v179-v20-survival-timber.py
               python3 features/v179/apply-v179-v20-survival-timber.py
               python3 -m py_compile features/v179/apply-v179-v21-armed-mob-capture.py
@@ -5071,6 +5073,7 @@ jobs:
               grep -Fq 'V179_V20_MOB_CAPTURE_LOOT_COPPER_LEATHER_PASS' "$log"
               grep -Fq 'V179_V24_MAGMA_CUBE_REAL_LOOT_PASS' "$log"
               grep -Fq 'V179_V24_CHAMBER_BOSS_DROPS_PASS' "$log"
+              grep -Fq 'V179_V24_MOB_CHAMBER_CHANCE_SPAWN_EGG_PAID_FAILURE_PASS' "$log"
               grep -Fq 'V179_V21_ARMED_MOBS_REAL_INTERACTION_CAPTURE_PASS' "$log"
               grep -Fq 'V179_HELLO_MR_STARK_FULL_SET_PASS' "$log"
               grep -Fq 'V179_V21_NEW_FEATURES_LOADED_WORLD_PASS' "$log"
