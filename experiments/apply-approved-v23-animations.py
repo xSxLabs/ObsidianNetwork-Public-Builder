@@ -26,6 +26,40 @@ def resources():
         result[prefix+f"models/entity/power_armor_visual_mk{mk}.geo.json"] = model.replace(
             anchor, f'"identifier":"geometry.power_armor_visual_mk{mk}"'.encode())
     assert manifest == {name:digest(data) for name,data in result.items()}
+    # v24 requested correction: Classic chest remains shut, including
+    # the individually animated chest lamellae and reactor descendants.
+    # The exact approved archive remains immutable; other sequences and
+    # geometry remain semantically identical to the approved version.
+    import copy
+    original=json.loads(animation)
+    changed=copy.deepcopy(original)
+    bones=json.loads(model)["minecraft:geometry"][0]["bones"]
+    locked={"chest_left","chest_right"}
+    while True:
+        children={b["name"] for b in bones if b.get("parent") in locked}
+        if children<=locked: break
+        locked.update(children)
+    assert "reactor" in locked and "xsx_v2_lamella_000" in locked
+    classic={"animation.power_armor."+name for name in
+        ("open","close","equip","unequip","entry_open","entry_close","exit_open","exit_close")}
+    assert classic<=changed["animations"].keys()
+    for name,clip in changed["animations"].items():
+        if name not in classic: continue
+        tracks=clip["bones"]
+        for bone in locked:
+            if bone in tracks:
+                for axis in ("position","rotation","scale"):
+                    if axis in tracks[bone]:
+                        tracks[bone][axis]=[1,1,1] if axis=="scale" else [0,0,0]
+        assert tracks.get("helmet")==original["animations"][name]["bones"].get("helmet")
+        assert tracks.get("faceplate")==original["animations"][name]["bones"].get("faceplate")
+        assert tracks["rear_left"]==original["animations"][name]["bones"]["rear_left"]
+        assert tracks["rear_right"]==original["animations"][name]["bones"]["rear_right"]
+        assert all(tracks[b]==v for b,v in original["animations"][name]["bones"].items() if b not in locked)
+    assert all(clip==original["animations"][name] for name,clip in changed["animations"].items() if name not in classic)
+    closed=json.dumps(changed,ensure_ascii=False,separators=(",",":")).encode("utf8")
+    for name in result:
+        if "/animations/" in name: result[name]=closed
     return result
 
 if __name__ == "__main__":
