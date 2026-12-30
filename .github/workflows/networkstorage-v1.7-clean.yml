@@ -4862,6 +4862,8 @@ jobs:
               python3 features/v179/apply-v179-v27-wand-orientation.py
               python3 -m py_compile features/v179/apply-v179-v27-wand-instant.py
               python3 features/v179/apply-v179-v27-wand-instant.py
+              python3 -m py_compile features/v179/apply-v179-v27-wand-sneak-place.py
+              python3 features/v179/apply-v179-v27-wand-sneak-place.py
               # v27: preserve compatible source orientations with offhand material
               # v27: Repulsor Flight Module, suit energy and schematic fixes
               # Retry 2077: preserve Death Recovery registration and fix Mining Builder progress
