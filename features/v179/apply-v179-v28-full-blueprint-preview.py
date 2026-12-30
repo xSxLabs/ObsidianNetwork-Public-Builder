@@ -239,7 +239,10 @@ p=J/"client/V173WorldGhostRenderer.java"
 s=p.read_text("utf8")
 # Retire the entire sampled cache and loop. Other hologram/map/gadget paths remain untouched.
 a=s.index(" // B392 persistent surface cache, invalidated by card+components.")
-b=s.index(" private static void blueprint(",a)
+# The v27 gadget helper sits between the cache fields and blueprint().
+# Preserve its complete method (Copy Paster and Exchanger share it).
+b=s.index(" private static void xsxCopyPasterGhost(",a)
+assert b<s.index(" private static void blueprint(",a)
 s=s[:a]+r''' // V28: exact preview cache, independent of position and rotation.
  private static net.minecraft.world.item.ItemStack v28Source=net.minecraft.world.item.ItemStack.EMPTY;
  private static String v28InlineBlocks="",v28InlineStates="",v28InlineSize="";
@@ -311,6 +314,8 @@ s=s[:a]+r'''  if(preview==null)return; // waiting for first complete section fro
 # intact for compatibility with any other generated renderer code.
 assert "V28_FULL_BLUEPRINT" in s and "private static void networkProjection(" in s
 assert "xsxV27Preview" not in s and "MAX_GHOST_BLOCKS" not in s
+assert s.count("private static void xsxCopyPasterGhost(")==1
+assert s.count("xsxCopyPasterGhost(mc,ev,camera);")==1
 p.write_text(s,"utf8")
 
 # Remove the redundant randomized/rotating material particles. Only the
