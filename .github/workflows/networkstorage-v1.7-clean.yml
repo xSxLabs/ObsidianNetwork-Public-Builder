@@ -4860,6 +4860,8 @@ jobs:
               python3 features/v179/apply-v179-v27-copy-paster-preview.py
               python3 -m py_compile features/v179/apply-v179-v27-wand-orientation.py
               python3 features/v179/apply-v179-v27-wand-orientation.py
+              python3 -m py_compile features/v179/apply-v179-v27-wand-instant.py
+              python3 features/v179/apply-v179-v27-wand-instant.py
               # v27: preserve compatible source orientations with offhand material
               # v27: Repulsor Flight Module, suit energy and schematic fixes
               # Retry 2077: preserve Death Recovery registration and fix Mining Builder progress
@@ -5402,7 +5404,7 @@ jobs:
            assert b'xsxFindChiselStonecutting' in z.read(j+'menu/TemplateCreatorMenu.class')
            assert b'SNOW' in z.read(j+'building/V179BuildingStates.class')
            wand_jobs=z.read(j+'building/V179BuilderJobs.class')
-           assert all(t in wand_jobs for t in (b'WAND_PER_TICK',b'WAND_TICK_NS',b'fastWand',b'nanoTime',b'xsxHasEnergy',b'MAX_WAND_PER_PLAYER',b'predecessor',b'finished'))
+           assert all(t in wand_jobs for t in (b'WAND_PER_TICK',b'xsxDrain',b'xsxWandRemaining',b'xsxSupplyActiveWand',b'fastWand',b'nanoTime',b'xsxHasEnergy',b'MAX_WAND_PER_PLAYER',b'predecessor',b'finished'))
            for cls,tokens in (
             ('powerarmor/V179NanotechVault',(b'nanotech_vault',b'deployNow',b'retractNow',b'toggle',b'copyOnDeath')),
             ('powerarmor/V179NanotechVault$Vault',(b'OPTIONAL_CODEC',b'stored',b'previous')),
