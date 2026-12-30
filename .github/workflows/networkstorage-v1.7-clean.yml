@@ -4858,6 +4858,8 @@ jobs:
               python3 features/v179/apply-v179-v27-miner-progress.py
               python3 -m py_compile features/v179/apply-v179-v27-copy-paster-preview.py
               python3 features/v179/apply-v179-v27-copy-paster-preview.py
+              python3 -m py_compile features/v179/apply-v179-v27-wand-orientation.py
+              python3 features/v179/apply-v179-v27-wand-orientation.py
               # v27: Repulsor Flight Module, suit energy and schematic fixes
               # Retry 2077: preserve Death Recovery registration and fix Mining Builder progress
             fi
