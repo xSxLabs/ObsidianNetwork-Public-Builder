@@ -4864,6 +4864,8 @@ jobs:
               python3 features/v179/apply-v179-v27-wand-instant.py
               python3 -m py_compile features/v179/apply-v179-v27-wand-sneak-place.py
               python3 features/v179/apply-v179-v27-wand-sneak-place.py
+              python3 -m py_compile features/v179/apply-v179-v27-gadget-look-preview.py
+              python3 features/v179/apply-v179-v27-gadget-look-preview.py
               # v27 retry 2081: tolerate blank line at instant Wand method boundary
               # v27: preserve compatible source orientations with offhand material
               # v27: Repulsor Flight Module, suit energy and schematic fixes
@@ -5396,6 +5398,9 @@ jobs:
              assert 'animation.power_armor.'+name in clips,(mk,name)
            assert b'xsxWandDiagonalOffsets' in z.read(j+'building/V179BuildingTool.class')
            assert b'xsxWandOffhand' in z.read(j+'building/V179BuildingTool.class')
+           assert all(t in z.read(j+'building/V179BuildingTool.class') for t in (b'xsxLookTurn',b'copy_yaw',b'replacement_yaw',b'xsxGadgetRotate',b'xsxExchangerConnections'))
+           assert b'pasteGhost' in z.read(j+'client/V179BuildingPreviewClient.class')
+           assert b'xsxCopyPasterGhost' in z.read(j+'client/V173WorldGhostRenderer.class')
            assert b'xsxShowNanotechSkin' in z.read(j+'mixin/V176WornSkinRenderTypeMixin.class')
            assert b'reactorVisible' in z.read(j+'client/V179ArcReactorClient.class')
            assert b'powerarmor reactor toggle' in z.read(j+'client/V177JarvisSettingsScreen.class')
