@@ -4871,6 +4871,8 @@ jobs:
               python3 features/v179/apply-v179-v28-repulsor-visuals.py
               python3 features/v179/apply-v179-v28-blueprint-controls.py
               python3 features/v179/apply-v179-v28-full-blueprint-preview.py
+              python3 -m py_compile features/v179/apply-v179-v29-repulsor-and-blueprint-placement.py
+              python3 features/v179/apply-v179-v29-repulsor-and-blueprint-placement.py
               # v27 retry 2081: tolerate blank line at instant Wand method boundary
               # v27: preserve compatible source orientations with offhand material
               # v27: Repulsor Flight Module, suit energy and schematic fixes
