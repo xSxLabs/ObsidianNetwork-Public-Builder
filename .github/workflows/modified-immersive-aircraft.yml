@@ -26,21 +26,23 @@ jobs:
             if [ "$status" != 200 ]; then exit 1; fi
           done
           echo "Private input metadata verified"
-      - name: Inspect private archive
+      - name: Build private compatibility candidate
         env:
           GH_TOKEN: ${{ secrets.AIRCRAFTBUILDER }}
         shell: bash
         run: |
           set +x
           cd "$RUNNER_TEMP"
-          if ! (
-            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/inspect_nested.py --jq .content | base64 -d > inspect_nested.py
+          (
+            set -euo pipefail
+            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/merge_aircraft.py --jq .content | base64 -d > merge_aircraft.py
             gh api -H 'Accept: application/octet-stream' repos/xSxLabs/Modified-Immersive-Aircraft/releases/assets/977833654 > modern.jar
             echo 'a379b950b435bd72d4665f0128668f6d2c5dc9e655eb6e87544f3bed513af2e3  modern.jar' | sha256sum -c
-            python inspect_nested.py modern.jar nested-inspection.json
-            gh api --method PUT repos/xSxLabs/Modified-Immersive-Aircraft/contents/nested-inspection.json -f message='Private archive inspection' -f content="$(base64 -w0 nested-inspection.json)"
-          ) > private-inspection.log 2>&1; then
-            echo "::error::Private inspection failed"
-            exit 1
-          fi
-          echo "Inspection report saved privately"
+            url=$(curl -fsSL 'https://api.modrinth.com/v2/version_file/452835a3dc84fa202ed53bb8f1e463383401c57a?algorithm=sha1' | jq -er '.files[] | select(.hashes.sha1=="452835a3dc84fa202ed53bb8f1e463383401c57a") | .url')
+            curl -fsSL "$url" -o base.jar
+            echo '452835a3dc84fa202ed53bb8f1e463383401c57a  base.jar' | sha1sum -c
+            python merge_aircraft.py base.jar modern.jar modified-immersive-aircraft-1.0.0-neoforge-26.1.2.jar
+            gh release view candidate-106 --repo xSxLabs/Modified-Immersive-Aircraft >/dev/null 2>&1 || gh release create candidate-106 --repo xSxLabs/Modified-Immersive-Aircraft --prerelease --title '106 compatibility candidate' --notes 'Archive merge and metadata downgrade only; runtime compatibility unverified.'
+            gh release upload candidate-106 modified-immersive-aircraft-1.0.0-neoforge-26.1.2.jar --repo xSxLabs/Modified-Immersive-Aircraft --clobber
+          ) > private-build.log 2>&1 || { echo "::error::Private candidate build failed"; exit 1; }
+          echo "Private candidate archive built"
