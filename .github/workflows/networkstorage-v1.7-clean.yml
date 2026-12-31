@@ -4899,6 +4899,8 @@ jobs:
               python3 features/v179/apply-v179-v37-reactor-worker-chamber-isolation.py
               python3 -m py_compile features/v179/apply-v179-v37-reactor-facilities.py
               python3 features/v179/apply-v179-v37-reactor-facilities.py
+              python3 -m py_compile features/v179/apply-v179-v37-wheel-tools.py
+              python3 features/v179/apply-v179-v37-wheel-tools.py
               # v27 retry 2081: tolerate blank line at instant Wand method boundary
               # v27: preserve compatible source orientations with offhand material
               # v27: Repulsor Flight Module, suit energy and schematic fixes
