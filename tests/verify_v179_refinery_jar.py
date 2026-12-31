@@ -48,10 +48,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for name,parent in (("solid_fuel_generator","solid_fuel_generator"),("storage_drive","storage_drive_0"),("network_controller","network_controller"),("crafting_terminal","crafting_terminal"),("autocrafter","autocrafter"),("template_creator","template_creator"),("template_manager","template_manager")):
   assert json.loads(z.read(a+"models/item/"+name+".json"))["parent"]=="obsidiannetwork:block/"+parent
   z.read(a+"models/block/"+parent+".json")
- for name,n in (("dual_uranium_rod",2),("quad_uranium_rod",4)):
-  recipe=json.loads(z.read(d+"recipe/"+name+".json"))
-  assert recipe["ingredients"]==["obsidiannetwork:uranium_rod"]*n
-  assert recipe["result"]["id"]=="obsidiannetwork:"+name
+ for name in ("uranium_rod","dual_uranium_rod","quad_uranium_rod"):
+  assert d+"recipe/"+name+".json" not in z.namelist()
   with Image.open(io.BytesIO(z.read(a+"textures/item/"+name+".png"))) as im:assert im.convert("RGBA").getchannel("A").getbbox()
  dusts=[n for n in z.namelist() if n.startswith(a+"textures/item/refined_") and n.endswith("_dust.png")]
  assert len(dusts)==24
