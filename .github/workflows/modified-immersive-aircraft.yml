@@ -41,8 +41,10 @@ jobs:
           {
             gh release download candidate-106 --repo xSxLabs/Modified-Immersive-Aircraft --pattern 'modified-immersive-aircraft-26.1.2-neoforge-106-v2.jar' --output candidate.jar
             gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/BufferPatch.java --jq .content | base64 -d > BufferPatch.java
-            javac --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED --add-exports java.base/jdk.internal.org.objectweb.asm.tree=ALL-UNNAMED BufferPatch.java
-            java --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED --add-exports java.base/jdk.internal.org.objectweb.asm.tree=ALL-UNNAMED BufferPatch candidate.jar modified-immersive-aircraft-26.1.2-neoforge-106-v5.jar
+            curl -fsSL https://repo.maven.apache.org/maven2/org/ow2/asm/asm/9.9/asm-9.9.jar -o asm.jar
+            curl -fsSL https://repo.maven.apache.org/maven2/org/ow2/asm/asm-tree/9.9/asm-tree-9.9.jar -o asm-tree.jar
+            javac -cp asm.jar:asm-tree.jar BufferPatch.java
+            java -cp .:asm.jar:asm-tree.jar BufferPatch candidate.jar modified-immersive-aircraft-26.1.2-neoforge-106-v5.jar
             python -m zipfile -t modified-immersive-aircraft-26.1.2-neoforge-106-v5.jar
             gh release upload candidate-106 modified-immersive-aircraft-26.1.2-neoforge-106-v5.jar --repo xSxLabs/Modified-Immersive-Aircraft
           } > private-build.log 2>&1
