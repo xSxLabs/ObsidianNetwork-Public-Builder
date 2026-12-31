@@ -118,8 +118,21 @@ if os.environ.get("V1_SOURCE_ROOT"):
                "NETWORK_BLUEPRINT","NETWORK_SCHEMATIC_QUILL"):
   assert "output.accept((ItemLike)"+field+".get());" in main,("hidden in creative",field)
  for item in ("network_hologram_terminal","network_printer","network_schematic_quill",
-              "uranium_rod","electric_water_pump","nutrinator"):
+              "electric_water_pump","nutrinator"):
   assert (r/"data/obsidiannetwork/recipe"/(item+".json")).is_file(),("missing recipe",item)
+ # v40: the late fuel fabricator patch replaces rod crafting. The earlier
+ # v174 source gate still runs before that patch, and on older branches.
+ recipes=r/"data/obsidiannetwork/recipe"
+ fabricator=j/"fabricator/FuelRodFabricatorBE.java"
+ if fabricator.is_file():
+  assert (recipes/"network_fuel_rod_fabricator.json").is_file()
+  for rod in ("uranium_rod","dual_uranium_rod","quad_uranium_rod"):
+   assert not (recipes/(rod+".json")).exists(),("obsolete rod recipe",rod)
+  src=fabricator.read_text(encoding="utf-8")
+  for token in ("URANIUM_INGOT","URANIUM_ROD","V179_DUAL_ROD","V179_QUAD_ROD","shrink(2)"):
+   assert token in src,("missing fabricator production",token)
+ else:
+  assert (recipes/"uranium_rod.json").is_file(),("missing legacy recipe","uranium_rod")
  # B528: post-B514 resource cleanup must not ship loot referencing technical
  # blocks that have no registered BlockItem (actual B526 resource reload error).
  if "B514_HOLO_NO_POWER" in (j/"blockentity/NetworkDeviceBlockEntity.java").read_text(encoding="utf-8"):
@@ -172,10 +185,19 @@ if args.jar:
    "data/obsidiannetwork/recipe/network_hologram_terminal.json",
    "data/obsidiannetwork/recipe/network_printer.json",
    "data/obsidiannetwork/recipe/network_schematic_quill.json",
-   "data/obsidiannetwork/recipe/uranium_rod.json",
    "data/obsidiannetwork/recipe/electric_water_pump.json",
    "data/obsidiannetwork/recipe/nutrinator.json",
   )
+  fabricator="dev/obsidiannetwork/fabricator/FuelRodFabricatorBE.class"
+  if fabricator in present:
+   needed=needed+(fabricator,"data/obsidiannetwork/recipe/network_fuel_rod_fabricator.json")
+   for rod in ("uranium_rod","dual_uranium_rod","quad_uranium_rod"):
+    assert "data/obsidiannetwork/recipe/"+rod+".json" not in present,("obsolete rod recipe in jar",rod)
+   bytecode=z.read(fabricator)
+   for token in (b"URANIUM_INGOT",b"URANIUM_ROD",b"V179_DUAL_ROD",b"V179_QUAD_ROD"):
+    assert token in bytecode,("missing fabricator production",token)
+  else:
+   needed=needed+("data/obsidiannetwork/recipe/uranium_rod.json",)
   guideme="assets/obsidiannetwork/guides/obsidiannetwork/guide/index.md" in present
   if guideme:
    extra=(
