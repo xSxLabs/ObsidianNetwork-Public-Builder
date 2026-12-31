@@ -26,3 +26,21 @@ jobs:
             if [ "$status" != 200 ]; then exit 1; fi
           done
           echo "Private input metadata verified"
+      - name: Inspect private archive
+        env:
+          GH_TOKEN: ${{ secrets.AIRCRAFTBUILDER }}
+        shell: bash
+        run: |
+          set +x
+          cd "$RUNNER_TEMP"
+          if ! (
+            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/inspect_aircraft.py --jq .content | base64 -d > inspect_aircraft.py
+            gh api -H 'Accept: application/octet-stream' repos/xSxLabs/Modified-Immersive-Aircraft/releases/assets/977833654 > modern.jar
+            echo 'a379b950b435bd72d4665f0128668f6d2c5dc9e655eb6e87544f3bed513af2e3  modern.jar' | sha256sum -c
+            python inspect_aircraft.py modern.jar aircraft-inspection.json
+            gh release upload source-0.0.20 aircraft-inspection.json --repo xSxLabs/Modified-Immersive-Aircraft --clobber
+          ) > private-inspection.log 2>&1; then
+            echo "::error::Private inspection failed"
+            exit 1
+          fi
+          echo "Inspection report saved privately"
