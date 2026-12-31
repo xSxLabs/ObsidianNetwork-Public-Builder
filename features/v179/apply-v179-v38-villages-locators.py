@@ -39,37 +39,39 @@ edit(p,'''  if(found==null){p.sendOverlayMessage(Component.literal("No "+(item.s
   if(found==null){p.sendOverlayMessage(Component.literal("No "+(item.structure?"structure":"biome")+" within scan range."));return;}
   PacketDistributor.sendToPlayer(p,new Result(id.toString(),p.level().dimension().identifier().toString(),found));
  }''')
-# Preserve the existing native structure key and spacing. Give each other
-# template a native structure key in the SAME weighted structure set.
+# Three native locate targets, each with 38 randomized templates.
+# No aggregate structure/tag and no per-template structure registry entries.
 pool=read(D/"worldgen/template_pool/reactor_facility.json")
-base=read(D/"worldgen/structure/abandoned_reactor_facility.json")
-sspath=D/"worldgen/structure_set/abandoned_reactor_facility.json"; ss=read(sspath)
-all_ids=[]; groups={"single":[],"double":[],"triple":[]}; entries=[]
-for i,row in enumerate(pool["elements"]):
+basepath=D/"worldgen/structure/abandoned_reactor_facility.json";base=read(basepath)
+sspath=D/"worldgen/structure_set/abandoned_reactor_facility.json";ss=read(sspath)
+groups={"single":[],"double":[],"triple":[]}
+for row in pool["elements"]:
  name=row["element"]["location"].split("/")[-1]
- ident="abandoned_reactor_facility" if i==0 else "reactor_facility/"+name
- sid=O+ident
- part=copy.deepcopy(base); part["start_pool"]=O+"reactor_facility/locate/"+name
- # Permit a root piece to enter native jigsaw assembly; no child pools exist.
- part["size"]=1; part["start_height"]={"absolute":0}
- put(D/"worldgen/template_pool/reactor_facility/locate"/(name+".json"),{"name":part["start_pool"],"fallback":M+"empty","elements":[dict(row,weight=1)]})
- put(D/"worldgen/structure"/(ident+".json"),part)
- entries.append({"structure":sid,"weight":row["weight"]});all_ids.append(sid)
  group="double" if name.startswith("site_2_") else "triple" if name.startswith("site_3_") else "single"
- groups[group].append(sid)
- if i==0:put(D/"tags/worldgen/structure/reactor_facility"/(name+".json"),{"replace":False,"values":[sid]})
-assert len(entries)==114 and sum(x["weight"] for x in entries)==228
+ groups[group].append(dict(row,weight=1))
 assert all(len(x)==38 for x in groups.values())
+entries=[]
+for group,weight in (("single",3),("double",2),("triple",1)):
+ sid=O+group
+ part=copy.deepcopy(base);part["start_pool"]=O+"reactor_facility/"+group
+ part["size"]=1;part["start_height"]={"absolute":0}
+ put(D/"worldgen/template_pool/reactor_facility"/(group+".json"),{"name":part["start_pool"],"fallback":M+"empty","elements":groups[group]})
+ put(D/"worldgen/structure"/(group+".json"),part)
+ entries.append({"structure":sid,"weight":weight})
+basepath.unlink()
+(D/"worldgen/template_pool/reactor_facility.json").unlink()
 ss["structures"]=entries
-# More frequent natural placements; one weighted attempt per cell as before.
 ss["placement"]["spacing"]=24;ss["placement"]["separation"]=8
 put(sspath,ss)
-for k,values in dict(groups,reactor_facilities=all_ids).items():
- put(D/"tags/worldgen/structure"/(k+".json"),{"replace":False,"values":values})
 p=J/"reactor/ReactorWorker.java"
 edit(p,''' private static final ResourceKey<net.minecraft.world.level.levelgen.structure.Structure> FACILITY=
-   ResourceKey.create(Registries.STRUCTURE,Identifier.parse("obsidiannetwork:abandoned_reactor_facility"));''',''' private static final net.minecraft.tags.TagKey<net.minecraft.world.level.levelgen.structure.Structure> FACILITY=
-   net.minecraft.tags.TagKey.create(Registries.STRUCTURE,Identifier.parse("obsidiannetwork:reactor_facilities"));''')
+   ResourceKey.create(Registries.STRUCTURE,Identifier.parse("obsidiannetwork:abandoned_reactor_facility"));''',''' private static final java.util.Set<ResourceKey<net.minecraft.world.level.levelgen.structure.Structure>> FACILITIES=java.util.Set.of(
+   ResourceKey.create(Registries.STRUCTURE,Identifier.parse("obsidiannetwork:single")),
+   ResourceKey.create(Registries.STRUCTURE,Identifier.parse("obsidiannetwork:double")),
+   ResourceKey.create(Registries.STRUCTURE,Identifier.parse("obsidiannetwork:triple")));''')
+edit(p,"h->h.is(FACILITY)","h->h.unwrapKey().map(FACILITIES::contains).orElse(false)")
+p=J/"client/V37LocatorClient.java"
+edit(p,"e.g. village_plains, ancient_city, obsidiannetwork:abandoned_reactor_facility","e.g. obsidiannetwork:single, obsidiannetwork:double")
 # Village workshop: genuine villagers, three POIs, five data-driven trade sets
 # per profession. All IDs for offered mod items are resolved from generated
 # item assets, not guessed at runtime.
@@ -310,4 +312,4 @@ public final class V38WorkshopLocate {
 ''')
 
 assert len(entities)==3 and len(trade_rows)==3 and all(len(x)==5 for x in trade_rows)
-print("V38_SCANNER_4X_NO_COOLDOWN_114_LOCATABLE_SITES_3_VILLAGER_PROFESSIONS_SOURCE_PASS")
+print("V38_SCANNER_4X_NO_COOLDOWN_3_LOCATE_TARGETS_114_TEMPLATES_3_VILLAGER_PROFESSIONS_SOURCE_PASS")

@@ -169,16 +169,14 @@ public final class ItemConduitRestartProbe {
     private static void verifyNaturalFacilities(ServerLevel level) {
         if(!"1.7.9".equals(System.getenv("GITHUB_REF_NAME"))&&!"1.7.9-v23".equals(System.getenv("GITHUB_REF_NAME")))return;
         var registry=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
-        var key=net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
-            net.minecraft.resources.Identifier.parse("obsidiannetwork:reactor_facilities"));
-        var tag=registry.get(key).orElseThrow();
-        check(tag.size()==114,"Missing natural facility registry entries");
-        for(String group:new String[]{"single","double","triple"}){
-            var g=registry.get(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.STRUCTURE,net.minecraft.resources.Identifier.parse("obsidiannetwork:"+group))).orElseThrow();
-            check(g.size()==38,"Missing locatable "+group+" entries");
-        }
+        check(registry.get(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
+            net.minecraft.resources.Identifier.parse("obsidiannetwork:reactor_facilities"))).isEmpty(),"Aggregate locate tag must not exist");
         var origin=new BlockPos(4096,64,4096);
-        var found=level.getChunkSource().getGenerator().findNearestMapStructure(level,tag,origin,12,false);
+        for(String group:new String[]{"single","double","triple"}){
+        var key=net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
+            net.minecraft.resources.Identifier.parse("obsidiannetwork:"+group));
+        var holder=registry.get(key).orElseThrow();
+        var found=level.getChunkSource().getGenerator().findNearestMapStructure(level,net.minecraft.core.HolderSet.direct(holder),origin,24,false);
         check(found!=null,"Natural facility locate returned no result in a fresh normal world");
         var pos=found.getFirst();
         var chunk=level.getChunk(pos.getX()>>4,pos.getZ()>>4);
@@ -199,8 +197,9 @@ public final class ItemConduitRestartProbe {
         check(modBlocks>0||buildingBlocks>=16,"Facility start exists but its building blocks were not placed");
         report.put("natural_facility_located",true);
         report.put("natural_facility_generated",true);
-        report.put("natural_facility_position",pos.toString());
-        System.out.println("V38_REAL_NATURAL_FACILITY_WORLDGEN_PASS pos="+pos+" modBlocks="+modBlocks+" buildingBlocks="+buildingBlocks);
+        report.put("natural_facility_position_"+group,pos.toString());
+        System.out.println("V38_REAL_NATURAL_FACILITY_WORLDGEN_PASS group="+group+" pos="+pos+" modBlocks="+modBlocks+" buildingBlocks="+buildingBlocks);
+        }
     }
 
     private static void create(ServerLevel level, int lane) {

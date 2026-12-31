@@ -4,11 +4,12 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  names=set(z.namelist());root="data/obsidiannetwork/"
  def read(p):return json.loads(z.read(root+p))
  structures=read("worldgen/structure_set/abandoned_reactor_facility.json")["structures"]
- assert len(structures)==114 and sum(s["weight"] for s in structures)==228
- for s in structures:
-  assert root+"worldgen/structure/"+s["structure"].split(":")[1]+".json" in names
- for group in ("single","double","triple"):assert len(read("tags/worldgen/structure/"+group+".json")["values"])==38
- assert len(read("tags/worldgen/structure/reactor_facilities.json")["values"])==114
+ assert structures==[{"structure":"obsidiannetwork:"+g,"weight":w} for g,w in (("single",3),("double",2),("triple",1))]
+ assert {p for p in names if p.startswith(root+"worldgen/structure/") and p.endswith(".json")}=={root+"worldgen/structure/"+g+".json" for g in ("single","double","triple")}
+ for group in ("single","double","triple"):
+  assert len(read("worldgen/template_pool/reactor_facility/"+group+".json")["elements"])==38
+ assert root+"tags/worldgen/structure/reactor_facilities.json" not in names
+ assert "dev/obsidiannetwork/village/V38WorkshopLocate.class" in names
  for p in ("network_technician","network_engineer","network_nuclear_engineer"):
   for i in range(1,6):
    assert read("trade_set/"+p+"/level_"+str(i)+".json")["amount"]==2
