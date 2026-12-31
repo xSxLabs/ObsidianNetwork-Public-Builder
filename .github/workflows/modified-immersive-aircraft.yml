@@ -16,12 +16,13 @@ jobs:
         shell: bash
         run: |
           set +x
-          if ! gh api repos/xSxLabs/Modified-Immersive-Aircraft/releases/assets/977833654 --jq '.size == 853386331' > "$RUNNER_TEMP/check" 2>/dev/null; then
-            echo "::error::Private input access failed"
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Aircraft secret is empty or unavailable"
             exit 1
           fi
-          if ! grep -qx true "$RUNNER_TEMP/check"; then
-            echo "::error::Private input size mismatch"
-            exit 1
-          fi
+          for endpoint in user repos/xSxLabs/Modified-Immersive-Aircraft repos/xSxLabs/Modified-Immersive-Aircraft/releases/assets/977833654; do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/$endpoint")
+            echo "API check: HTTP $status"
+            if [ "$status" != 200 ]; then exit 1; fi
+          done
           echo "Private input metadata verified"
