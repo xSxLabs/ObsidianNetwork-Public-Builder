@@ -44,7 +44,7 @@ public final class V33FramedWand{
  }
  // Lazy, once per JVM. Without FramedBlocks no class is ever resolved.
  private static final class Api{
-  final Class<?> single,doubled;
+  final Class<?> single,doubled,doubleBlock,adjustableData;
   final Method write,apply,camos,behaviour,frameItem,extra,modifierCost,canConvert,camoEmpty,camoDrop,consumeCamo,custom,isEmpty,block;
   final Object config;
   final Object[] modifiers;
@@ -53,6 +53,8 @@ public final class V33FramedWand{
    String root="io.github.xfacthd.framedblocks.";
    single=Class.forName(root+"api.block.blockentity.FramedBlockEntity");
    doubled=Class.forName(root+"api.block.blockentity.FramedDoubleBlockEntity");
+   doubleBlock=Class.forName(root+"api.block.IFramedDoubleBlock");
+   adjustableData=Class.forName(root+"common.data.component.AdjustableDoubleBlockData");
    Class<?> data=Class.forName(root+"api.blueprint.BlueprintData");
    Class<?> list=Class.forName(root+"api.camo.CamoList");
    Class<?> item=Class.forName(root+"common.item.FramedBlueprintItem");
@@ -97,7 +99,10 @@ public final class V33FramedWand{
   }
  }
  public static Payload capture(Level w,BlockPos pos,BlockState state){
-  if(!framed(state)||!state.getFluidState().isEmpty()||V179BuildingStates.mate(pos,state)!=null||V179BuildingStates.secondary(state))return null;
+  if(!framed(state))return null;
+  if(!state.getFluidState().isEmpty()||V179BuildingStates.mate(pos,state)!=null||V179BuildingStates.secondary(state)){
+   diagnose(w,"waterlogged or multi-cell frame rejected: "+BuiltInRegistries.BLOCK.getKey(state.getBlock()));return null;
+  }
   Api a=Lazy.API;if(a==null)return null;
   BlockEntity be=w.getBlockEntity(pos);
   if(!a.plain(be)){diagnose(w,"unsupported frame entity "+(be==null?"missing":be.getClass().getName()));return null;}
@@ -113,13 +118,43 @@ public final class V33FramedWand{
  private static void diagnose(Level w,String reason){
   if(!w.isClientSide()&&REPORTED.size()<32&&REPORTED.add(reason))System.err.println("[xSxLabs] Framed wand: "+reason);
  }
+ public static boolean doubleFrame(BlockState state){
+  if(!framed(state))return false;
+  Api a=Lazy.API;return a!=null&&a.doubleBlock.isInstance(state.getBlock());
+ }
+ // Adjustable double frames legitimately carry one native geometry component.
+ // Never accept unrelated custom data or arbitrary inventory components.
+ private static boolean safeCustom(Api a,Object data,BlockState state)throws ReflectiveOperationException{
+  var custom=(Optional<?>)a.custom.invoke(data);
+  if(custom.isEmpty())return true;
+  if(!doubleFrame(state)||!(custom.get() instanceof net.minecraft.core.component.TypedDataComponent<?> component)
+     ||component.value().getClass()!=a.adjustableData)return false;
+  int height=(int)a.adjustableData.getMethod("firstHeight").invoke(component.value());
+  return height>=1&&height<=15;
+ }
  private static Payload payload(Api a,Object data,BlockState state)throws ReflectiveOperationException{
-   if((boolean)a.isEmpty.invoke(data)||a.block.invoke(data)!=state.getBlock()||((Optional<?>)a.custom.invoke(data)).isPresent())return null;
+   if((boolean)a.isEmpty.invoke(data)||a.block.invoke(data)!=state.getBlock())
+    throw new IllegalArgumentException("blueprint block mismatch");
+   if(!safeCustom(a,data,state))throw new IllegalArgumentException("unsupported custom blueprint component");
    Object list=a.camos.invoke(null,data);
+   if(doubleFrame(state)){
+    int count=0;for(Object ignored:(Iterable<?>)list)count++;
+    if(count!=2)throw new IllegalArgumentException("double frame must contain two camo entries, got "+count);
+   }
    Object behavior=a.behaviour.invoke(null,state.getBlock());
    var required=new ArrayList<ItemStack>();
    Object frame=a.frameItem.invoke(behavior,data);
-   if(!(frame instanceof ItemStack frameStack)||frameStack.isEmpty())return null;
+   // These two native double-block variants are assembled from two single
+   // frames. Resolve the constituent frame explicitly rather than treating
+   // the double block's own item as a prerequisite for eligibility.
+   String id=BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+   if(doubleFrame(state)&&(id.equals("framed_double_slab")||id.equals("framed_double_panel"))){
+    String singleId=id.equals("framed_double_slab")?"framed_slab":"framed_panel";
+    Block part=BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.parse("framedblocks:"+singleId));
+    if(part!=null&&!part.defaultBlockState().isAir())frame=new ItemStack(part,2);
+   }
+   if(!(frame instanceof ItemStack frameStack)||frameStack.isEmpty())
+    throw new IllegalArgumentException("no native frame material for "+id);
    required.add(frameStack.copy());
    // Native DoubleSlab/DoublePanel behaviours return two matching single
    // frames. Preserve both camo materials, even if their item IDs match.
@@ -128,10 +163,10 @@ public final class V33FramedWand{
    catch(ReflectiveOperationException|RuntimeException ex){if(!state.hasBlockEntity())return null;}
    for(Object camo:(Iterable<?>)list){
     if((boolean)a.camoEmpty.invoke(camo))continue;
-    if(!(boolean)a.canConvert.invoke(camo))return null; // never duplicate fluid or opaque custom camo
+    if(!(boolean)a.canConvert.invoke(camo))throw new IllegalArgumentException("camo cannot be converted safely: "+camo.getClass().getName());
     if(consume){
      Object drop=a.camoDrop.invoke(null,camo);
-     if(!(drop instanceof ItemStack stack)||stack.isEmpty())return null;
+     if(!(drop instanceof ItemStack stack)||stack.isEmpty())throw new IllegalArgumentException("camo item missing: "+camo.getClass().getName());
      required.add(stack.copy());
     }
    }
@@ -302,6 +337,9 @@ def planner(s):
  s=once(s,'    state=V179BuildingStates.placement(state);','    if(framed[index]==null)state=V179BuildingStates.placement(state);')
  s=once(s,'if(!allowed.test(at)||!V179BuilderJobs.supported(world,at,state)||!world.getBlockState(at).isAir())continue;','if(!allowed.test(at)||(framed[index]==null&&!V179BuilderJobs.supported(world,at,state))||!world.getBlockState(at).isAir())continue;')
  s=once(s,'    changes.add(new V179BuilderJobs.Change(at,world.getBlockState(at),state,face));','    changes.add(new V179BuilderJobs.Change(at,world.getBlockState(at),state,face,framed[index]));')
+ # A native frame is never normalized into a default single-material block.
+ s=once(s,"   BlockState placed=kind==Kind.WAND?(offhand==null?V179BuildingStates.placement(local):V179BuildingStates.xsxWandOrientation(offhand,local)):replacement;",
+   "   BlockState placed=kind==Kind.WAND?(V33FramedWand.framed(local)?local:offhand==null?V179BuildingStates.placement(local):V179BuildingStates.xsxWandOrientation(offhand,local)):replacement;")
  # A framed source always copies its own geometry and camos, even with
  # one of its constituent slabs or a camo material in the offhand.
  s=once(s,"BlockState offhand=kind==Kind.WAND?xsxWandOffhand(p.getOffhandItem()):null;",
