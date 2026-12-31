@@ -48,7 +48,7 @@ p.write_text(r'''package dev.obsidiannetwork.village;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.TypedEntityData;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
 public final class V42VillagerEggs{
