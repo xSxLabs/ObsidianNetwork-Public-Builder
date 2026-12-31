@@ -25,7 +25,6 @@ inject("ObsidianNetwork.java","   public static final DeferredBlock<dev.obsidian
      ITEMS.registerItem("luminous_block",p->new dev.obsidiannetwork.painting.LuminousBlockItem(LUMINOUS_BLOCK.get(),p));
 ''')
 inject("ObsidianNetwork.java","            output.accept((ItemLike)V176_POWER_TERMINAL_ITEM.get());",r'''            output.accept((ItemLike)NETWORK_PAINTING_MACHINE_ITEM.get());
-            output.accept(dev.obsidiannetwork.painting.LuminousBlockItem.make(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()));
 ''')
 inject("registry/ModBlockEntities.java","   // V174_REACTOR_CONTROLLER_BE: only the controller owns runtime fuel/FE.",r'''   public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<dev.obsidiannetwork.painting.PaintingMachineBE>> NETWORK_PAINTING_MACHINE =
      TYPES.register("network_painting_machine",()->new BlockEntityType(
@@ -199,7 +198,11 @@ public final class LuminousBlockBE extends BlockEntity{
  private void update(BlockState value){
   source=LuminousBlockItem.valid(value)?value.getBlock().defaultBlockState():Blocks.AIR.defaultBlockState();
   model=source.isAir()?ModelData.EMPTY:ModelData.of(SOURCE,source);
-  if(level!=null&&level.isClientSide())requestModelDataUpdate();
+  if(level!=null&&level.isClientSide()){
+   // ModelData refresh alone does not invalidate an already baked chunk mesh.
+   requestModelDataUpdate();
+   level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),3);
+  }
  }
  public void source(BlockState value){
   update(value);setChanged();
@@ -337,9 +340,10 @@ import java.util.Arrays;
 
 public final class PaintingMachineBE extends BlockEntity implements Container{
  public static final int ENERGY_CAPACITY=100000,ENERGY_COST=1000;
- private final ItemStack[] stacks={ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY};
+ private final ItemStack[] stacks={ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY};
  private final ResourceHandler<ItemResource> items;
- private int energy;
+ private int energy,workCredit;
+ public static final int MAX_SPEED_UPGRADES=16;
  private final SnapshotJournal<Integer> journal=new SnapshotJournal<>(){
   @Override protected Integer createSnapshot(){return energy;}
   @Override protected void revertToSnapshot(Integer old){energy=old;}
@@ -370,41 +374,55 @@ public final class PaintingMachineBE extends BlockEntity implements Container{
  public ResourceHandler<ItemResource> items(){return items;}
  public EnergyHandler energy(){return port;}
  public int stored(){return energy;}
- public static boolean accepts(int i,ItemStack stack){return i==0?LuminousBlockItem.accepts(stack):i==1&&stack.is(Items.GLOWSTONE_DUST);}
- public static void tick(Level l,BlockPos p,BlockState s,PaintingMachineBE be){
-  if(!(l instanceof ServerLevel w)||be.energy<ENERGY_COST||be.stacks[0].isEmpty()||be.stacks[1].isEmpty())return;
-  // Stagger machine work, no scans, no allocation at idle.
-  if(Math.floorMod(w.getGameTime()+p.asLong(),20L)!=0)return;
-  be.paint();
+ public static boolean accepts(int i,ItemStack stack){
+  return i==0?LuminousBlockItem.accepts(stack):i==1?stack.is(Items.GLOWSTONE_DUST):
+   i==3&&stack.is(dev.obsidiannetwork.ObsidianNetwork.SPEED_UPGRADE.get());
  }
- private void paint(){
-  if(!accepts(0,stacks[0])||!accepts(1,stacks[1])||energy<ENERGY_COST)return;
-  if(!stacks[2].isEmpty()&&stacks[2].getCount()>=stacks[2].getMaxStackSize())return;
+ private int speed(){
+  return accepts(3,stacks[3])?Math.min(MAX_SPEED_UPGRADES,stacks[3].getCount()):0;
+ }
+ public static void tick(Level l,BlockPos p,BlockState s,PaintingMachineBE be){
+  if(!(l instanceof ServerLevel)||be.energy<ENERGY_COST||be.stacks[0].isEmpty()||be.stacks[1].isEmpty()
+     ||(!be.stacks[2].isEmpty()&&be.stacks[2].getCount()>=be.stacks[2].getMaxStackSize())){
+   be.workCredit=0;return;
+  }
+  // 20 credits per block. Base 1 block/s; 16 upgrades 22 blocks/s.
+  // Maximum 2 completed blocks per tick, never accumulate idle work.
+  be.workCredit+=1+(21*be.speed()+15)/16;
+  if(be.workCredit<20)return;
+  int requested=Math.min(2,be.workCredit/20);
+  int done=be.paint(requested);
+  be.workCredit=done==requested?be.workCredit-done*20:0;
+ }
+ private int paint(int requested){
+  if(!accepts(0,stacks[0])||!accepts(1,stacks[1])||energy<ENERGY_COST)return 0;
   ItemStack result=LuminousBlockItem.make(((BlockItem)stacks[0].getItem()).getBlock().defaultBlockState());
-  if(result.isEmpty()||!stacks[2].isEmpty()&&!ItemStack.isSameItemSameComponents(result,stacks[2]))return;
-  // Server-thread atomic action, all inputs and output capacity checked first.
-  stacks[0].shrink(1);stacks[1].shrink(1);
+  if(result.isEmpty()||!stacks[2].isEmpty()&&!ItemStack.isSameItemSameComponents(result,stacks[2]))return 0;
+  int room=result.getMaxStackSize()-stacks[2].getCount();
+  int n=Math.min(requested,Math.min(room,Math.min(energy/ENERGY_COST,Math.min(stacks[0].getCount(),stacks[1].getCount()))));
+  if(n<=0)return 0;
+  stacks[0].shrink(n);stacks[1].shrink(n);
   if(stacks[0].isEmpty())stacks[0]=ItemStack.EMPTY;
   if(stacks[1].isEmpty())stacks[1]=ItemStack.EMPTY;
-  if(stacks[2].isEmpty())stacks[2]=result;else stacks[2].grow(1);
-  energy-=ENERGY_COST;setChanged();
+  if(stacks[2].isEmpty())stacks[2]=result.copyWithCount(n);else stacks[2].grow(n);
+  energy-=ENERGY_COST*n;setChanged();return n;
  }
  @Override protected void saveAdditional(ValueOutput out){
   super.saveAdditional(out);out.putInt("energy",energy);
-  for(int i=0;i<3;i++)if(!stacks[i].isEmpty())out.store("slot"+i,ItemStack.CODEC,stacks[i]);
+  for(int i=0;i<4;i++)if(!stacks[i].isEmpty())out.store("slot"+i,ItemStack.CODEC,stacks[i]);
  }
  @Override protected void loadAdditional(ValueInput in){
   super.loadAdditional(in);energy=Math.max(0,Math.min(ENERGY_CAPACITY,in.getIntOr("energy",0)));
-  for(int i=0;i<3;i++)stacks[i]=in.read("slot"+i,ItemStack.CODEC).orElse(ItemStack.EMPTY);
+  for(int i=0;i<4;i++)stacks[i]=in.read("slot"+i,ItemStack.CODEC).orElse(ItemStack.EMPTY);
  }
  @Override public void preRemoveSideEffects(BlockPos p,BlockState s){
-  if(level instanceof ServerLevel w)for(int i=0;i<3;i++)if(!stacks[i].isEmpty()){
+  if(level instanceof ServerLevel w)for(int i=0;i<4;i++)if(!stacks[i].isEmpty()){
    Containers.dropItemStack(w,p.getX()+.5,p.getY()+.5,p.getZ()+.5,stacks[i]);stacks[i]=ItemStack.EMPTY;
   }
   super.preRemoveSideEffects(p,s);
  }
- @Override public int getContainerSize(){return 3;}
- @Override public boolean isEmpty(){return stacks[0].isEmpty()&&stacks[1].isEmpty()&&stacks[2].isEmpty();}
+ @Override public int getContainerSize(){return 4;}
+ @Override public boolean isEmpty(){return stacks[0].isEmpty()&&stacks[1].isEmpty()&&stacks[2].isEmpty()&&stacks[3].isEmpty();}
  @Override public ItemStack getItem(int i){return stacks[i];}
  @Override public ItemStack removeItem(int i,int n){ItemStack result=stacks[i].split(Math.max(0,n));if(!result.isEmpty())setChanged();return result;}
  @Override public ItemStack removeItemNoUpdate(int i){ItemStack result=stacks[i];stacks[i]=ItemStack.EMPTY;setChanged();return result;}
@@ -442,11 +460,12 @@ public final class PaintingMachineMenu extends AbstractContainerMenu{
  public PaintingMachineMenu(int id,Inventory inv){this(id,inv,null);}
  public PaintingMachineMenu(int id,Inventory inv,PaintingMachineBE machine){
   super(ModMenus.NETWORK_PAINTING_MACHINE.get(),id);this.machine=machine;
-  Container c=machine==null?new SimpleContainer(3):machine;
-  for(int i=0;i<3;i++){
+  Container c=machine==null?new SimpleContainer(4):machine;
+  for(int i=0;i<4;i++){
    final int index=i;
-   addSlot(new Slot(c,i,i==0?25:i==1?68:132,34){
+   addSlot(new Slot(c,i,i==0?25:i==1?68:i==2?132:184,34){
     @Override public boolean mayPlace(ItemStack s){return PaintingMachineBE.accepts(index,s);}
+    @Override public int getMaxStackSize(){return index==3?16:64;}
     @Override public boolean mayPickup(Player p){return stillValid(p);}
    });
   }
@@ -465,7 +484,8 @@ public final class PaintingMachineMenu extends AbstractContainerMenu{
   if(!stillValid(p)||i<0||i>=slots.size())return ItemStack.EMPTY;
   Slot slot=slots.get(i);if(!slot.hasItem()||!slot.mayPickup(p))return ItemStack.EMPTY;
   ItemStack live=slot.getItem(),copy=live.copy();
-  if(i<3){if(!moveItemStackTo(live,3,slots.size(),true))return ItemStack.EMPTY;}
+  if(i<4){if(!moveItemStackTo(live,4,slots.size(),true))return ItemStack.EMPTY;}
+  else if(PaintingMachineBE.accepts(3,live)){if(!moveItemStackTo(live,3,4,false))return ItemStack.EMPTY;}
   else if(PaintingMachineBE.accepts(0,live)){if(!moveItemStackTo(live,0,1,false))return ItemStack.EMPTY;}
   else if(PaintingMachineBE.accepts(1,live)){if(!moveItemStackTo(live,1,2,false))return ItemStack.EMPTY;}
   else return ItemStack.EMPTY;
@@ -488,12 +508,12 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 @EventBusSubscriber(modid="obsidiannetwork",value=Dist.CLIENT)
 public final class PaintingMachineScreen extends AbstractContainerScreen<PaintingMachineMenu>{
- public PaintingMachineScreen(PaintingMachineMenu menu,Inventory inv,Component title){super(menu,inv,title,176,166);inventoryLabelY=73;}
+ public PaintingMachineScreen(PaintingMachineMenu menu,Inventory inv,Component title){super(menu,inv,title,212,166);inventoryLabelY=73;}
  @SubscribeEvent public static void screens(RegisterMenuScreensEvent event){event.register(ModMenus.NETWORK_PAINTING_MACHINE.get(),PaintingMachineScreen::new);}
  private static void slot(GuiGraphicsExtractor g,int x,int y){g.fill(x-1,y-1,x+17,y+17,0xff526776);g.fill(x,y,x+16,y+16,0xff0b1a26);}
  @Override public void extractBackground(GuiGraphicsExtractor g,int mx,int my,float partial){
-  int x=leftPos,y=topPos;g.fill(x-1,y-1,x+177,y+167,0xff596d82);g.fill(x,y,x+176,y+166,0xff172735);
-  slot(g,x+25,y+34);slot(g,x+68,y+34);slot(g,x+132,y+34);
+  int x=leftPos,y=topPos;g.fill(x-1,y-1,x+213,y+167,0xff596d82);g.fill(x,y,x+212,y+166,0xff172735);
+  slot(g,x+25,y+34);slot(g,x+68,y+34);slot(g,x+132,y+34);slot(g,x+184,y+34);
   for(int r=0;r<3;r++)for(int i=0;i<9;i++)slot(g,x+8+i*18,y+84+r*18);
   for(int i=0;i<9;i++)slot(g,x+8+i*18,y+142);
   g.fill(x+8,y+65,x+168,y+70,0xff08141f);
@@ -501,7 +521,7 @@ public final class PaintingMachineScreen extends AbstractContainerScreen<Paintin
  }
  @Override protected void extractLabels(GuiGraphicsExtractor g,int mx,int my){
   g.text(font,title,8,5,0xff79dce9);g.text(font,"Block",20,22,0xffe0e6ee);
-  g.text(font,"Glowstone",60,22,0xffe0e6ee);g.text(font,"Luminous",121,22,0xffffd26b);
+  g.text(font,"Glowstone",60,22,0xffe0e6ee);g.text(font,"Luminous",121,22,0xffffd26b);g.text(font,"Speed",178,22,0xffe0e6ee);g.text(font,"Max 16",175,54,0xffe0e6ee);
   g.text(font,"+",48,38,0xffe0e6ee);g.text(font,"->",102,38,0xffffd26b);
   g.text(font,menu.energy()+" / 100000 FE",8,54,0xffe0e6ee);g.text(font,playerInventoryTitle,8,73,0xffe0e6ee);
  }
@@ -563,4 +583,17 @@ for lang in ("en_us","de_de"):
  d["block.obsidiannetwork."+machine]="Network Painting Machine";d["block.obsidiannetwork."+lum]="Luminous Block"
  d["item.obsidiannetwork."+lum]="Luminous Block"
  p.write_text(json.dumps(d,indent=2,ensure_ascii=False)+"\n","utf8")
+# Verify the integer scheduler mathematically (no performance estimates).
+for speed in range(17):
+    credit=done=0
+    for tick in range(1,1281):
+        credit+=1+(21*speed+15)//16
+        batch=min(2,credit//20)
+        credit-=batch*20
+        done+=batch
+        if done>=64:break
+    assert done>=64
+    if speed==0:assert tick==1280
+    if speed==16:assert tick==59
+print("V35_PAINTING_SPEED_16_STACK_59_TICKS_SCHEDULER_PASS")
 print("V37_NETWORK_PAINTING_MACHINE_LIGHT_15_NATIVE_CHUNK_MODELS_SOURCE_PASS")

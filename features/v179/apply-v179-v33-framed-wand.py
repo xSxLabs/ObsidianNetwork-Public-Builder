@@ -45,7 +45,9 @@ public final class V33FramedWand{
  // Lazy, once per JVM. Without FramedBlocks no class is ever resolved.
  private static final class Api{
   final Class<?> single,doubled;
-  final Method write,apply,camos,copyable,materials,custom,isEmpty,block;
+  final Method write,apply,camos,behaviour,frameItem,extra,modifierCost,canConvert,camoEmpty,camoDrop,consumeCamo,custom,isEmpty,block;
+  final Object config;
+  final Object[] modifiers;
   final Codec<Object> codec;
   Api()throws ReflectiveOperationException{
    String root="io.github.xfacthd.framedblocks.";
@@ -58,10 +60,32 @@ public final class V33FramedWand{
    custom=data.getMethod("customData");isEmpty=data.getMethod("isEmpty");block=data.getMethod("block");
    codec=(Codec<Object>)data.getField("CODEC").get(null);
    camos=item.getMethod("getCamoContainers",data);
-   copyable=item.getDeclaredMethod("canCopyAllCamos",list);copyable.setAccessible(true);
-   materials=item.getDeclaredMethod("collectMaterials",data,list);materials.setAccessible(true);
+   // Use only public native API. Private reflection across mod modules
+   // previously made every filled frame fail closed if access was denied.
+   Class<?> behavior=Class.forName(root+"api.blueprint.BlueprintCopyBehaviour");
+   Class<?> camo=Class.forName(root+"api.camo.CamoContainer");
+   Class<?> modifier=Class.forName(root+"api.block.blockentity.FrameModifier");
+   Class<?> cfg=Class.forName(root+"api.util.ConfigView$Server");
+   behaviour=item.getMethod("getBehaviour",Block.class);
+   frameItem=behavior.getMethod("getBlockItem",data);
+   extra=behavior.getMethod("getAdditionalConsumedMaterials",data);
+   modifierCost=modifier.getMethod("collectForBlueprint",behavior,data,List.class);
+   modifiers=modifier.getEnumConstants();
+   canConvert=camo.getMethod("canTriviallyConvertToItemStack");
+   camoEmpty=camo.getMethod("isEmpty");
+   camoDrop=Class.forName(root+"api.camo.CamoContainerHelper").getMethod("dropCamo",camo);
+   consumeCamo=cfg.getMethod("shouldConsumeCamoItem");
+   config=cfg.getField("INSTANCE").get(null);
   }
-  boolean plain(BlockEntity be){return be!=null&&(be.getClass()==single||be.getClass()==doubled);}
+  boolean plain(BlockEntity be){
+   if(be==null)return false;
+   Class<?> cls=be.getClass();
+   if(cls==single||cls==doubled)return true;
+   // Native geometric double-frame subclasses, not inventory/storage
+   // subclasses. Custom blueprint data is still rejected below.
+   return doubled.isInstance(be)&&cls.getName().startsWith("io.github.xfacthd.framedblocks.common.blockentity.doubled.")
+      &&!(be instanceof net.minecraft.world.Container);
+  }
  }
  private static final class Lazy{
   static final Api API=load();
@@ -76,22 +100,49 @@ public final class V33FramedWand{
   if(!framed(state)||!state.getFluidState().isEmpty()||V179BuildingStates.mate(pos,state)!=null||V179BuildingStates.secondary(state))return null;
   Api a=Lazy.API;if(a==null)return null;
   BlockEntity be=w.getBlockEntity(pos);
-  if(!a.plain(be))return null; // no chests, pot contents, doors or custom storage
+  if(!a.plain(be)){diagnose(w,"unsupported frame entity "+(be==null?"missing":be.getClass().getName()));return null;}
   try{
-   return payload(a,a.write.invoke(be),state);
-  }catch(ReflectiveOperationException|RuntimeException|LinkageError ex){return null;}
+   Payload result=payload(a,a.write.invoke(be),state);
+   if(result==null)diagnose(w,"native blueprint/material data rejected for "+BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+   return result;
+  }catch(ReflectiveOperationException|RuntimeException|LinkageError ex){
+   diagnose(w,"native frame capture failed: "+ex+(ex.getCause()==null?"":" / "+ex.getCause()));return null;
+  }
+ }
+ private static final Set<String> REPORTED=java.util.concurrent.ConcurrentHashMap.newKeySet();
+ private static void diagnose(Level w,String reason){
+  if(!w.isClientSide()&&REPORTED.size()<32&&REPORTED.add(reason))System.err.println("[xSxLabs] Framed wand: "+reason);
  }
  private static Payload payload(Api a,Object data,BlockState state)throws ReflectiveOperationException{
    if((boolean)a.isEmpty.invoke(data)||a.block.invoke(data)!=state.getBlock()||((Optional<?>)a.custom.invoke(data)).isPresent())return null;
    Object list=a.camos.invoke(null,data);
-   if(!(boolean)a.copyable.invoke(null,list))return null;
-   Object raw=a.materials.invoke(null,data,list);
-   if(!(raw instanceof List<?> items)||items.isEmpty()||items.size()>32)return null;
+   Object behavior=a.behaviour.invoke(null,state.getBlock());
    var required=new ArrayList<ItemStack>();
-   for(Object o:items){
-    if(!(o instanceof ItemStack stack)||stack.isEmpty()||stack.getCount()>64)return null;
+   Object frame=a.frameItem.invoke(behavior,data);
+   if(!(frame instanceof ItemStack frameStack)||frameStack.isEmpty())return null;
+   required.add(frameStack.copy());
+   // Native DoubleSlab/DoublePanel behaviours return two matching single
+   // frames. Preserve both camo materials, even if their item IDs match.
+   boolean consume=true;
+   try{consume=(boolean)a.consumeCamo.invoke(a.config);}
+   catch(ReflectiveOperationException|RuntimeException ex){if(!state.hasBlockEntity())return null;}
+   for(Object camo:(Iterable<?>)list){
+    if((boolean)a.camoEmpty.invoke(camo))continue;
+    if(!(boolean)a.canConvert.invoke(camo))return null; // never duplicate fluid or opaque custom camo
+    if(consume){
+     Object drop=a.camoDrop.invoke(null,camo);
+     if(!(drop instanceof ItemStack stack)||stack.isEmpty())return null;
+     required.add(stack.copy());
+    }
+   }
+   for(Object mod:a.modifiers)a.modifierCost.invoke(mod,behavior,data,required);
+   Object extras=a.extra.invoke(behavior,data);
+   if(!(extras instanceof List<?> extraItems))return null;
+   for(Object o:extraItems){
+    if(!(o instanceof ItemStack stack)||stack.isEmpty())return null;
     required.add(stack.copy());
    }
+   if(required.size()>32||required.stream().anyMatch(s->s.isEmpty()||s.getCount()>64))return null;
    return new Payload(data,required);
  }
  public static String encode(Level w,Payload payload){
@@ -251,6 +302,10 @@ def planner(s):
  s=once(s,'    state=V179BuildingStates.placement(state);','    if(framed[index]==null)state=V179BuildingStates.placement(state);')
  s=once(s,'if(!allowed.test(at)||!V179BuilderJobs.supported(world,at,state)||!world.getBlockState(at).isAir())continue;','if(!allowed.test(at)||(framed[index]==null&&!V179BuilderJobs.supported(world,at,state))||!world.getBlockState(at).isAir())continue;')
  s=once(s,'    changes.add(new V179BuilderJobs.Change(at,world.getBlockState(at),state,face));','    changes.add(new V179BuilderJobs.Change(at,world.getBlockState(at),state,face,framed[index]));')
+ # A framed source always copies its own geometry and camos, even with
+ # one of its constituent slabs or a camo material in the offhand.
+ s=once(s,"BlockState offhand=kind==Kind.WAND?xsxWandOffhand(p.getOffhandItem()):null;",
+   "BlockState offhand=kind==Kind.WAND&&!V33FramedWand.framed(sample)?xsxWandOffhand(p.getOffhandItem()):null;")
  return s
 edit("building/V179BuildingTool.java",planner)
 def jobs(s):
