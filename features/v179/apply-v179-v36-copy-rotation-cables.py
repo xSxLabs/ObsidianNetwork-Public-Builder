@@ -140,6 +140,9 @@ for cls in ("NetworkCableBlockEntity","EnergyCableBlockEntity","LogisticsCableBl
  def setter(s):
   s,n=re.subn(r'(public void setFacadeState\s*\(BlockState\s+\w+\)\s*\{)',r'public void xsxCopyFacade(BlockState state,int rotation){this.facadeRotation=rotation&3;setFacadeState(state);}\n \1',s)
   assert n==1,(cls,n)
+  # The original facade setter can implement an interface. Move its
+  # annotation back to that setter, not the newly injected helper.
+  s=re.sub(r'@Override\s+(public void xsxCopyFacade\([^\n]+\n\s*)(public void setFacadeState)',r'\1@Override \2',s)
   return s
  edit("blockentity/"+cls+".java",setter)
 
