@@ -58,7 +58,7 @@ public final class ItemConduitRestartProbe {
             }
             if (ticks < 40) return;
             if (stage == 0) {
-                if (PHASE.equals("before")) verifyNaturalFacilities(level);
+                if (PHASE.equals("before")) {verifyVillagerEggs(level);verifyNaturalFacilities(level);}
                 for (int lane = 0; lane < 4; lane++) {
                     if (PHASE.equals("before")) create(level, lane);
                     else {
@@ -163,6 +163,27 @@ public final class ItemConduitRestartProbe {
             catch (Throwable diagnosticFailure) { report.put("diagnostic_error", diagnosticFailure.toString()); }
             finish(server, false, failure.toString());
         }
+    }
+
+    /** Exercise the same vanilla entity-stack configuration used by spawn eggs. */
+    private static void verifyVillagerEggs(ServerLevel level) {
+        if(!"1.7.9".equals(System.getenv("GITHUB_REF_NAME"))&&!"1.7.9-v23".equals(System.getenv("GITHUB_REF_NAME")))return;
+        for(String profession:new String[]{"network_technician","network_engineer","network_nuclear_engineer"}){
+            var id=net.minecraft.resources.Identifier.parse("obsidiannetwork:"+profession+"_spawn_egg");
+            var item=BuiltInRegistries.ITEM.getOptional(id).orElseThrow();
+            check(item instanceof net.minecraft.world.item.SpawnEggItem,"Expected native spawn egg: "+id);
+            var stack=new ItemStack(item);
+            var data=stack.get(net.minecraft.core.component.DataComponents.ENTITY_DATA);
+            check(data!=null&&data.type()==net.minecraft.world.entity.EntityType.VILLAGER,"Expected vanilla villager data: "+id);
+            var type=net.minecraft.world.entity.EntityType.VILLAGER;
+            var villager=type.create(level,net.minecraft.world.entity.EntityType.createDefaultStackConfig(level,stack,null),new BlockPos(4,Y+5,4),net.minecraft.world.entity.EntitySpawnReason.SPAWN_ITEM_USE,false,false);
+            check(villager!=null,"Failed to construct villager from egg "+id);
+            var key=net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.VILLAGER_PROFESSION,net.minecraft.resources.Identifier.parse("obsidiannetwork:"+profession));
+            check(villager.getVillagerData().profession().is(key)&&villager.getVillagerData().level()==1,"Incorrect egg profession or level "+id);
+            villager.discard();
+        }
+        report.put("villager_spawn_egg_professions_verified",true);
+        System.out.println("V42_NATIVE_VILLAGER_SPAWN_EGG_PROFESSIONS_PASS");
     }
 
     /** Actual normal worldgen, never /place or a mocked template. */
