@@ -37,15 +37,16 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          trap 'rc=$?; if [ "$rc" != 0 ]; then gh api --method PUT repos/xSxLabs/Modified-Immersive-Aircraft/contents/v5-error-${GITHUB_RUN_ID}.txt -f message="Private failure report" -f content="$(base64 -w0 private-build.log)" >/dev/null 2>&1 || true; fi' EXIT
+          trap 'rc=$?; if [ "$rc" != 0 ]; then gh api --method PUT repos/xSxLabs/Modified-Immersive-Aircraft/contents/v6-error-${GITHUB_RUN_ID}.txt -f message="Private failure report" -f content="$(base64 -w0 private-build.log)" >/dev/null 2>&1 || true; fi' EXIT
           {
-            gh release download candidate-106 --repo xSxLabs/Modified-Immersive-Aircraft --pattern 'modified-immersive-aircraft-26.1.2-neoforge-106-v2.jar' --output candidate.jar
-            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/BufferPatch.java --jq .content | base64 -d > BufferPatch.java
+            gh release download candidate-106 --repo xSxLabs/Modified-Immersive-Aircraft --pattern 'modified-immersive-aircraft-26.1.2-neoforge-106-v5.jar' --output candidate.jar
+            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/ShadowPatch.java --jq .content | base64 -d > ShadowPatch.java
             curl -fsSL https://repo.maven.apache.org/maven2/org/ow2/asm/asm/9.9/asm-9.9.jar -o asm.jar
             curl -fsSL https://repo.maven.apache.org/maven2/org/ow2/asm/asm-tree/9.9/asm-tree-9.9.jar -o asm-tree.jar
-            javac -cp asm.jar:asm-tree.jar BufferPatch.java
-            java -cp .:asm.jar:asm-tree.jar BufferPatch candidate.jar modified-immersive-aircraft-26.1.2-neoforge-106-v5.jar
-            python -m zipfile -t modified-immersive-aircraft-26.1.2-neoforge-106-v5.jar
-            gh release upload candidate-106 modified-immersive-aircraft-26.1.2-neoforge-106-v5.jar --repo xSxLabs/Modified-Immersive-Aircraft
+            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/ShadowFilter.java --jq .content | base64 -d > ShadowFilter.java
+            javac -cp asm.jar:asm-tree.jar ShadowPatch.java ShadowFilter.java
+            java -cp .:asm.jar:asm-tree.jar ShadowPatch candidate.jar modified-immersive-aircraft-26.1.2-neoforge-106-v6.jar
+            python -m zipfile -t modified-immersive-aircraft-26.1.2-neoforge-106-v6.jar
+            gh release upload candidate-106 modified-immersive-aircraft-26.1.2-neoforge-106-v6.jar --repo xSxLabs/Modified-Immersive-Aircraft
           } > private-build.log 2>&1
           echo "Private buffer candidate built"
