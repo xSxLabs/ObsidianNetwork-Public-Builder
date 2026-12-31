@@ -518,7 +518,39 @@ im.save(tex)
 ns="assets/obsidiannetwork/"
 machine="network_painting_machine";lum="luminous_block"
 asset(ns+"blockstates/"+machine+".json",{"variants":{"facing="+face:{"model":"obsidiannetwork:block/"+machine,**({} if angle==0 else {"y":angle})} for face,angle in (("north",0),("east",90),("south",180),("west",270))}})
-asset(ns+"models/block/"+machine+".json",{"parent":"minecraft:block/orientable","textures":{"front":"obsidiannetwork:block/"+machine+"_front","side":"obsidiannetwork:block/ore_refinery_side","top":"obsidiannetwork:block/ore_refinery_top"}})
+# Reuse the exact Weather Controller housing, including its recessed front,
+# side/top/back surfaces, trim and all face UV/culling geometry.
+weather_model=R/(ns+"models/block/network_weather_controller_0.json")
+housing=json.loads(weather_model.read_text("utf8"))
+assert len(housing["elements"])==5
+assert housing["textures"]["trim"]=="obsidiannetwork:block/network_weather_controller_trim"
+housing["textures"]["north"]="obsidiannetwork:block/"+machine+"_front"
+asset(ns+"models/block/"+machine+".json",housing)
+# Keep the actual controller's outer pixel border and replace only its display.
+weather_front=R/(ns+"textures/block/network_weather_controller_0.png")
+with Image.open(weather_front) as original:
+    front=original.convert("RGBA")
+assert front.size==(32,32)
+d=ImageDraw.Draw(front)
+d.rectangle((4,4,27,27),fill=(13,24,34,255))
+d.rectangle((4,4,27,5),fill=(78,135,149,255))
+d.rectangle((4,26,27,27),fill=(52,80,96,255))
+# Painting motif: a grey source block on the left, a gold glowing block right.
+d.polygon([(6,11),(12,8),(17,11),(11,14)],fill=(159,172,178,255))
+d.polygon([(6,11),(11,14),(11,21),(6,18)],fill=(83,98,111,255))
+d.polygon([(11,14),(17,11),(17,18),(11,21)],fill=(112,130,139,255))
+d.polygon([(18,13),(22,11),(26,13),(22,15)],fill=(255,242,165,255))
+d.polygon([(18,13),(22,15),(22,22),(18,20)],fill=(194,139,48,255))
+d.polygon([(22,15),(26,13),(26,20),(22,22)],fill=(250,208,86,255))
+d.line((15,23,20,23),fill=(89,220,221,255),width=1)
+d.line((19,22,20,23,19,24),fill=(89,220,221,255),width=1)
+for x,y in ((22,7),(26,9),(18,8),(25,24)):
+    d.point((x,y),fill=(255,221,117,255))
+front.save(tex)
+with Image.open(weather_front) as original:
+    ref=original.convert("RGBA")
+    assert all(front.getpixel((x,y))==ref.getpixel((x,y)) for y in range(32) for x in range(32) if x<4 or x>=28 or y<4 or y>=28)
+print("V35_PAINTING_MACHINE_EXACT_WEATHER_CONTROLLER_HOUSING_PASS")
 asset(ns+"blockstates/"+lum+".json",{"variants":{"":{"model":"minecraft:block/glowstone"}}})
 for name in (machine,lum):
  asset(ns+"items/"+name+".json",{"model":{"type":"minecraft:model","model":"obsidiannetwork:item/"+name}})
