@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Native worldgen: 19 original test plots, 19 repaired siblings, grouped sites.
-No retrogen, tick scans, placement commands or spawn eggs."""
+No retrogen, tick scans or placement commands. Native structure spawns and creative eggs."""
 import os,json,random,gzip,struct
 from pathlib import Path
 from PIL import Image,ImageDraw
@@ -43,7 +43,7 @@ def encode(path,size,blocks,be,entities):
  data={"DataVersion":(3,4790),"size":(9,(3,size)),"palette":(9,(10,pp)),"blocks":(9,(10,bb)),"entities":(9,(10,entities))}
  path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(gzip.compress(b"\x0a\x00\x00"+tag(10,data),mtime=0))
 workers=["lab_white","hazmat_yellow","hazmat_orange","coat_black","coat_blue"]
-# Native ZombieVillager types, no spawn placement registration and no summon command.
+# Native ZombieVillager types, structure-only natural spawning; no summon command.
 anchor="   public static final DeferredItem<dev.obsidiannetwork.item.NetworkElytraItem> NETWORK_ELYTRA"
 registrations=""
 for k in workers:
@@ -52,6 +52,24 @@ for k in workers:
        b->b.sized(.6F,1.95F).eyeHeight(1.74F).clientTrackingRange(8).updateInterval(3).noSummon().notInPeaceful());
 '''
 edit("ObsidianNetwork.java",anchor,registrations+anchor)
+# Creative spawn eggs: no crafting recipe, loot drop or survival distribution.
+egg_fields=""
+egg_tab=""
+for k in workers:
+ egg_fields+=f'''   public static final DeferredItem<net.minecraft.world.item.SpawnEggItem> REACTOR_WORKER_EGG_{k.upper()} =
+     ITEMS.registerItem("zombified_reactor_worker_{k}_spawn_egg",p->new net.minecraft.world.item.SpawnEggItem(p.spawnEgg(REACTOR_WORKER_{k.upper()}.get())));
+'''
+ egg_tab+=f"            output.accept((ItemLike)REACTOR_WORKER_EGG_{k.upper()}.get());\n"
+edit("ObsidianNetwork.java",anchor,egg_fields+anchor)
+edit("ObsidianNetwork.java","            output.accept((ItemLike)V179_BAKED_BREAD.get());",egg_tab+"            output.accept((ItemLike)V179_BAKED_BREAD.get());")
+# 26.1 controls sunlight combustion through the BURN_IN_DAYLIGHT entity tag.
+# Preserve other undead behaviour, but never add workers to that tag.
+for t in ("undead","zombies","sensitive_to_smite","inverted_healing_and_harm","ignores_poison_and_regen"):
+ put(R/"data/minecraft/tags/entity_type"/(t+".json"),{"replace":False,"values":[O+"zombified_reactor_worker_"+k for k in workers]})
+for k in workers:
+ ident="zombified_reactor_worker_"+k+"_spawn_egg"
+ put(A/"items"/(ident+".json"),{"model":{"type":"minecraft:model","model":"minecraft:item/zombie_villager_spawn_egg"}})
+
 java("reactor/ReactorWorker.java",r'''package dev.obsidiannetwork.reactor;
 import dev.obsidiannetwork.ObsidianNetwork;
 import net.minecraft.world.entity.EntityType;
@@ -61,10 +79,34 @@ import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
+import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 /** A structure-bound native zombie villager. No added ticking or scans. */
 @EventBusSubscriber(modid="obsidiannetwork")
 public final class ReactorWorker extends ZombieVillager{
  public ReactorWorker(EntityType<? extends ZombieVillager> type,Level level){super(type,level);}
+ private static final ResourceKey<net.minecraft.world.level.levelgen.structure.Structure> FACILITY=
+   ResourceKey.create(Registries.STRUCTURE,Identifier.parse("obsidiannetwork:abandoned_reactor_facility"));
+ private static boolean workerSpawn(EntityType<ReactorWorker> type,ServerLevelAccessor access,EntitySpawnReason reason,BlockPos pos,RandomSource random){
+  if(!Monster.checkAnyLightMonsterSpawnRules(type,access,reason,pos,random))return false;
+  if(reason!=EntitySpawnReason.NATURAL)return false;
+  if(!(access instanceof ServerLevel w)||!w.hasChunkAt(pos))return false;
+  return w.structureManager().getStructureWithPieceAt(pos,h->h.is(FACILITY)).isValid();
+ }
+ @SubscribeEvent public static void spawnPlacements(RegisterSpawnPlacementsEvent e){
+'''+ "\n".join("  e.register(ObsidianNetwork.REACTOR_WORKER_"+k.upper()+".get(),SpawnPlacementTypes.ON_GROUND,Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,ReactorWorker::workerSpawn,RegisterSpawnPlacementsEvent.Operation.REPLACE);" for k in workers)+r'''
+ }
+
  @SubscribeEvent public static void attributes(EntityAttributeCreationEvent e){
 '''+ "\n".join("  e.put(ObsidianNetwork.REACTOR_WORKER_"+k.upper()+".get(),Zombie.createAttributes().build());" for k in workers)+r'''
  }
@@ -119,7 +161,9 @@ for i,(k,cloth) in enumerate(zip(workers,[(214,216,211),(206,170,42),(205,111,35
  out=A/"textures/entity/reactor_worker"/(k+".png");out.parent.mkdir(parents=True,exist_ok=True);im.save(out)
 for lang in ("en_us","de_de"):
  path=A/"lang"/(lang+".json");d=json.loads(path.read_text("utf8"))
- for k in workers:d["entity.obsidiannetwork.zombified_reactor_worker_"+k]="Zombified Reactor Worker"
+ for k in workers:
+  d["entity.obsidiannetwork.zombified_reactor_worker_"+k]="Zombified Reactor Worker"
+  d["item.obsidiannetwork.zombified_reactor_worker_"+k+"_spawn_egg"]="Reactor Worker Spawn Egg ("+k.replace("_"," ").title()+")"
  put(path,d)
 def entry(item,weight=1,min_count=1,max_count=1):
  e={"type":"minecraft:item","name":item,"weight":weight}
@@ -232,6 +276,6 @@ for i,(ident,v) in enumerate(variants):
 assert len(elements)==114 and sum(e["weight"] for e in elements)==228
 put(D/"worldgen/template_pool/reactor_facility.json",{"name":O+"reactor_facility","fallback":"minecraft:empty","elements":elements})
 put(D/"tags/worldgen/biome/has_structure/reactor_facility.json",{"replace":False,"values":[M+x for x in ("plains","sunflower_plains","forest","birch_forest","dark_forest","taiga","old_growth_pine_taiga","old_growth_spruce_taiga","savanna","savanna_plateau","desert","snowy_plains","meadow","cherry_grove","windswept_hills","windswept_forest")]})
-put(D/"worldgen/structure/abandoned_reactor_facility.json",{"type":"minecraft:jigsaw","biomes":"#"+O+"has_structure/reactor_facility","step":"surface_structures","spawn_overrides":{},"terrain_adaptation":"beard_thin","start_pool":O+"reactor_facility","size":0,"start_height":{"absolute":-1},"project_start_to_heightmap":"WORLD_SURFACE_WG","max_distance_from_center":96,"use_expansion_hack":False})
+put(D/"worldgen/structure/abandoned_reactor_facility.json",{"type":"minecraft:jigsaw","biomes":"#"+O+"has_structure/reactor_facility","step":"surface_structures","spawn_overrides":{"monster":{"bounding_box":"piece","spawns":[{"type":O+"zombified_reactor_worker_"+k,"weight":10,"minCount":1,"maxCount":3} for k in workers]}},"terrain_adaptation":"beard_thin","start_pool":O+"reactor_facility","size":0,"start_height":{"absolute":-1},"project_start_to_heightmap":"WORLD_SURFACE_WG","max_distance_from_center":96,"use_expansion_hack":False})
 put(D/"worldgen/structure_set/abandoned_reactor_facility.json",{"structures":[{"structure":O+"abandoned_reactor_facility","weight":1}],"placement":{"type":"minecraft:random_spread","spacing":34,"separation":8,"salt":194875301}})
 print("V37_REACTOR_38_LAYOUTS_114_SITE_TEMPLATES_60_40_20_WEIGHT_NO_RETROGEN_SOURCE_PASS")
