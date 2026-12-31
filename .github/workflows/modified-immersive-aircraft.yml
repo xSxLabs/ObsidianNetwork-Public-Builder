@@ -44,5 +44,5 @@ jobs:
             python merge_aircraft.py base.jar modern.jar modified-immersive-aircraft-1.0.0-neoforge-26.1.2.jar
             gh release view candidate-106 --repo xSxLabs/Modified-Immersive-Aircraft >/dev/null 2>&1 || gh release create candidate-106 --repo xSxLabs/Modified-Immersive-Aircraft --prerelease --title '106 compatibility candidate' --notes 'Archive merge and metadata downgrade only; runtime compatibility unverified.'
             gh release upload candidate-106 modified-immersive-aircraft-1.0.0-neoforge-26.1.2.jar --repo xSxLabs/Modified-Immersive-Aircraft --clobber
-          ) > private-build.log 2>&1 || { echo "::error::Private candidate build failed"; exit 1; }
+          ) > private-build.log 2>&1 || { gh api --method PUT repos/xSxLabs/Modified-Immersive-Aircraft/contents/build-error-52965045661.txt -f message='Private build diagnostics' -f content="$(base64 -w0 private-build.log)" >/dev/null 2>&1 || true; echo "::error::Private candidate build failed"; exit 1; }
           echo "Private candidate archive built"
