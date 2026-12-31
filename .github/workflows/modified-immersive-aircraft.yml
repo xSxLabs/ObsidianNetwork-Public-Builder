@@ -34,11 +34,11 @@ jobs:
           set +x
           cd "$RUNNER_TEMP"
           if ! (
-            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/inspect_aircraft.py --jq .content | base64 -d > inspect_aircraft.py
+            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/inspect_nested.py --jq .content | base64 -d > inspect_nested.py
             gh api -H 'Accept: application/octet-stream' repos/xSxLabs/Modified-Immersive-Aircraft/releases/assets/977833654 > modern.jar
             echo 'a379b950b435bd72d4665f0128668f6d2c5dc9e655eb6e87544f3bed513af2e3  modern.jar' | sha256sum -c
-            python inspect_aircraft.py modern.jar aircraft-inspection.json
-            gh api --method PUT repos/xSxLabs/Modified-Immersive-Aircraft/contents/aircraft-inspection.json -f message='Private archive inspection' -f content="$(base64 -w0 aircraft-inspection.json)"
+            python inspect_nested.py modern.jar nested-inspection.json
+            gh api --method PUT repos/xSxLabs/Modified-Immersive-Aircraft/contents/nested-inspection.json -f message='Private archive inspection' -f content="$(base64 -w0 nested-inspection.json)"
           ) > private-inspection.log 2>&1; then
             echo "::error::Private inspection failed"
             exit 1
