@@ -4885,6 +4885,8 @@ jobs:
               python3 features/v179/apply-v179-v34-mg-network-safety.py
               python3 -m py_compile features/v179/apply-v179-v35-multiplayer-actions.py
               python3 features/v179/apply-v179-v35-multiplayer-actions.py
+              python3 -m py_compile features/v179/apply-v179-v35-flight-particles-off.py
+              python3 features/v179/apply-v179-v35-flight-particles-off.py
               # v27 retry 2081: tolerate blank line at instant Wand method boundary
               # v27: preserve compatible source orientations with offhand material
               # v27: Repulsor Flight Module, suit energy and schematic fixes
