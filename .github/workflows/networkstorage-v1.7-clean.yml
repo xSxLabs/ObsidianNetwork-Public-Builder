@@ -5010,6 +5010,7 @@ jobs:
           # Wireless #268: single high-throughput TX feeding 8 actual receiver/sink pairs.
           python3 features/wireless-energy/inject-wireless-one-tx-eight-rx-gametest.py
           python3 features/v176/apply-v176-b1384-wireless-gametest.py
+          python3 features/v179/apply-v179-v36-wireless-gametest.py
           grep -Fq 'WIRELESS_ONE_TX_EIGHT_RX_V1 PASS' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
           grep -Fq 'var fanoutSink=(dev.obsidiannetwork.blockentity.EnergyCellBlockEntity)' work/src/main/java/dev/obsidiannetwork/build103/Build103GameTests.java
           # Wireless #264: Curios-present JVM may start before distant forced
@@ -5101,6 +5102,7 @@ jobs:
           grep -Fq 'WIRELESS_DENSE_IDLE_RECEIVERS_100_V1 PASS' /tmp/build103-postpatch-gametest.log
           grep -Fq 'WIRELESS_ONE_TX_EIGHT_RX_V1 PASS' /tmp/build103-postpatch-gametest.log
           grep -Fq 'B1384_REAL_WIRELESS_500K_TX_RX_AND_ROLLBACK_PASS' /tmp/build103-postpatch-gametest.log
+          grep -Fq 'V36_WIRELESS_1M_REAL_TRANSFER_1_5M_BUFFER_PASS' /tmp/build103-postpatch-gametest.log
           # A second post-patch GameTest JVM actually loads Curios 15.0.0 for MC 26.1.2.
           # Leave the distributable JAR / compileOnly optional dependency unchanged.
           cp work/build.gradle /tmp/wireless-curios-original.gradle
