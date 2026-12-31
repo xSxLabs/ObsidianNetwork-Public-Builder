@@ -30,7 +30,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Build private renderer candidate
+      - name: Inspect geometry privately
         env:
           GH_TOKEN: ${{ secrets.AIRCRAFTBUILDER }}
         shell: bash
@@ -40,11 +40,11 @@ jobs:
           cd "$RUNNER_TEMP"
           {
             gh release download candidate-106 --repo xSxLabs/Modified-Immersive-Aircraft --pattern 'modified-immersive-aircraft-26.1.2-neoforge-106-v2.jar' --output candidate.jar
-            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/PerformancePatch.java --jq .content | base64 -d > PerformancePatch.java
-            javac --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED PerformancePatch.java
-            java --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED PerformancePatch candidate.jar modified-immersive-aircraft-26.1.2-neoforge-106-v3.jar
-            python -m zipfile -t modified-immersive-aircraft-26.1.2-neoforge-106-v3.jar
-            gh release upload candidate-106 modified-immersive-aircraft-26.1.2-neoforge-106-v3.jar --repo xSxLabs/Modified-Immersive-Aircraft
-            gh api --method PUT repos/xSxLabs/Modified-Immersive-Aircraft/contents/performance-v3-${GITHUB_RUN_ID}.txt -f message='Private renderer build report' -f content="$(base64 -w0 private-build.log)"
-          } > private-build.log 2>&1
-          echo "Private renderer candidate built"
+            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/inspect_geometry.py --jq .content | base64 -d > inspect.py
+            python inspect.py candidate.jar > geometry.txt
+            split -b 60000 geometry.txt geometry-part-
+            for f in geometry-part-*; do
+              gh api --method PUT repos/xSxLabs/Modified-Immersive-Aircraft/contents/geometry-${GITHUB_RUN_ID}-$f.txt -f message='Private geometry report' -f content="$(base64 -w0 "$f")" >/dev/null
+            done
+          } > private-geometry.log 2>&1
+          echo "Private geometry inspection complete"
