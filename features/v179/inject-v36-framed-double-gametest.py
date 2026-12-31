@@ -65,6 +65,22 @@ public final class V36FramedDoubleGameTests {
      w.setBlock(source,frame.defaultBlockState(),3);
      var be=w.getBlockEntity(source);check(be!=null,"real block entity "+type);
      set.invoke(be,first,false);set.invoke(be,second,true);
+     // Reproduce the user's exact Adjustable Double Slab with asymmetric
+     // geometry. The native blueprint API writes this extra component even
+     // at default height 8. Exercise a non-default height as well.
+     if(type.equals("framed_adj_double_slab")){
+      var entityClass=Class.forName(root+"api.block.blockentity.FramedBlockEntity");
+      var blueprint=Class.forName(root+"api.blueprint.BlueprintData");
+      var geometry=Class.forName(root+"common.data.component.AdjustableDoubleBlockData");
+      var component=Class.forName(root+"common.FBContent").getField("DC_TYPE_ADJ_DOUBLE_BLOCK_DATA").get(null);
+      Object original=entityClass.getMethod("writeToBlueprint").invoke(be);
+      Object adjusted=blueprint.getMethod("withCustomData",java.util.function.Supplier.class,Object.class)
+       .invoke(original,component,geometry.getConstructor(int.class).newInstance(5));
+      entityClass.getMethod("applyBlueprintData",blueprint).invoke(be,adjusted);
+      Object saved=entityClass.getMethod("writeToBlueprint").invoke(be);
+      var typed=(net.minecraft.core.component.TypedDataComponent<?>)((Optional<?>)blueprint.getMethod("customData").invoke(saved)).orElseThrow();
+      check((int)geometry.getMethod("firstHeight").invoke(typed.value())==5,"adjusted height 5/16 fixture");
+     }
      BlockState state=w.getBlockState(source);
      var payload=V33FramedWand.capture(w,source,state);
      check(payload!=null,"capture "+type);
