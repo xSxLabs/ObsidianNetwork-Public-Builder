@@ -1,0 +1,27 @@
+name: Modified Immersive Aircraft - private input check
+on:
+  push:
+    branches: [port/modified-immersive-aircraft-26.1.2]
+    paths: ['.github/workflows/modified-immersive-aircraft.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify private input access
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_SOURCE_TOKEN }}
+        shell: bash
+        run: |
+          set +x
+          if ! gh api repos/xSxLabs/Modified-Immersive-Aircraft/releases/assets/977833654 --jq '.size == 853386331' > "$RUNNER_TEMP/check" 2>/dev/null; then
+            echo "::error::Private input access failed"
+            exit 1
+          fi
+          if ! grep -qx true "$RUNNER_TEMP/check"; then
+            echo "::error::Private input size mismatch"
+            exit 1
+          fi
+          echo "Private input metadata verified"
