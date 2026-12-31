@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: Verify private input access
         env:
-          GH_TOKEN: ${{ secrets.PRIVATE_BUILD_TOKEN }}
+          GH_TOKEN: ${{ secrets.AIRCRAFT_BUILD_TOKEN }}
         shell: bash
         run: |
           set +x
