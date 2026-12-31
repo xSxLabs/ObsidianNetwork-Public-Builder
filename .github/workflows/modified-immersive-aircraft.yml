@@ -26,7 +26,11 @@ jobs:
             if [ "$status" != 200 ]; then exit 1; fi
           done
           echo "Private input metadata verified"
-      - name: Build private performance candidate
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build private renderer candidate
         env:
           GH_TOKEN: ${{ secrets.AIRCRAFTBUILDER }}
         shell: bash
@@ -35,11 +39,12 @@ jobs:
           set +x
           cd "$RUNNER_TEMP"
           {
-            gh release download candidate-106 --repo xSxLabs/Modified-Immersive-Aircraft --pattern 'modified-immersive-aircraft-1.0.0-neoforge-26.1.2.jar' --output candidate.jar
-            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/optimize_performance.py --jq .content | base64 -d > optimize.py
-            python -m pip install Pillow
-            python optimize.py candidate.jar modified-immersive-aircraft-26.1.2-neoforge-106-v2.jar
-            gh release upload candidate-106 modified-immersive-aircraft-26.1.2-neoforge-106-v2.jar --repo xSxLabs/Modified-Immersive-Aircraft
-            gh api --method PUT repos/xSxLabs/Modified-Immersive-Aircraft/contents/performance-build-${GITHUB_RUN_ID}.txt -f message='Private performance build report' -f content="$(base64 -w0 private-build.log)"
+            gh release download candidate-106 --repo xSxLabs/Modified-Immersive-Aircraft --pattern 'modified-immersive-aircraft-26.1.2-neoforge-106-v2.jar' --output candidate.jar
+            gh api repos/xSxLabs/Modified-Immersive-Aircraft/contents/PerformancePatch.java --jq .content | base64 -d > PerformancePatch.java
+            javac --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED PerformancePatch.java
+            java --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED PerformancePatch candidate.jar modified-immersive-aircraft-26.1.2-neoforge-106-v3.jar
+            python -m zipfile -t modified-immersive-aircraft-26.1.2-neoforge-106-v3.jar
+            gh release upload candidate-106 modified-immersive-aircraft-26.1.2-neoforge-106-v3.jar --repo xSxLabs/Modified-Immersive-Aircraft
+            gh api --method PUT repos/xSxLabs/Modified-Immersive-Aircraft/contents/performance-v3-${GITHUB_RUN_ID}.txt -f message='Private renderer build report' -f content="$(base64 -w0 private-build.log)"
           } > private-build.log 2>&1
-          echo "Private performance candidate built"
+          echo "Private renderer candidate built"
