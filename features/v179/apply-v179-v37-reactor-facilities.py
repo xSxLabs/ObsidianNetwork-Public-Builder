@@ -101,7 +101,8 @@ public final class ReactorWorker extends ZombieVillager{
   if(!Monster.checkAnyLightMonsterSpawnRules(type,access,reason,pos,random))return false;
   if(reason!=EntitySpawnReason.NATURAL)return false;
   if(!(access instanceof ServerLevel w)||!w.hasChunkAt(pos))return false;
-  return w.structureManager().getStructureWithPieceAt(pos,h->h.is(FACILITY)).isValid();
+  if(!w.structureManager().getStructureWithPieceAt(pos,h->h.is(FACILITY)).isValid())return false;
+  return w.getEntitiesOfClass(ReactorWorker.class,new net.minecraft.world.phys.AABB(pos).inflate(16,8,16),e->e.isAlive()).size()<8;
  }
  @SubscribeEvent public static void spawnPlacements(RegisterSpawnPlacementsEvent e){
 '''+ "\n".join("  e.register(ObsidianNetwork.REACTOR_WORKER_"+k.upper()+".get(),SpawnPlacementTypes.ON_GROUND,Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,ReactorWorker::workerSpawn,RegisterSpawnPlacementsEvent.Operation.REPLACE);" for k in workers)+r'''
@@ -128,7 +129,7 @@ public final class V37ReactorWorkerRenderer extends ZombieVillagerRenderer{
  public V37ReactorWorkerRenderer(EntityRendererProvider.Context c,String skin){
   super(c);texture=Identifier.parse("obsidiannetwork:textures/entity/reactor_worker/"+skin+".png");
   // The uniform is part of the worker texture, not a random profession layer.
-  layers.clear();
+  // Keep vanilla renderer layers; the base uniform is supplied by this renderer.
  }
  @Override public Identifier getTextureLocation(ZombieVillagerRenderState state){return texture;}
  @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers e){
@@ -176,9 +177,10 @@ def pool(entries,condition=None):
 kill=[{"condition":"minecraft:killed_by_player"}]
 def chance(item,percent,lo=1,hi=1):
  return pool([entry(item,1,lo,hi)],kill+[{"condition":"minecraft:random_chance","chance":percent}])
-# Ultra-rare group has exactly 11 / 10000 total odds; no Looting modifier.
-rare=[entry(O+"wireless_range_upgrade_"+str(t),wt) for t,wt in [(1,2),(2,1),(3,1),(4,1)]]
-rare += [entry(M+"netherite_ingot",3),entry(M+"nether_star",2),entry(O+"storage_cell_4m",1),{"type":"minecraft:empty","weight":9989}]
+# Ultra-rare group has exactly 112 / 100000 total odds; no Looting modifier.
+rare=[entry(O+"wireless_range_upgrade_"+str(t),wt) for t,wt in [(1,20),(2,10),(3,10),(4,10)]]
+rare += [entry(M+"netherite_ingot",30),entry(M+"nether_star",20),entry(O+"storage_cell_4m",10),entry(O+"multitool",1),entry(O+"hammer",1),{"type":"minecraft:empty","weight":99888}]
+assert sum(e["weight"] for e in rare)==100000
 loot={"type":"minecraft:entity","pools":[pool([entry(M+"rotten_flesh",1,0,2)]),chance(O+"raw_uranium",.65,1,3),chance(O+"uranium_rod",.15),chance(O+"dual_uranium_rod",.05),chance(O+"quad_uranium_rod",.01),pool(rare,kill)]}
 for k in workers:put(D/"loot_table/entities"/("zombified_reactor_worker_"+k+".json"),loot)
 # Copy exact tested templates, with deterministic repairs and storage-room additions.
