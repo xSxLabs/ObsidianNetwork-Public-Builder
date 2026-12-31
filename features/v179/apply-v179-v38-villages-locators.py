@@ -50,6 +50,8 @@ for i,row in enumerate(pool["elements"]):
  ident="abandoned_reactor_facility" if i==0 else "reactor_facility/"+name
  sid=O+ident
  part=copy.deepcopy(base); part["start_pool"]=O+"reactor_facility/locate/"+name
+ # Permit a root piece to enter native jigsaw assembly; no child pools exist.
+ part["size"]=1; part["start_height"]={"absolute":0}
  put(D/"worldgen/template_pool/reactor_facility/locate"/(name+".json"),{"name":part["start_pool"],"fallback":M+"empty","elements":[dict(row,weight=1)]})
  put(D/"worldgen/structure"/(ident+".json"),part)
  entries.append({"structure":sid,"weight":row["weight"]});all_ids.append(sid)
@@ -58,7 +60,10 @@ for i,row in enumerate(pool["elements"]):
  if i==0:put(D/"tags/worldgen/structure/reactor_facility"/(name+".json"),{"replace":False,"values":[sid]})
 assert len(entries)==114 and sum(x["weight"] for x in entries)==228
 assert all(len(x)==38 for x in groups.values())
-ss["structures"]=entries;put(sspath,ss)
+ss["structures"]=entries
+# More frequent natural placements; one weighted attempt per cell as before.
+ss["placement"]["spacing"]=24;ss["placement"]["separation"]=8
+put(sspath,ss)
 for k,values in dict(groups,reactor_facilities=all_ids).items():
  put(D/"tags/worldgen/structure"/(k+".json"),{"replace":False,"values":values})
 p=J/"reactor/ReactorWorker.java"
@@ -239,5 +244,70 @@ b(6,1,0,"jigsaw",orientation="north_up")
 be[(6,1,0)]={"id":(8,M+"jigsaw"),"name":(8,M+"house"),"target":(8,M+"empty"),"pool":(8,M+"empty"),"final_state":(8,M+"air"),"joint":(8,"rollable"),"selection_priority":(3,0),"placement_priority":(3,0)}
 scope["encode"](D/"structure/network_village_workshop.nbt",[W,H,L],blocks,be,entities)
 put(D/"worldgen/template_pool/network_village_workshop.json",{"name":O+"network_village_workshop","fallback":M+"empty","elements":[{"weight":1,"element":{"element_type":M+"single_pool_element","location":O+"network_village_workshop","processors":M+"empty","projection":"rigid"}}]})
+# Vanilla villages are multi-piece structures. Expose the actual workshop
+# piece through a literal under the existing vanilla locate structure command.
+java("village/V38WorkshopLocate.java",r'''package dev.obsidiannetwork.village;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import java.util.HashSet;
+@EventBusSubscriber(modid="obsidiannetwork")
+public final class V38WorkshopLocate {
+ public static final String ID="obsidiannetwork:network_village_workshop";
+ @SubscribeEvent public static void register(RegisterCommandsEvent e){
+  e.getDispatcher().register(Commands.literal("locate").then(Commands.literal("structure").then(
+   Commands.literal(ID).executes(ctx->{
+    var source=ctx.getSource();
+    var origin=BlockPos.containing(source.getPosition());
+    var result=find(source.getLevel(),origin);
+    if(result==null){source.sendFailure(Component.literal("No Network Village Workshop found in search area."));return 0;}
+    int distance=(int)Math.hypot(result.getX()-origin.getX(),result.getZ()-origin.getZ());
+    source.sendSuccess(()->Component.literal("The nearest located Network Village Workshop is at ["+result.getX()+", "+result.getY()+", "+result.getZ()+"] ("+distance+" blocks away)"),false);
+    return distance;
+   }))));
+ }
+ public static BlockPos find(ServerLevel level,BlockPos origin){
+  var registry=level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+  var villages=registry.get(TagKey.create(Registries.STRUCTURE,Identifier.parse("minecraft:village")));
+  if(villages.isEmpty())return null;
+  var generator=level.getChunkSource().getGenerator();
+  var visited=new HashSet<Long>();
+  BlockPos best=null;long bestDistance=Long.MAX_VALUE;
+  // Bounded, on-demand search of village starts; no full terrain generation.
+  // Search the centre first, then rings of independent village query origins.
+  for(int ring=0;ring<=4;ring++){
+   for(int dx=-ring;dx<=ring;dx++)for(int dz=-ring;dz<=ring;dz++){
+    if(Math.max(Math.abs(dx),Math.abs(dz))!=ring)continue;
+    var result=generator.findNearestMapStructure(level,villages.get(),origin.offset(dx*640,0,dz*640),8,false);
+    if(result==null)continue;
+    var pos=result.getFirst();int cx=pos.getX()>>4,cz=pos.getZ()>>4;
+    long packed=((long)cx<<32)^(cz&0xffffffffL);
+    if(!visited.add(packed))continue;
+    var chunk=level.getChunk(cx,cz,ChunkStatus.STRUCTURE_STARTS);
+    var start=chunk.getStartForStructure(result.getSecond().value());
+    if(start==null||!start.isValid())continue;
+    for(var piece:start.getPieces()){
+     if(!(piece instanceof PoolElementStructurePiece pool)||!pool.getElement().toString().contains(ID))continue;
+     var candidate=piece.getBoundingBox().getCenter();
+     long x=(long)candidate.getX()-origin.getX(),z=(long)candidate.getZ()-origin.getZ(),d=x*x+z*z;
+     if(d<bestDistance){best=candidate;bestDistance=d;}
+    }
+   }
+   if(best!=null&&ring>=1)return best;
+  }
+  return best;
+ }
+}
+''')
+
 assert len(entities)==3 and len(trade_rows)==3 and all(len(x)==5 for x in trade_rows)
 print("V38_SCANNER_4X_NO_COOLDOWN_114_LOCATABLE_SITES_3_VILLAGER_PROFESSIONS_SOURCE_PASS")

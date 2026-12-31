@@ -58,6 +58,7 @@ public final class ItemConduitRestartProbe {
             }
             if (ticks < 40) return;
             if (stage == 0) {
+                if (PHASE.equals("before")) verifyNaturalFacilities(level);
                 for (int lane = 0; lane < 4; lane++) {
                     if (PHASE.equals("before")) create(level, lane);
                     else {
@@ -162,6 +163,44 @@ public final class ItemConduitRestartProbe {
             catch (Throwable diagnosticFailure) { report.put("diagnostic_error", diagnosticFailure.toString()); }
             finish(server, false, failure.toString());
         }
+    }
+
+    /** Actual normal worldgen, never /place or a mocked template. */
+    private static void verifyNaturalFacilities(ServerLevel level) {
+        if(!"1.7.9".equals(System.getenv("GITHUB_REF_NAME"))&&!"1.7.9-v23".equals(System.getenv("GITHUB_REF_NAME")))return;
+        var registry=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+        var key=net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
+            net.minecraft.resources.Identifier.parse("obsidiannetwork:reactor_facilities"));
+        var tag=registry.get(key).orElseThrow();
+        check(tag.size()==114,"Missing natural facility registry entries");
+        for(String group:new String[]{"single","double","triple"}){
+            var g=registry.get(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.STRUCTURE,net.minecraft.resources.Identifier.parse("obsidiannetwork:"+group))).orElseThrow();
+            check(g.size()==38,"Missing locatable "+group+" entries");
+        }
+        var origin=new BlockPos(4096,64,4096);
+        var found=level.getChunkSource().getGenerator().findNearestMapStructure(level,tag,origin,12,false);
+        check(found!=null,"Natural facility locate returned no result in a fresh normal world");
+        var pos=found.getFirst();
+        var chunk=level.getChunk(pos.getX()>>4,pos.getZ()>>4);
+        var start=chunk.getStartForStructure(found.getSecond().value());
+        check(start!=null&&start.isValid()&&!start.getPieces().isEmpty(),"Locate did not lead to a valid generated facility");
+        var bb=start.getPieces().get(0).getBoundingBox();
+        int modBlocks=0,buildingBlocks=0;
+        for(int x=bb.minX();x<=bb.maxX()&&modBlocks==0&&buildingBlocks<16;x+=2){
+            for(int z=bb.minZ();z<=bb.maxZ()&&modBlocks==0&&buildingBlocks<16;z+=2){
+                for(int y=bb.minY();y<=Math.min(bb.maxY(),bb.minY()+8);y++){
+                    var block=level.getBlockState(new BlockPos(x,y,z)).getBlock();
+                    String id=BuiltInRegistries.BLOCK.getKey(block).toString();
+                    if(id.startsWith("obsidiannetwork:"))modBlocks++;
+                    if(id.equals("minecraft:stone_bricks")||id.equals("minecraft:gray_concrete")||id.equals("minecraft:iron_bars")||id.equals("minecraft:bricks"))buildingBlocks++;
+                }
+            }
+        }
+        check(modBlocks>0||buildingBlocks>=16,"Facility start exists but its building blocks were not placed");
+        report.put("natural_facility_located",true);
+        report.put("natural_facility_generated",true);
+        report.put("natural_facility_position",pos.toString());
+        System.out.println("V38_REAL_NATURAL_FACILITY_WORLDGEN_PASS pos="+pos+" modBlocks="+modBlocks+" buildingBlocks="+buildingBlocks);
     }
 
     private static void create(ServerLevel level, int lane) {
