@@ -58,7 +58,7 @@ public final class ItemConduitRestartProbe {
             }
             if (ticks < 40) return;
             if (stage == 0) {
-                if (PHASE.equals("before")) {verifyVillagerEggs(level);verifyNaturalFacilities(level);}
+                if (PHASE.equals("before")) {verifyVillagerEggs(level);verifyNaturalFacilities(level);verifyPlainsVillage(level);}
                 for (int lane = 0; lane < 4; lane++) {
                     if (PHASE.equals("before")) create(level, lane);
                     else {
@@ -184,6 +184,49 @@ public final class ItemConduitRestartProbe {
         }
         report.put("villager_spawn_egg_professions_verified",true);
         System.out.println("V42_NATIVE_VILLAGER_SPAWN_EGG_PROFESSIONS_PASS");
+    }
+
+    /** Real vanilla plains village generation after the additive pool injection. */
+    private static void verifyPlainsVillage(ServerLevel level) {
+        if(!"1.7.9".equals(System.getenv("GITHUB_REF_NAME"))&&!"1.7.9-v23".equals(System.getenv("GITHUB_REF_NAME")))return;
+        var pools=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.TEMPLATE_POOL);
+        var pool=pools.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.TEMPLATE_POOL,
+            net.minecraft.resources.Identifier.parse("minecraft:village/plains/houses"))).orElseThrow().value();
+        var accessor=(dev.obsidiannetwork.mixin.V38VillagePoolAccessor)(Object)pool;
+        check(pool.size()>10,"Vanilla plains house pool has lost its candidates");
+        check(accessor.xsx$raw().stream().filter(e->e.getFirst().toString().contains("obsidiannetwork:network_village_workshop")).count()==1,
+            "Expected exactly one additional workshop candidate");
+        check(accessor.xsx$raw().stream().filter(e->e.getFirst().toString().contains("minecraft:village/plains/houses/")).count()>10,
+            "Vanilla residential and workplace templates lost");
+        int height=pool.getMaxSize(level.getStructureManager());
+        check(height>0,"Invalid plains houses cached maximum height: "+height);
+        var registry=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+        var key=net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
+            net.minecraft.resources.Identifier.parse("minecraft:village_plains"));
+        var holder=registry.get(key).orElseThrow();
+        int houses=0,checked=0;
+        var seen=new java.util.HashSet<BlockPos>();
+        for(var origin:new BlockPos[]{new BlockPos(0,64,0),new BlockPos(2048,64,2048),new BlockPos(-2048,64,2048)}){
+            var found=level.getChunkSource().getGenerator().findNearestMapStructure(level,net.minecraft.core.HolderSet.direct(holder),origin,24,false);
+            if(found==null||!seen.add(found.getFirst()))continue;
+            var pos=found.getFirst();var chunk=level.getChunk(pos.getX()>>4,pos.getZ()>>4);
+            var start=chunk.getStartForStructure(holder.value());
+            check(start!=null&&start.isValid(),"Located plains village has no valid structure start");
+            checked++;
+            for(var piece:start.getPieces()){
+                if(piece instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece p){
+                    String template=p.getElement().toString();
+                    if(template.contains("minecraft:village/plains/houses/plains_small_house")||
+                       template.contains("minecraft:village/plains/houses/plains_medium_house")||
+                       template.contains("minecraft:village/plains/houses/plains_big_house"))houses++;
+                }
+            }
+            if(houses>0)break;
+        }
+        check(checked>0&&houses>0,"No vanilla residential houses in tested newly generated plains villages");
+        report.put("plains_village_residential_houses",houses);
+        report.put("plains_village_house_pool_max_height",height);
+        System.out.println("V40_REAL_PLAINS_VILLAGE_HOUSES_PASS houses="+houses+" villages="+checked+" poolHeight="+height);
     }
 
     /** Actual normal worldgen, never /place or a mocked template. */

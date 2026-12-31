@@ -209,9 +209,13 @@ public final class V38VillagePools{
    var pool=(V38VillagePoolAccessor)(Object)holder.get().value();
    if(pool.xsx$raw().stream().anyMatch(p->p.getFirst()==entry||p.getFirst().toString().contains("obsidiannetwork:network_village_workshop")))continue;
    var raw=new ArrayList<>(pool.xsx$raw());
-   raw.add(Pair.of(entry,3));pool.xsx$raw(raw);
-   for(int i=0;i<3;i++)pool.xsx$templates().add(entry);
-   pool.xsx$maxSize(-1);
+   // Preserve all vanilla weights and candidate entries. The workshop is a
+   // rare additional candidate, not a replacement for residential houses.
+   raw.add(Pair.of(entry,1));pool.xsx$raw(raw);
+   pool.xsx$templates().add(entry);
+   // Vanilla 26.1.2 StructureTemplatePool.SIZE_UNSET is Integer.MIN_VALUE.
+   // -1 is treated as an already-computed (invalid) height by getMaxSize.
+   pool.xsx$maxSize(Integer.MIN_VALUE);
   }
  }
 }
