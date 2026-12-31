@@ -9,7 +9,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  for group in ("single","double","triple"):
   assert len(read("worldgen/template_pool/reactor_facility/"+group+".json")["elements"])==38
  assert root+"tags/worldgen/structure/reactor_facilities.json" not in names
- assert "dev/obsidiannetwork/village/V38WorkshopLocate.class" in names
+ assert "dev/obsidiannetwork/village/V38WorkshopLocate.class" not in names
  for p in ("network_technician","network_engineer","network_nuclear_engineer"):
   for i in range(1,6):
    assert read("trade_set/"+p+"/level_"+str(i)+".json")["amount"]==2
