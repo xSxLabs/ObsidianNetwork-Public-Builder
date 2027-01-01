@@ -66,13 +66,13 @@ edit("core/TerminalQuery.java",query)
 # The screen already owns exact stack payloads. Cache indexed lines by
 # exact ItemKey and field; a missing payload must never poison the cache.
 def screen(s):
- m=re.search(r'private\s+boolean\s+xsxMetadataMatches\(\s*ItemKey\s+\w+\s*,\s*String\s+\w+\s*\)\s*\{',s);assert m
+ m=re.search(r'(?:private\s+)?boolean\s+xsxMetadataMatches\s*\([^)]*\)\s*\{',s);assert m,"missing screen metadata matcher"
  b=endbrace(s,m.end()-1)
- return s[:m.start()]+r'''private record V47SearchKey(ItemKey key,char field){}
+ return s[:m.start()]+r'''private record V47SearchKey(dev.obsidiannetwork.core.ItemKey key,char field){}
    private final java.util.Map<V47SearchKey,java.util.List<String>> v47SearchCache=new java.util.LinkedHashMap<>(256,.75F,true){
       @Override protected boolean removeEldestEntry(java.util.Map.Entry<V47SearchKey,java.util.List<String>> entry){return size()>8192;}
    };
-   private boolean xsxMetadataMatches(ItemKey key,String query){
+   private boolean xsxMetadataMatches(dev.obsidiannetwork.core.ItemKey key,String query){
       if(query==null||query.isEmpty())return true;
       if(minecraft==null||minecraft.level==null)return false;
       char prefix=query.charAt(0);
@@ -89,7 +89,7 @@ def screen(s):
             stack=new dev.obsidiannetwork.platform.MinecraftItemStackCodec(minecraft.level.registryAccess())
                .recreate(new dev.obsidiannetwork.core.ExactStackDescriptor(key.itemId(),payload),1);
          }else{
-            if(!key.equals(ItemKey.simple(key.itemId())))return false;
+            if(!key.equals(dev.obsidiannetwork.core.ItemKey.simple(key.itemId())))return false;
             var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.parse(key.itemId())).orElse(null);
             if(item==null)return false;
             stack=new net.minecraft.world.item.ItemStack(item);
@@ -136,6 +136,10 @@ def jei(s):
 '''+s[i:]
 edit("client/V177JeiSearchFocusBridge.java",jei)
 
+# Dragon Egg's two legal single-stack outputs participate in the existing
+# recipe-choice selector. Do not serialize illegal >64 item stacks.
+for item,count in (("netherite_ingot",32),("diamond",64)):
+ put(D/("dragon_egg_to_"+item+".json"),{"type":"minecraft:crafting_shapeless","category":"misc","ingredients":["minecraft:dragon_egg"],"result":{"id":"minecraft:"+item,"count":count}})
 # Same native cooking schema as the existing raw uranium recipe.
 for ore in ("uranium_ore","deepslate_uranium_ore"):
  for kind,t in (("smelting",200),("blasting",100)):
@@ -230,6 +234,13 @@ def cell(s):
 '''+s[i:]
  return s
 edit("mobchamber/MobCellItem.java",cell)
+def captureEvents(s):
+ old="if(e.getTarget() instanceof LivingEntity target&&e.getItemStack().getItem() instanceof MobCellItem){"
+ assert s.count(old)==2,s.count(old)
+ return s.replace(old,'''var hit=e.getTarget();
+  if(hit instanceof net.neoforged.neoforge.entity.PartEntity<?> part)hit=part.getParent();
+  if(hit instanceof LivingEntity target&&e.getItemStack().getItem() instanceof MobCellItem){''')
+edit("mobchamber/MobCellCaptureEvents.java",captureEvents)
 def loot(s):
  a="boolean looting,boolean beheading,boolean spawnEgg,int chance,int successRoll,int eggRoll){"
  s=once(s,a,a+r'''
@@ -243,18 +254,22 @@ def loot(s):
   return roll(w,pos,type,looting,beheading,DyeColor.WHITE);
  }
  public static Batch roll(ServerLevel w,BlockPos pos,EntityType<?> type,boolean looting,boolean beheading,DyeColor sheepColor){''')
- s=once(s,"var key=mob.getLootTable().orElseThrow();",r'''if(mob instanceof net.minecraft.world.entity.animal.sheep.Sheep sheep){
+ s=once(s,"var key=mob.getLootTable();",r'''if(mob instanceof net.minecraft.world.entity.animal.sheep.Sheep sheep){
    sheep.setColor(sheepColor);sheep.setSheared(false);
   }
-  var key=mob.getLootTable().orElseThrow();''')
+  var key=mob.getLootTable();''')
  s=once(s,"if(beheading&&w.getRandom().nextInt(100)<HEAD_CHANCE){",r'''// Existing native loot and chance remain; add renewable outputs once.
    if(type==EntityType.CHICKEN&&out.size()<MAX_BATCH&&out.stream().noneMatch(stack->stack.is(Items.EGG)))
     out.add(new ItemStack(Items.EGG));
-   if(type==EntityType.SHEEP&&out.size()<MAX_BATCH&&out.stream().noneMatch(stack->stack.is(net.minecraft.tags.ItemTags.WOOL))){
+   if(type==EntityType.SHEEP){
     var wool=BuiltInRegistries.ITEM.getOptional(Identifier.parse("minecraft:"+sheepColor.getSerializedName()+"_wool")).orElse(Items.WHITE_WOOL);
-    out.add(new ItemStack(wool));
+    xsxEnsureDrop(out,wool);
    }
    if(beheading&&w.getRandom().nextInt(100)<HEAD_CHANCE){''')
+ s=once(s,"xsxEnsureDrop(out,Items.DRAGON_EGG);",'''out.removeIf(stack->stack.is(Items.DRAGON_EGG));
+    if(w.getRandom().nextInt(1000)==0)xsxEnsureDrop(out,Items.DRAGON_EGG);''')
+ s=once(s,"if(type==EntityType.WARDEN)xsxEnsureDrop(out,Items.ECHO_SHARD);",'''if(type==EntityType.WARDEN)xsxEnsureDrop(out,Items.ECHO_SHARD);
+   if(type==EntityType.WITHER)xsxEnsureDrop(out,Items.NETHER_STAR);''')
  return s
 edit("mobchamber/MobChamberLoot.java",loot)
 edit("mobchamber/MobChamberBE.java",lambda s:once(s,"w.getRandom().nextInt(100),w.getRandom().nextInt(100));be.setChanged();","w.getRandom().nextInt(100),w.getRandom().nextInt(100),MobCellItem.sheepColor(be.stacks[CELL]));be.setChanged();"))
@@ -262,6 +277,7 @@ edit("mobchamber/MobChamberBE.java",lambda s:once(s,"w.getRandom().nextInt(100),
 # Existing real chamber test also validates native cooking and renewable loot.
 def test(s):
  a='System.out.println("V179_MOB_CHAMBER_REAL_CAPTURE_LOOT_UPGRADES_ATOMIC_PORTS_AND_DROP_PASS");'
+ s=once(s,"\n        ||dragon24.items().stream().noneMatch(stack->stack.is(Items.DRAGON_EGG)))",")")
  return once(s,a,r'''{
       var chicken47=dev.obsidiannetwork.mobchamber.MobChamberLoot.attempt(w,p18,net.minecraft.world.entity.EntityType.CHICKEN,false,false,false,30,0,99);
       var sheep47=dev.obsidiannetwork.mobchamber.MobChamberLoot.attempt(w,p18,net.minecraft.world.entity.EntityType.SHEEP,false,false,false,30,0,99,net.minecraft.world.item.DyeColor.RED);
