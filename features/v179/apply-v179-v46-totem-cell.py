@@ -90,36 +90,36 @@ def fixture(s):
  a='System.out.println("V44_ARMOR_TRIM_64K_MIXED_DRIVE_PASS");'
  return once(s,a,a+r'''
                        {
-                        var trim44=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING);
-                        var desc44=new dev.obsidiannetwork.platform.MinecraftItemStackCodec(level.registryAccess()).describe(trim44);
-                        var key44=desc44.key();var payload44=desc44.canonicalPayload();
-                        var test44=new dev.obsidiannetwork.core.EquipmentCellStore().xsxSelectTotem(true);
-                        var iron44=dev.obsidiannetwork.core.ItemKey.simple("minecraft:iron_ingot");
-                        var upgrade44=dev.obsidiannetwork.core.ItemKey.simple("minecraft:netherite_upgrade_smithing_template");
-                        if(test44.previewInsertExact(iron44,new byte[0],1L)!=0L||test44.previewInsertExact(upgrade44,new byte[0],1L)!=0L||
-                           test44.previewInsertExact(key44,payload44,64001L)!=64000L||test44.insertExact(key44,payload44,64001L)!=64000L||test44.free()!=0L)
+                        var trim46=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING);
+                        var desc46=new dev.obsidiannetwork.platform.MinecraftItemStackCodec(level.registryAccess()).describe(trim46);
+                        var key46=desc46.key();var payload46=desc46.canonicalPayload();
+                        var test46=new dev.obsidiannetwork.core.EquipmentCellStore().xsxSelectTotem(true);
+                        var iron46=dev.obsidiannetwork.core.ItemKey.simple("minecraft:iron_ingot");
+                        var upgrade46=dev.obsidiannetwork.core.ItemKey.simple("minecraft:netherite_upgrade_smithing_template");
+                        if(test46.previewInsertExact(iron46,new byte[0],1L)!=0L||test46.previewInsertExact(upgrade46,new byte[0],1L)!=0L||
+                           test46.previewInsertExact(key46,payload46,64001L)!=64000L||test46.insertExact(key46,payload46,64001L)!=64000L||test46.free()!=0L)
                          throw new IllegalStateException("Totem Cell filter/capacity");
-                        var round44=dev.obsidiannetwork.core.EquipmentCellStore.decode(test44.encode()).xsxSelectTotem(true);
-                        if(round44.amount(key44)!=64000L||!java.util.Arrays.equals(round44.descriptor(key44),payload44))
+                        var round46=dev.obsidiannetwork.core.EquipmentCellStore.decode(test46.encode()).xsxSelectTotem(true);
+                        if(round46.amount(key46)!=64000L||!java.util.Arrays.equals(round46.descriptor(key46),payload46))
                          throw new IllegalStateException("Totem Cell persistence");
                         // Real drive slot and ordinary cells remain connected.
-                        var saved44=mixed22.removeCellAt(1);
-                        var trimItem44=ObsidianNetwork.TOTEM_CELL.get();
-                        if(!mixed22.insertCellAt(1,new net.minecraft.world.item.ItemStack(trimItem44)))
+                        var saved46=mixed22.removeCellAt(1);
+                        var trimItem46=ObsidianNetwork.TOTEM_CELL.get();
+                        if(!mixed22.insertCellAt(1,new net.minecraft.world.item.ItemStack(trimItem46)))
                          throw new IllegalStateException("Totem Cell attach");
-                        rt.descriptors().registerKnown(key44,payload44);
-                        if(storage22.previewInsertExact(key44,payload44,2L)!=2L||
-                           storage22.insertExact(key44,payload44,1L)!=1L||
-                           storage22.insertExactFollowingPreview(key44,payload44,1L)!=1L||
-                           trimItem44.readStore(mixed22.cellStack(1)).amount(key44)!=2L||
-                           storage22.cells().stream().anyMatch(c->c.amount(key44)>0L))
+                        rt.descriptors().registerKnown(key46,payload46);
+                        if(storage22.previewInsertExact(key46,payload46,2L)!=2L||
+                           storage22.insertExact(key46,payload46,1L)!=1L||
+                           storage22.insertExactFollowingPreview(key46,payload46,1L)!=1L||
+                           trimItem46.readStore(mixed22.cellStack(1)).amount(key46)!=2L||
+                           storage22.cells().stream().anyMatch(c->c.amount(key46)>0L))
                          throw new IllegalStateException("Totem Cell mixed Drive priority");
-                        var shell44=mixed22.removeCellAt(1);
-                        if(trimItem44.readStore(shell44).amount(key44)!=2L||
-                           !mixed22.insertCellAt(1,shell44)||storage22.extract(key44,2L)!=2L)
+                        var shell46=mixed22.removeCellAt(1);
+                        if(trimItem46.readStore(shell46).amount(key46)!=2L||
+                           !mixed22.insertCellAt(1,shell46)||storage22.extract(key46,2L)!=2L)
                          throw new IllegalStateException("Totem Cell detach / extract");
                         mixed22.removeCellAt(1);
-                        if(!mixed22.insertCellAt(1,saved44))throw new IllegalStateException("Totem Cell fixture restore");
+                        if(!mixed22.insertCellAt(1,saved46))throw new IllegalStateException("Totem Cell fixture restore");
                         System.out.println("V46_TOTEM_64K_MIXED_DRIVE_PASS");
                        }
 ''')
