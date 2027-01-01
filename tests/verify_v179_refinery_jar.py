@@ -30,10 +30,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert variant["model"]=="obsidiannetwork:block/"+name+("_on" if name=="electric_furnace" and lit==",lit=true" else "")
   assert len(variants)==(4 if name=="lava_generator" else 8)
   item=json.loads(z.read(a+"models/item/"+name+".json"))
-  assert item["display"]["gui"]["rotation"]==[12,180,0]
+  assert item["display"]["gui"]["rotation"]==([30,225,0] if a+"items/armor_trim_cell.json" in z.namelist() else [12,180,0])
   assert item["parent"]=="obsidiannetwork:block/"+name
  for name in ("solid_fuel_generator","storage_drive","network_controller","crafting_terminal","autocrafter","template_creator","template_manager"):
-  assert json.loads(z.read(a+"models/item/"+name+".json"))["display"]["gui"]["rotation"]==[12,180,0]
+  assert json.loads(z.read(a+"models/item/"+name+".json"))["display"]["gui"]["rotation"]==([30,225,0] if a+"items/armor_trim_cell.json" in z.namelist() else [12,180,0])
   assert json.loads(z.read(a+"items/"+name+".json"))["model"]["model"]=="obsidiannetwork:item/"+name
  off=z.read(a+"textures/block/electric_furnace_front.png")
  on=z.read(a+"textures/block/electric_furnace_front_on.png")
@@ -45,7 +45,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
    assert im.size==(32,32) and im.getchannel("A").getextrema()==(0,255)
    sprites.append(im.tobytes())
  assert len(set(sprites))==3
- for name,parent in (("solid_fuel_generator","solid_fuel_generator"),("storage_drive","storage_drive_0"),("network_controller","network_controller"),("crafting_terminal","crafting_terminal"),("autocrafter","autocrafter"),("template_creator","template_creator"),("template_manager","template_manager")):
+ for name,parent in (("solid_fuel_generator","solid_fuel_generator"),("storage_drive","storage_drive_0"),("network_controller","network_controller_dark" if a+"items/armor_trim_cell.json" in z.namelist() else "network_controller"),("crafting_terminal","crafting_terminal"),("autocrafter","autocrafter"),("template_creator","template_creator"),("template_manager","template_manager")):
   assert json.loads(z.read(a+"models/item/"+name+".json"))["parent"]=="obsidiannetwork:block/"+parent
   z.read(a+"models/block/"+parent+".json")
  for name in ("uranium_rod","dual_uranium_rod","quad_uranium_rod"):
@@ -69,7 +69,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert en["block.obsidiannetwork."+name]==de["block.obsidiannetwork."+name]==label
   variants=json.loads(z.read(a+"blockstates/"+name+".json"))["variants"]
   assert len(variants)==4
-  assert json.loads(z.read(a+"models/item/"+name+".json"))["display"]["gui"]["rotation"]==[12,180,0]
+  assert json.loads(z.read(a+"models/item/"+name+".json"))["display"]["gui"]["rotation"]==([30,225,0] if a+"items/armor_trim_cell.json" in z.namelist() else [12,180,0])
   for face in ("front","top"):
    with Image.open(io.BytesIO(z.read(a+"textures/block/"+name+"_"+face+".png"))) as im:
     assert im.size==(32,32) and im.convert("RGBA").getchannel("A").getextrema()==(255,255)
