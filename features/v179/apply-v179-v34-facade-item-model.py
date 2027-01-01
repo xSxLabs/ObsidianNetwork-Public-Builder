@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Render a facade's actual camo block through the vanilla item resolver.
-No baked-model replacement, per-frame allocation on cache hits, world queries,
-new geometry, component mutations or changes to placed facades."""
+"""GUI-only facade composite: keep original purple icon, overlay the actual camo block.
+No world renderer, item data, recipes, texture or placement changes."""
 import os,json
 from pathlib import Path
 J=Path(os.environ["V1_SOURCE_ROOT"])/"dev/obsidiannetwork"
@@ -48,14 +47,19 @@ assert not p.exists()
 p.write_text(r'''package dev.obsidiannetwork.mixin;
 import dev.obsidiannetwork.client.V34FacadeItemModels;
 import dev.obsidiannetwork.item.CableFacadeItem;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -65,23 +69,71 @@ public abstract class V44FacadeInventoryMixin {
  @Shadow public abstract void appendItemLayers(ItemStackRenderState output,ItemStack item,
    ItemDisplayContext context,Level level,ItemOwner owner,int seed);
 
- @Inject(method="appendItemLayers",at=@At("HEAD"),cancellable=true)
+ @Unique private static final Map<ItemTransform,ItemTransform> xsx$insetTransforms=new HashMap<>();
+ @Unique private static final float xsx$insetScale=0.48f;
+ @Unique private static ItemTransform xsx$inset(ItemTransform original){
+  ItemTransform cached=xsx$insetTransforms.get(original);
+  if(cached!=null)return cached;
+  // Scale the native GUI pose uniformly; keep rotation, tint, model geometry.
+  // Move in front of the original generated icon, which is rendered first.
+  ItemTransform inset=new ItemTransform(original.rotation(),
+   new Vector3f(original.translation()).mul(xsx$insetScale).add(0f,0f,0.32f),
+   new Vector3f(original.scale()).mul(xsx$insetScale),original.rightRotation());
+  if(xsx$insetTransforms.size()>=2048)xsx$insetTransforms.clear();
+  xsx$insetTransforms.put(original,inset);
+  return inset;
+ }
+
+ @Inject(method="appendItemLayers",at=@At("TAIL"))
  private void xsx$renderFacadeCamo(ItemStackRenderState output,ItemStack item,
    ItemDisplayContext context,Level level,ItemOwner owner,int seed,CallbackInfo ci){
   if(context!=ItemDisplayContext.GUI||!(item.getItem() instanceof CableFacadeItem))return;
   ItemStack sample=V34FacadeItemModels.sample(item);
   if(sample.isEmpty())return;
-  // The sample is a BlockItem, never a facade: re-entry terminates immediately.
-  // The genuine facade stack remains untouched for count, tooltip, JEI and storage.
+  // Original facade layers have already been appended by vanilla.
+  // Only transform the additional camo layers, never the frame.
+  var state=(V44FacadeStateAccessor)(Object)output;
+  int first=state.xsx$activeLayerCount();
   appendItemLayers(output,sample,context,level,owner,seed);
-  ci.cancel();
+  var layers=state.xsx$layers();
+  for(int i=first;i<state.xsx$activeLayerCount();i++){
+   ItemTransform pose=((V44FacadeLayerAccessor)(Object)layers[i]).xsx$itemTransform();
+   if(pose!=null)layers[i].setItemTransform(xsx$inset(pose));
+  }
+  // Distinguish composite icons in the GUI atlas even when the frame is shared.
+  output.appendModelIdentityElement(sample.getItem());
  }
 }
 ''',"utf8")
+p=J/"mixin/V44FacadeStateAccessor.java"
+assert not p.exists()
+p.write_text(r'''package dev.obsidiannetwork.mixin;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
+@Mixin(ItemStackRenderState.class)
+public interface V44FacadeStateAccessor{
+ @Accessor("activeLayerCount") int xsx$activeLayerCount();
+ @Accessor("layers") ItemStackRenderState.LayerRenderState[] xsx$layers();
+}
+''',"utf8")
+p=J/"mixin/V44FacadeLayerAccessor.java"
+assert not p.exists()
+p.write_text(r'''package dev.obsidiannetwork.mixin;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
+@Mixin(ItemStackRenderState.LayerRenderState.class)
+public interface V44FacadeLayerAccessor{
+ @Accessor("itemTransform") ItemTransform xsx$itemTransform();
+}
+''',"utf8")
 p=R/"obsidiannetwork.mixins.json";cfg=json.loads(p.read_text("utf8"))
-assert "V44FacadeInventoryMixin" not in cfg["client"]
-cfg["client"].append("V44FacadeInventoryMixin")
+for name in ("V44FacadeInventoryMixin","V44FacadeStateAccessor","V44FacadeLayerAccessor"):
+ assert name not in cfg["client"] and name not in cfg["mixins"]
+ cfg["client"].append(name)
 p.write_text(json.dumps(cfg,indent=2)+"\n","utf8")
 s=(J/"item/CableFacadeItem.java").read_text("utf8")
 assert "FACADE_BLOCK" in s and "forBlock(" in s and "encodedState(" in s
-print("V44_FACADE_GUI_NATIVE_RESOLVER_CAMO_SAMPLE_CACHE_SOURCE_PASS")
+print("V44_FACADE_GUI_FRAME_AND_INSET_CAMO_SOURCE_PASS")

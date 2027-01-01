@@ -30,11 +30,18 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert recipe["key"]["T"]=="#minecraft:trim_templates"
  assert "assets/obsidiannetwork/items/armor_trim_cell.json" in z.namelist()
  cfg=json.loads(z.read("obsidiannetwork.mixins.json"))
- assert "V44FacadeInventoryMixin" in cfg["client"] and "V44FacadeInventoryMixin" not in cfg["mixins"]
+ for cls in ("V44FacadeInventoryMixin","V44FacadeStateAccessor","V44FacadeLayerAccessor"):
+  assert cls in cfg["client"] and cls not in cfg["mixins"]
  facade=z.read(j+"client/V34FacadeItemModels.class")
  for marker in (b"FACADE_BLOCK",b"BlockItem",b"SAMPLES",b"tryParse",b"getValue"):assert marker in facade,marker
  assert b"ModifyBakingResult" not in facade
  mix=z.read(j+"mixin/V44FacadeInventoryMixin.class")
- for marker in (b"appendItemLayers",b"GUI",b"CableFacadeItem",b"cancel",b"sample"):assert marker in mix,marker
- print("V44_FACADE_CAMO_NATIVE_GUI_RESOLVER_FINAL_JAR_PASS")
+ for marker in (b"appendItemLayers",b"GUI",b"CableFacadeItem",b"TAIL",b"sample",b"setItemTransform",b"xsx$activeLayerCount",b"appendModelIdentityElement"):assert marker in mix,marker
+ assert b"cancel" not in mix
+ assert b"activeLayerCount" in z.read(j+"mixin/V44FacadeStateAccessor.class")
+ assert b"itemTransform" in z.read(j+"mixin/V44FacadeLayerAccessor.class")
+ frame=json.loads(z.read(a+"items/cable_facade.json"))
+ assert frame["model"]["model"]=="obsidiannetwork:item/cable_facade"
+ assert json.loads(z.read(a+"models/item/cable_facade.json"))["textures"]["layer0"]=="obsidiannetwork:item/cable_facade"
+ print("V44_FACADE_ORIGINAL_FRAME_NATIVE_INSET_GUI_FINAL_JAR_PASS")
  print("V44_APPROVED_MODELS_BACKPACKS_ARMOR_TRIM_CELL_FINAL_JAR_PASS")
