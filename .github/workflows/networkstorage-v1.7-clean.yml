@@ -4921,6 +4921,7 @@ jobs:
               python3 features/v179/apply-v179-v46-totem-cell.py
               python3 features/v179/apply-v179-v46-scanner-mining.py
               python3 features/v179/apply-v179-v46-suit-pool.py
+              python3 features/v179/apply-v179-v46-terminal-mod-search.py
               # v27 retry 2081: tolerate blank line at instant Wand method boundary
               # v27: preserve compatible source orientations with offhand material
               # v27: Repulsor Flight Module, suit energy and schematic fixes
@@ -5187,6 +5188,8 @@ jobs:
               grep -Fq 'V179_V23_POTION_16K_MIXED_DRIVE_PASS' "$log"
               grep -Fq 'V179_V24_MUSIC_DISC_64K_MIXED_DRIVE_PASS' "$log"
               grep -Fq 'V46_TOTEM_64K_MIXED_DRIVE_PASS' "$log"
+              grep -Fq 'V46_TERMINAL_JEI_STYLE_MOD_SEARCH_PASS' "$log"
+              grep -Fq 'V46_SUIT_POOL_EXACT_DEBIT_PROPORTIONAL_PASS' "$log"
               grep -Fq 'ANIMATIONSTEST_V5_MODULAR_FLIGHT_RULES_PASS' "$log"
               grep -Fq 'ANIMATIONSTEST_V6_BOOTS_FIRST_BOTH_DIRECTIONS_PASS' "$log"
               grep -Fq 'V179_V23_CLASSIC_EXACT_OPEN_PREVIEW_PASS' "$log"
