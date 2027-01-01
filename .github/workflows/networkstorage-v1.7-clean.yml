@@ -5160,6 +5160,7 @@ jobs:
               grep -Fq 'V179_NINE_LANE_CRUSHING_PASS' "$log"
               grep -Fq 'V179_REAL_DEBRIS_DUST_TO_NETHERITE_SCRAP_PASS' "$log"
               grep -Fq 'V179_REAL_BAKED_BREAD_NUTRITION_AND_FURNACE_PASS' "$log"
+              grep -Fq 'V46_ELECTRIC_SMELTER_NATIVE_ORE_1_TO_1_PASS' "$log"
               grep -Fq 'V179_REAL_RECYCLING_FOOD_PASS' "$log"
               grep -Fq 'V179_STANDALONE_CRAFTER_CONSERVATION_PASS' "$log"
               grep -Fq 'V179_PENDING_NONEMPTY_TAG_SMELTING_PASS' "$log"

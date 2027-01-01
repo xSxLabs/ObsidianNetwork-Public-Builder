@@ -270,6 +270,15 @@ public final class V179RefineryGameTests {
      furnace.setItem(i+9,ItemStack.EMPTY);
     }
     if(furnace.energyStored()!=0)throw new IllegalStateException("food FE");
+    // V46: native vanilla smelting results, no doubling for raw or ore blocks.
+    net.minecraft.world.item.Item[] oreIn={Items.RAW_IRON,Items.IRON_ORE,Items.DEEPSLATE_IRON_ORE,Items.RAW_GOLD,Items.GOLD_ORE,Items.RAW_COPPER,Items.COPPER_ORE,Items.NETHER_QUARTZ_ORE,Items.ANCIENT_DEBRIS};
+    net.minecraft.world.item.Item[] oreOut={Items.IRON_INGOT,Items.IRON_INGOT,Items.IRON_INGOT,Items.GOLD_INGOT,Items.GOLD_INGOT,Items.COPPER_INGOT,Items.COPPER_INGOT,Items.QUARTZ,Items.NETHERITE_SCRAP};
+    for(int i=0;i<oreIn.length;i++){
+     var stack=new ItemStack(oreIn[i]);var result=V179OreRefineryBE.furnaceResult(w,stack);
+     if(!furnace.acceptsInput(stack)||!result.is(oreOut[i])||result.getCount()!=1)
+      throw new IllegalStateException("Electric Smelter native ore recipe "+oreIn[i]);
+    }
+    System.out.println("V46_ELECTRIC_SMELTER_NATIVE_ORE_1_TO_1_PASS");
     furnace.setItem(18,ItemStack.EMPTY);
     w.setBlock(p,ObsidianNetwork.V179_ORE_REFINERY.get().defaultBlockState(),3);
     var recycler=(V179OreRefineryBE)w.getBlockEntity(p);

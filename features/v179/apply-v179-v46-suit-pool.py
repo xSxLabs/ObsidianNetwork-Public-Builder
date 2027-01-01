@@ -64,15 +64,15 @@ def runtime(s):
  s=body(s,"public static boolean powered(", "\n  return full(p)&&!V177ArmorIntegrity.failed(p)&&xsxCanPaySuit(p,BASE_FE_PER_5_TICKS);\n ")
  # Existing loops already charge one per-part amount, so route each debit
  # to the conserved pool without changing number or amount of debits.
- s,n=re.subn(r'EnergyTool\.consume\(\s*p\.getItemBySlot\(\w+\)\s*,\s*([^;\n]+?)\)',r'V46SuitEnergy.consume(p,\1)',s)
- assert n>=4,n
- # Remaining damage gate must not reject an individual piece.
- s,n=re.subn(r'EnergyTool\.energy\(\s*p\.getItemBySlot\(\w+\)\s*\)\s*<\s*(\w+)',r'!V46SuitEnergy.canPay(p,\1*SLOTS.length)',s)
- assert n>=1,n
+ s,n=re.subn(r'EnergyTool\.consume\(\s*(\w+)\.getItemBySlot\(\w+\)\s*,\s*([^;\n]+?)\)',r'V46SuitEnergy.consume(\1,\2)',s)
+ assert n==4,n
+ # Remaining damage gate uses its own ServerPlayer variable.
+ s,n=re.subn(r'EnergyTool\.energy\(\s*(\w+)\.getItemBySlot\(\w+\)\s*\)\s*<\s*(\w+)',r'!V46SuitEnergy.canPay(\1,\2*SLOTS.length)',s)
+ assert n==1,n
  return s
 edit("powerarmor/PowerArmorRuntime.java",runtime)
 def shield(s):
- s,n=re.subn(r'EnergyTool\.energy\(p\.getItemBySlot\(\w+\)\)\s*<\s*perPart\s*\+\s*20L',r'!V46SuitEnergy.canPay(p,(perPart+20L)*PowerArmorRuntime.SLOTS.length)',s);assert n==1,n
+ s,n=re.subn(r'EnergyTool\.energy\(p\.getItemBySlot\(\w+\)\)\s*<\s*perPart\s*\+\s*(?:20L|40L|PowerArmorRuntime\.BASE_FE_PER_5_TICKS)',r'!V46SuitEnergy.canPay(p,(perPart+PowerArmorRuntime.BASE_FE_PER_5_TICKS)*PowerArmorRuntime.SLOTS.length)',s);assert n==1,n
  s,n=re.subn(r'EnergyTool\.consume\(p\.getItemBySlot\(\w+\),\s*perPart\)',r'V46SuitEnergy.consume(p,perPart)',s);assert n==1,n
  return s
 edit("powerarmor/PowerArmorEnergyShield.java",shield)
