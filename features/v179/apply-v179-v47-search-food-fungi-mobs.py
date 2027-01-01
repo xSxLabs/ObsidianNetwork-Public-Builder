@@ -215,7 +215,7 @@ edit("blockentity/NetworkPlanterModCrops.java",planter)
 
 # Persist just one validated color string on sheep cells, never arbitrary NBT.
 def cell(s):
- a="ItemStack result=filled(target.getType());"
+ a='ItemStack result=filled(target.entityTags().contains("xsxlabs_reactor_worker")?EntityType.ZOMBIE:chamberType(target.getType()));'
  s=once(s,a,a+r'''
   if(target instanceof net.minecraft.world.entity.animal.sheep.Sheep sheep){
    var tag=result.get(DataComponents.CUSTOM_DATA).copyTag();

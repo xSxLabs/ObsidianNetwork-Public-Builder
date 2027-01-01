@@ -4924,6 +4924,7 @@ jobs:
               python3 features/v179/apply-v179-v46-terminal-mod-search.py
               python3 -m py_compile features/v179/apply-v179-v47-search-food-fungi-mobs.py
               python3 features/v179/apply-v179-v47-search-food-fungi-mobs.py
+              python3 features/v179/apply-v179-v47-electrical-pump.py
               # v27 retry 2081: tolerate blank line at instant Wand method boundary
               # v27: preserve compatible source orientations with offhand material
               # v27: Repulsor Flight Module, suit energy and schematic fixes
