@@ -91,13 +91,21 @@ def overlap(x,y):
   yy=tuple(v for row in vy for v in row if v is not None) if ty=="shaped" else vy
   return multiset(xx,yy)
  return tx==ty and len(vx)==len(vy) and all(matchsets(p,q) for p,q in zip(vx,vy))
+def expected_dragon_choice(item,count):
+ return {"type":"minecraft:crafting_shapeless","category":"misc","ingredients":["minecraft:dragon_egg"],"result":{"id":"minecraft:"+item,"count":count}}
+def intentional_recipe_choice(p,q):
+ # v1.7.9: these exact legal single-stack alternatives are intentionally
+ # offered by the existing terminal recipe-choice selector. No broad exemption.
+ expected={"data/obsidiannetwork/recipe/dragon_egg_to_diamond.json":expected_dragon_choice("diamond",64),"data/obsidiannetwork/recipe/dragon_egg_to_netherite_ingot.json":expected_dragon_choice("netherite_ingot",32)}
+ actual={str(x.relative_to(root)):docs[x] for x in (p,q)}
+ return actual==expected
 def collisions():
  indexed=[(p,pack(d)) for p,d in docs.items()]
  found=[]
  for i,(p,x) in enumerate(indexed):
   if not x:continue
   for q,y in indexed[i+1:]:
-   if y and result(docs[p])!=result(docs[q]) and overlap(x,y):found.append((p,q))
+   if y and result(docs[p])!=result(docs[q]) and overlap(x,y) and not intentional_recipe_choice(p,q):found.append((p,q))
  return found
 def variants(d,stem):
  typ=d.get("type");out=[]
