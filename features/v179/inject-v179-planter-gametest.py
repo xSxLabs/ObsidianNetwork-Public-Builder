@@ -56,6 +56,20 @@ extra=r'''
                     throw new IllegalStateException("Flower incorrectly grows on stone");
                   if(xsxPlanter.canPlaceItem(1,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_BLOCK)))
                     throw new IllegalStateException("Nonplant accepted as seed");
+                  for(boolean crimson47:new boolean[]{true,false}){
+                    var fungus47=new net.minecraft.world.item.ItemStack(crimson47?net.minecraft.world.item.Items.CRIMSON_FUNGUS:net.minecraft.world.item.Items.WARPED_FUNGUS);
+                    var nylium47=new net.minecraft.world.item.ItemStack(crimson47?net.minecraft.world.item.Items.CRIMSON_NYLIUM:net.minecraft.world.item.Items.WARPED_NYLIUM);
+                    var wrong47=new net.minecraft.world.item.ItemStack(crimson47?net.minecraft.world.item.Items.WARPED_NYLIUM:net.minecraft.world.item.Items.CRIMSON_NYLIUM);
+                    xsxPlanter.setItem(0,nylium47);xsxPlanter.setItem(1,fungus47);
+                    if(!xsxPlanter.hasPlantPair()||xsxPlanter.genericTreeModel(3,true).isAir()||xsxPlanter.genericTreeModel(3,false).isAir())
+                      throw new IllegalStateException("V47 huge fungus pair/model");
+                    var drops47=dev.obsidiannetwork.blockentity.NetworkPlanterModCrops.harvest(level,xsxPlanterPos,fungus47);
+                    if(drops47.stream().noneMatch(stack->stack.is(crimson47?net.minecraft.world.item.Items.CRIMSON_STEM:net.minecraft.world.item.Items.WARPED_STEM)))
+                      throw new IllegalStateException("V47 huge fungus missing stem");
+                    xsxPlanter.setItem(0,wrong47);
+                    if(xsxPlanter.hasPlantPair())throw new IllegalStateException("V47 wrong nylium accepted");
+                  }
+                  System.out.println("V47_PLANTER_NETHER_FUNGI_PASS");
                   System.out.println("V179_REAL_PLANTER_FLOWER_MUSHROOM_GRASS_FERN_SOIL_LOOT_PASS");
 '''
 p.write_text(s.replace(anchor,extra+anchor,1),"utf8")
