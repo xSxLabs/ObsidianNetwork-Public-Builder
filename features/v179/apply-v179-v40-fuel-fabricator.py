@@ -233,6 +233,22 @@ for rel in ("mineable/pickaxe","needs_stone_tool"):
   if O+NAME not in v["values"]:v["values"].append(O+NAME);put(p,v)
 for lang in ("en_us","de_de"):
  p=A/"lang"/(lang+".json");v=read(p);v["item.obsidiannetwork.silicon"]="Silicon";v["block.obsidiannetwork."+NAME]="Network Fuel Rod Fabricator";put(p,v)
+# v43 delivery: replace duplicate master trades after the fabricator exists,
+# before the JEI handbook reads the real generated villager trade files.
+for profession,old,new,price in (
+ ("network_engineer","network_copy_paster","standalone_autocrafter",36),
+ ("network_nuclear_engineer","quad_uranium_rod",NAME,28),
+):
+ p=D/"villager_trade"/profession/"level_5/offer_2.json"
+ v=read(p)
+ assert v["wants"]=={"id":M+"emerald","count":price}
+ assert v["gives"]=={"id":O+old,"count":1}
+ assert (A/"items"/(new+".json")).is_file(),new
+ v["gives"]["id"]=O+new
+ put(p,v)
+ # Preserve level, limits, discounts, XP and the complete expert offer.
+ assert read(D/"villager_trade"/profession/"level_4/offer_1.json")["gives"]["id"]==O+old
+print("V43_UNIQUE_MASTER_TRADES_AUTOCRAFTER_FABRICATOR_SOURCE_PASS")
 # Assert scheduler bounds and exact accumulated FE for each speed and recipe.
 for r in range(3):
  for n in range(17):
