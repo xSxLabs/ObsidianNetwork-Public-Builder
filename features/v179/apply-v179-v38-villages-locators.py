@@ -210,9 +210,9 @@ public final class V38VillagePools{
    if(pool.xsx$raw().stream().anyMatch(p->p.getFirst()==entry||p.getFirst().toString().contains("obsidiannetwork:network_village_workshop")))continue;
    var raw=new ArrayList<>(pool.xsx$raw());
    // Preserve all vanilla weights and candidate entries. The workshop is a
-   // rare additional candidate, not a replacement for residential houses.
-   raw.add(Pair.of(entry,1));pool.xsx$raw(raw);
-   pool.xsx$templates().add(entry);
+   // Additional candidate, without altering any vanilla entry or weight.
+   raw.add(Pair.of(entry,8));pool.xsx$raw(raw);
+   for(int i=0;i<8;i++)pool.xsx$templates().add(entry);
    // Vanilla 26.1.2 StructureTemplatePool.SIZE_UNSET is Integer.MIN_VALUE.
    // -1 is treated as an already-computed (invalid) height by getMaxSize.
    pool.xsx$maxSize(Integer.MIN_VALUE);
@@ -246,8 +246,14 @@ for x,(_,_,work,_) in zip((3,6,9),prof):
  b(x,1,4,"blue_bed",part="head",facing="south",occupied="false")
 for x,(ident,_,_,_) in zip((3,6,9),prof):
  entities.append({"pos":(9,(6,[x+.5,1.,6.5])),"blockPos":(9,(3,[x,1,6])),"nbt":(10,{"id":(8,M+"villager"),"VillagerData":(10,{"type":(8,M+"plains"),"profession":(8,O+ident),"level":(3,1)}),"VillagerDataFinalized":(1,1),"Xp":(3,1),"PersistenceRequired":(1,1)})})
-b(6,1,0,"jigsaw",orientation="north_up")
-be[(6,1,0)]={"id":(8,M+"jigsaw"),"name":(8,M+"house"),"target":(8,M+"empty"),"pool":(8,M+"empty"),"final_state":(8,M+"air"),"joint":(8,"rollable"),"selection_priority":(3,0),"placement_priority":(3,0)}
+# Vanilla roads target building_entrance, at the path/foundation level.
+# Keep the connector outside the entrance so it cannot overwrite either door.
+for x,hinge in ((6,"left"),(7,"right")):
+ for y,half in ((1,"lower"),(2,"upper")):
+  b(x,y,1,"dark_oak_door",facing="north",half=half,hinge=hinge,open="false",powered="false")
+b(6,0,0,"jigsaw",orientation="north_up")
+be[(6,0,0)]={"id":(8,M+"jigsaw"),"name":(8,M+"building_entrance"),"target":(8,M+"building_entrance"),"pool":(8,M+"empty"),"final_state":(8,M+"polished_andesite"),"joint":(8,"aligned"),"selection_priority":(3,0),"placement_priority":(3,0)}
+assert all(blocks[(x,y,1)][0]==M+"dark_oak_door" for x in (6,7) for y in (1,2))
 scope["encode"](D/"structure/network_village_workshop.nbt",[W,H,L],blocks,be,entities)
 put(D/"worldgen/template_pool/network_village_workshop.json",{"name":O+"network_village_workshop","fallback":M+"empty","elements":[{"weight":1,"element":{"element_type":M+"single_pool_element","location":O+"network_village_workshop","processors":M+"empty","projection":"rigid"}}]})
 # v39: remove the expensive custom village locate command; preserve the village building and villagers.

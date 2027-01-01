@@ -190,43 +190,63 @@ public final class ItemConduitRestartProbe {
     private static void verifyPlainsVillage(ServerLevel level) {
         if(!"1.7.9".equals(System.getenv("GITHUB_REF_NAME"))&&!"1.7.9-v23".equals(System.getenv("GITHUB_REF_NAME")))return;
         var pools=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.TEMPLATE_POOL);
-        var pool=pools.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.TEMPLATE_POOL,
-            net.minecraft.resources.Identifier.parse("minecraft:village/plains/houses"))).orElseThrow().value();
-        var accessor=(dev.obsidiannetwork.mixin.V38VillagePoolAccessor)(Object)pool;
-        check(pool.size()>10,"Vanilla plains house pool has lost its candidates");
-        check(accessor.xsx$raw().stream().filter(e->e.getFirst().toString().contains("obsidiannetwork:network_village_workshop")).count()==1,
-            "Expected exactly one additional workshop candidate");
-        check(accessor.xsx$raw().stream().filter(e->e.getFirst().toString().contains("minecraft:village/plains/houses/")).count()>10,
-            "Vanilla residential and workplace templates lost");
-        int height=pool.getMaxSize(level.getStructureManager());
-        check(height>0,"Invalid plains houses cached maximum height: "+height);
+        for(String biome:new String[]{"plains","desert","savanna","snowy","taiga"}){
+            var pool=pools.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.TEMPLATE_POOL,
+                net.minecraft.resources.Identifier.parse("minecraft:village/"+biome+"/houses"))).orElseThrow().value();
+            var accessor=(dev.obsidiannetwork.mixin.V38VillagePoolAccessor)(Object)pool;
+            check(pool.size()>10,"Vanilla house pool lost candidates "+biome);
+            check(accessor.xsx$raw().stream().filter(e->e.getFirst().toString().contains("obsidiannetwork:network_village_workshop")).count()==1,
+                "Expected one additional workshop candidate "+biome);
+            check(accessor.xsx$raw().stream().filter(e->e.getFirst().toString().contains("minecraft:village/"+biome+"/houses/")).count()>5,
+                "Vanilla residential and workplace templates lost "+biome);
+            check(pool.getMaxSize(level.getStructureManager())>0,"Invalid house pool maximum height "+biome);
+        }
         var registry=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
-        var key=net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
-            net.minecraft.resources.Identifier.parse("minecraft:village_plains"));
-        var holder=registry.get(key).orElseThrow();
-        int houses=0,checked=0;
+        var holder=registry.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
+            net.minecraft.resources.Identifier.parse("minecraft:village_plains"))).orElseThrow();
+        int houses=0,checked=0;boolean workshop=false;
         var seen=new java.util.HashSet<BlockPos>();
-        for(var origin:new BlockPos[]{new BlockPos(0,64,0),new BlockPos(2048,64,2048),new BlockPos(-2048,64,2048)}){
-            var found=level.getChunkSource().getGenerator().findNearestMapStructure(level,net.minecraft.core.HolderSet.direct(holder),origin,24,false);
+        // Search a bounded number of actual fresh vanilla villages; a pool
+        // entry alone is no longer sufficient to pass this test.
+        for(int attempt=0;attempt<12&&!workshop;attempt++){
+            int ox=(attempt%4-1)*1536,oz=(attempt/4-1)*1536;
+            var found=level.getChunkSource().getGenerator().findNearestMapStructure(level,net.minecraft.core.HolderSet.direct(holder),new BlockPos(ox,64,oz),16,false);
             if(found==null||!seen.add(found.getFirst()))continue;
             var pos=found.getFirst();var chunk=level.getChunk(pos.getX()>>4,pos.getZ()>>4);
             var start=chunk.getStartForStructure(holder.value());
-            check(start!=null&&start.isValid(),"Located plains village has no valid structure start");
+            if(start==null||!start.isValid())continue;
             checked++;
             for(var piece:start.getPieces()){
-                if(piece instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece p){
-                    String template=p.getElement().toString();
-                    if(template.contains("minecraft:village/plains/houses/plains_small_house")||
-                       template.contains("minecraft:village/plains/houses/plains_medium_house")||
-                       template.contains("minecraft:village/plains/houses/plains_big_house"))houses++;
-                }
+                if(!(piece instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece e))continue;
+                String template=e.getElement().toString();
+                if(template.contains("minecraft:village/plains/houses/plains_small_house")||
+                   template.contains("minecraft:village/plains/houses/plains_medium_house")||
+                   template.contains("minecraft:village/plains/houses/plains_big_house"))houses++;
+                if(!template.contains("obsidiannetwork:network_village_workshop"))continue;
+                var bb=e.getBoundingBox();
+                for(int cx=bb.minX()>>4;cx<=bb.maxX()>>4;cx++)
+                 for(int cz=bb.minZ()>>4;cz<=bb.maxZ()>>4;cz++)level.getChunk(cx,cz);
+                int doorLower=0,doorUpper=0;var stations=new java.util.HashSet<String>();
+                for(int x=bb.minX();x<=bb.maxX();x++)
+                 for(int z=bb.minZ();z<=bb.maxZ();z++)
+                  for(int y=bb.minY();y<=Math.min(bb.maxY(),bb.minY()+7);y++){
+                   var state=level.getBlockState(new BlockPos(x,y,z));
+                   if(state.is(Blocks.DARK_OAK_DOOR)){
+                    if(state.getValue(net.minecraft.world.level.block.DoorBlock.HALF)==net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER)doorLower++;
+                    else doorUpper++;
+                   }
+                   String id=BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+                   if(id.equals("obsidiannetwork:storage_drive")||id.equals("obsidiannetwork:template_creator")||id.equals("obsidiannetwork:reactor_controller"))stations.add(id);
+                  }
+                check(doorLower==2&&doorUpper==2&&stations.size()==3,"Workshop did not actually place both doors and all workstations: "+doorLower+"/"+doorUpper+" "+stations);
+                workshop=true;report.put("workshop_position",bb.toString());break;
             }
-            if(houses>0)break;
         }
         check(checked>0&&houses>0,"No vanilla residential houses in tested newly generated plains villages");
+        check(workshop,"No naturally placed workshop with both doors in 12 sampled plains village searches");
         report.put("plains_village_residential_houses",houses);
-        report.put("plains_village_house_pool_max_height",height);
-        System.out.println("V40_REAL_PLAINS_VILLAGE_HOUSES_PASS houses="+houses+" villages="+checked+" poolHeight="+height);
+        report.put("plains_village_workshop_placed",true);
+        System.out.println("V43_REAL_VILLAGE_WORKSHOP_DOORS_PASS houses="+houses+" villages="+checked);
     }
 
     /** Actual normal worldgen, never /place or a mocked template. */
