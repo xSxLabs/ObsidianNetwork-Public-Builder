@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add six recycling recipes and three furnace recipes, with original food sprites."""
+"""Add twelve recycling recipes and three furnace recipes, with original food sprites."""
 import os,json
 from pathlib import Path
 from PIL import Image,ImageDraw
@@ -12,7 +12,7 @@ def edit(path,old,new):
 def put(p,v):
     p.parent.mkdir(parents=True,exist_ok=True)
     p.write_text(json.dumps(v,ensure_ascii=False,indent=2)+"\n","utf8")
-RECIPES=[("STONE","COBBLESTONE",1),("SANDSTONE","SAND",4),("RED_SANDSTONE","RED_SAND",4),("QUARTZ_BLOCK","QUARTZ",4),("GLOWSTONE","GLOWSTONE_DUST",4),("CLAY","CLAY_BALL",4)]
+RECIPES=[("STONE","COBBLESTONE",1),("SANDSTONE","SAND",4),("RED_SANDSTONE","RED_SAND",4),("SMOOTH_SANDSTONE","SAND",4),("CUT_SANDSTONE","SAND",4),("CHISELED_SANDSTONE","SAND",4),("SMOOTH_RED_SANDSTONE","RED_SAND",4),("CUT_RED_SANDSTONE","RED_SAND",4),("CHISELED_RED_SANDSTONE","RED_SAND",4),("QUARTZ_BLOCK","QUARTZ",4),("GLOWSTONE","GLOWSTONE_DUST",4),("CLAY","CLAY_BALL",4)]
 be="refinery/V179OreRefineryBE.java"
 edit(be,"return s.is(Items.ANCIENT_DEBRIS)||","return "+"||".join("s.is(Items."+i+")" for i,o,n in RECIPES)+"||s.is(Items.ANCIENT_DEBRIS)||")
 anchor="public static ItemStack refineryResult(ServerLevel w,ItemStack s){"

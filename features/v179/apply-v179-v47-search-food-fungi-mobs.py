@@ -291,6 +291,18 @@ def test(s):
        if(!net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(result47.getItem()).toString().equals("obsidiannetwork:uranium_ingot")||result47.getCount()!=1)
         throw new IllegalStateException("V47 uranium smelting not 1:1");
       }
+      for(var pair47:java.util.List.of(
+        new net.minecraft.world.item.Item[]{Items.SMOOTH_SANDSTONE,Items.SAND},
+        new net.minecraft.world.item.Item[]{Items.CUT_SANDSTONE,Items.SAND},
+        new net.minecraft.world.item.Item[]{Items.CHISELED_SANDSTONE,Items.SAND},
+        new net.minecraft.world.item.Item[]{Items.SMOOTH_RED_SANDSTONE,Items.RED_SAND},
+        new net.minecraft.world.item.Item[]{Items.CUT_RED_SANDSTONE,Items.RED_SAND},
+        new net.minecraft.world.item.Item[]{Items.CHISELED_RED_SANDSTONE,Items.RED_SAND})){
+       var recycled47=dev.obsidiannetwork.refinery.V179OreRefineryBE.refineryResult(w,new ItemStack(pair47[0]));
+       if(!recycled47.is(pair47[1])||recycled47.getCount()!=4)
+        throw new IllegalStateException("V47 sandstone recycling not 1:4 "+pair47[0]);
+      }
+      System.out.println("V47_SANDSTONE_VARIANTS_4_SAND_PASS");
       System.out.println("V47_RENEWABLE_MOB_DROPS_AND_URANIUM_SMELTING_PASS");
     }
     '''+a)
