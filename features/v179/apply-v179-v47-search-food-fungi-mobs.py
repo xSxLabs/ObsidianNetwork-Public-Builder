@@ -213,6 +213,25 @@ def planter(s):
  return s
 edit("blockentity/NetworkPlanterModCrops.java",planter)
 
+# The legacy vanilla Plant enum already owns both fungi. Explicitly resolve
+# these two seeds before genericPlant rejects legacy entries, and route their
+# real harvest through the same implementation exercised by the GameTest.
+def fungus_resolution(s):
+ s=once(s,"private static Block resolved(ItemStack seed){",r'''private static Block resolved(ItemStack seed){
+  if(seed.is(net.minecraft.world.item.Items.CRIMSON_FUNGUS))return net.minecraft.world.level.block.Blocks.CRIMSON_FUNGUS;
+  if(seed.is(net.minecraft.world.item.Items.WARPED_FUNGUS))return net.minecraft.world.level.block.Blocks.WARPED_FUNGUS;''')
+ s=once(s,"public static boolean acceptsSoil(ItemStack soil){",r'''public static boolean acceptsSoil(ItemStack soil){
+  if(soil.is(net.minecraft.world.item.Items.CRIMSON_NYLIUM)||soil.is(net.minecraft.world.item.Items.WARPED_NYLIUM))return true;''')
+ return s
+edit("blockentity/NetworkPlanterModCrops.java",fungus_resolution)
+def fungus_entity(s):
+ s=once(s,"if(plant==NetworkPlanterBlock.Plant.CRIMSON||plant==NetworkPlanterBlock.Plant.WARPED)\n   return soil.is(Blocks.CRIMSON_NYLIUM.asItem())||soil.is(Blocks.WARPED_NYLIUM.asItem());",r'''if(plant==NetworkPlanterBlock.Plant.CRIMSON||plant==NetworkPlanterBlock.Plant.WARPED)
+   return genericPair();''')
+ s=once(s,"if(!NetworkPlanterBlock.Plant.valid(be.seed)){",r'''if(!NetworkPlanterBlock.Plant.valid(be.seed)||be.seed.is(Items.CRIMSON_FUNGUS)||be.seed.is(Items.WARPED_FUNGUS)){''')
+ return s
+edit("blockentity/NetworkPlanterBlockEntity.java",fungus_entity)
+
+
 # Persist just one validated color string on sheep cells, never arbitrary NBT.
 def cell(s):
  a='ItemStack result=filled(target.entityTags().contains("xsxlabs_reactor_worker")?EntityType.ZOMBIE:chamberType(target.getType()));'
