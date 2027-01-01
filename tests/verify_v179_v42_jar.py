@@ -13,7 +13,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   assert d+"recipe/"+egg+".json" not in names
   for lang in ("en_us","de_de"):assert json.loads(z.read(a+"lang/"+lang+".json"))["item.obsidiannetwork."+egg]==label+" Spawn Egg"
   assert json.loads(z.read(a+"items/"+egg+".json"))["model"]["model"]=="obsidiannetwork:item/"+egg
-  assert json.loads(z.read(a+"models/item/"+egg+".json"))["textures"]["layer0"]=="obsidiannetwork:item/"+egg
+  assert json.loads(z.read(a+"models/item/"+egg+".json"))["textures"]["layer0"]=="minecraft:item/villager_spawn_egg"
+  assert json.loads(z.read(a+"items/"+egg+".json"))["model"]["tints"][0]["type"]=="minecraft:constant"
   with Image.open(io.BytesIO(z.read(a+"textures/item/"+egg+".png"))) as im:
    assert im.size==(16,16) and im.convert("RGBA").getchannel("A").getextrema()==(0,255)
    textures.add(im.tobytes())
