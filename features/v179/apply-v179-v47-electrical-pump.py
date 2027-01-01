@@ -177,7 +177,9 @@ edit("pump/ElectricWaterPumpBlock.java",lambda s:once(s,"xSxLabs Water Pump @","
 edit("powerarmor/PowerArmorExitKeyClient.java",lambda s:once(s,"xSxLabs Water Pump @","xSxLabs Electrical Pump @"))
 def gui(s):
  s=once(s,"ELECTRIC WATER PUMP","ELECTRICAL PUMP")
- s,n=re.subn(r'"WATER\s*"\s*\+\s*pump\.guiWater\(\)', 'pump.guiFluid()+"  "+pump.guiWater()',s)
+ # B436's GUI is subsequently smoothed: match the existing label rather
+ # than replacing its live/smoothed value expression.
+ s,n=re.subn(r'"WATER\s*"(?=\s*\+[^;\n]*pump\.guiWaterCapacity\(\))','pump.guiFluid()+"  "',s)
  assert n==1,("pump GUI fluid label",n)
  return s
 edit("client/V174MachineScreen.java",gui)
