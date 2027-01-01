@@ -187,36 +187,17 @@ public interface V38VillagePoolAccessor {
 mix=R/"obsidiannetwork.mixins.json";config=read(mix);assert "V38VillagePoolAccessor" not in config["mixins"];config["mixins"].append("V38VillagePoolAccessor");put(mix,config)
 java("village/V38VillagePools.java",r'''package dev.obsidiannetwork.village;
 import dev.obsidiannetwork.mixin.V38VillagePoolAccessor;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
-import com.mojang.datafixers.util.Pair;
-import java.util.ArrayList;
-@EventBusSubscriber(modid="obsidiannetwork")
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
+/** Read our own template pool only. Never mutate a vanilla village pool. */
 public final class V38VillagePools{
- private static final String[] TYPES={"plains","desert","savanna","snowy","taiga"};
- @SubscribeEvent public static void append(ServerAboutToStartEvent e){
-  var registry=e.getServer().registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL);
-  var source=registry.get(ResourceKey.create(Registries.TEMPLATE_POOL,Identifier.parse("obsidiannetwork:network_village_workshop"))).orElseThrow().value();
-  var entry=((V38VillagePoolAccessor)(Object)source).xsx$raw().get(0).getFirst();
-  for(String type:TYPES){
-   var holder=registry.get(ResourceKey.create(Registries.TEMPLATE_POOL,Identifier.parse("minecraft:village/"+type+"/houses")));
-   if(holder.isEmpty())continue;
-   var pool=(V38VillagePoolAccessor)(Object)holder.get().value();
-   if(pool.xsx$raw().stream().anyMatch(p->p.getFirst()==entry||p.getFirst().toString().contains("obsidiannetwork:network_village_workshop")))continue;
-   var raw=new ArrayList<>(pool.xsx$raw());
-   // Preserve all vanilla weights and candidate entries. The workshop is a
-   // Additional candidate, without altering any vanilla entry or weight.
-   raw.add(Pair.of(entry,8));pool.xsx$raw(raw);
-   for(int i=0;i<8;i++)pool.xsx$templates().add(entry);
-   // Vanilla 26.1.2 StructureTemplatePool.SIZE_UNSET is Integer.MIN_VALUE.
-   // -1 is treated as an already-computed (invalid) height by getMaxSize.
-   pool.xsx$maxSize(Integer.MIN_VALUE);
-  }
+ private V38VillagePools(){}
+ public static StructurePoolElement workshop(RegistryAccess registry){
+  return registry.lookupOrThrow(Registries.TEMPLATE_POOL).get(ResourceKey.create(Registries.TEMPLATE_POOL,
+   Identifier.parse("obsidiannetwork:network_village_workshop"))).map(h->((V38VillagePoolAccessor)(Object)h.value()).xsx$raw().get(0).getFirst()).orElse(null);
  }
 }
 ''')

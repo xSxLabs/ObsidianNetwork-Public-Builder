@@ -195,8 +195,8 @@ public final class ItemConduitRestartProbe {
                 net.minecraft.resources.Identifier.parse("minecraft:village/"+biome+"/houses"))).orElseThrow().value();
             var accessor=(dev.obsidiannetwork.mixin.V38VillagePoolAccessor)(Object)pool;
             check(pool.size()>10,"Vanilla house pool lost candidates "+biome);
-            check(accessor.xsx$raw().stream().filter(e->e.getFirst().toString().contains("obsidiannetwork:network_village_workshop")).count()==1,
-                "Expected one additional workshop candidate "+biome);
+            check(accessor.xsx$raw().stream().noneMatch(e->e.getFirst().toString().contains("obsidiannetwork:network_village_workshop")),
+                "Vanilla pool must not be mutated "+biome);
             check(accessor.xsx$raw().stream().filter(e->e.getFirst().toString().contains("minecraft:village/"+biome+"/houses/")).count()>5,
                 "Vanilla residential and workplace templates lost "+biome);
             check(pool.getMaxSize(level.getStructureManager())>0,"Invalid house pool maximum height "+biome);
@@ -204,12 +204,15 @@ public final class ItemConduitRestartProbe {
         var registry=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
         var holder=registry.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
             net.minecraft.resources.Identifier.parse("minecraft:village_plains"))).orElseThrow();
+        int selectedCount=0;
+        for(int i=0;i<1024;i++)if(dev.obsidiannetwork.village.V44VillagePlacement.selected(123456789L,i*32,i*17))selectedCount++;
+        check(selectedCount>=440&&selectedCount<=584,"Expected approximately half selected villages, got "+selectedCount);
         int houses=0,checked=0;boolean workshop=false;
         var seen=new java.util.HashSet<BlockPos>();
         // Search a bounded number of actual fresh vanilla villages; a pool
         // entry alone is no longer sufficient to pass this test.
-        for(int attempt=0;attempt<12&&!workshop;attempt++){
-            int ox=(attempt%4-1)*1536,oz=(attempt/4-1)*1536;
+        for(int attempt=0;attempt<20&&!workshop;attempt++){
+            int ox=(attempt%5-2)*1536,oz=(attempt/5-2)*1536;
             var found=level.getChunkSource().getGenerator().findNearestMapStructure(level,net.minecraft.core.HolderSet.direct(holder),new BlockPos(ox,64,oz),16,false);
             if(found==null||!seen.add(found.getFirst()))continue;
             var pos=found.getFirst();var chunk=level.getChunk(pos.getX()>>4,pos.getZ()>>4);
@@ -223,6 +226,11 @@ public final class ItemConduitRestartProbe {
                    template.contains("minecraft:village/plains/houses/plains_medium_house")||
                    template.contains("minecraft:village/plains/houses/plains_big_house"))houses++;
                 if(!template.contains("obsidiannetwork:network_village_workshop"))continue;
+                var startChunk=start.getChunkPos();
+                check(dev.obsidiannetwork.village.V44VillagePlacement.selected(level.getSeed(),startChunk.getMinBlockX(),startChunk.getMinBlockZ()),
+                    "Workshop appeared outside selected half of village starts");
+                check(start.getPieces().stream().filter(q->q instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pe&&pe.getElement().toString().contains("obsidiannetwork:network_village_workshop")).count()==1,
+                    "More than one workshop in village");
                 var bb=e.getBoundingBox();
                 for(int cx=bb.minX()>>4;cx<=bb.maxX()>>4;cx++)
                  for(int cz=bb.minZ()>>4;cz<=bb.maxZ()>>4;cz++)level.getChunk(cx,cz);
@@ -243,9 +251,11 @@ public final class ItemConduitRestartProbe {
             }
         }
         check(checked>0&&houses>0,"No vanilla residential houses in tested newly generated plains villages");
-        check(workshop,"No naturally placed workshop with both doors in 12 sampled plains village searches");
+        check(workshop,"No naturally placed workshop with both doors in 20 sampled plains village searches");
         report.put("plains_village_residential_houses",houses);
         report.put("plains_village_workshop_placed",true);
+        report.put("workshop_selection_1024",selectedCount);
+        System.out.println("V44_VILLAGE_HALF_SELECTION_NATIVE_POOLS_UNCHANGED_PASS selected="+selectedCount);
         System.out.println("V43_REAL_VILLAGE_WORKSHOP_DOORS_PASS houses="+houses+" villages="+checked);
     }
 

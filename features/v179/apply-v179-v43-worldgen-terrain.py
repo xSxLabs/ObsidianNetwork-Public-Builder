@@ -12,6 +12,12 @@ p.write_text(r'''package dev.obsidiannetwork.mixin;
 import java.util.ArrayList;
 import java.util.function.Predicate;
 import net.minecraft.core.Holder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+import dev.obsidiannetwork.village.V38VillagePools;
+import dev.obsidiannetwork.village.V44VillagePlacement;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
@@ -49,18 +55,65 @@ public abstract class V43StructureTerrainMixin {
     }
    }
   }else if(id.startsWith("minecraft:village_")){
-   // Workshop has only its entrance connector and no dependent children.
-   // Reject that one leaf only; never reject, replace or mutate a vanilla house.
-   ArrayList<StructurePiece> keep=null;
-   for(StructurePiece piece:start.getPieces()){
-    if(piece instanceof PoolElementStructurePiece pool&&pool.getElement().toString().contains("obsidiannetwork:network_village_workshop")
-      &&!xsx$fits(piece.getBoundingBox(),generator,random,height,4,2)){
-     if(keep==null)keep=new ArrayList<>(start.getPieces());
-     keep.remove(piece);
+   // Exactly one candidate workshop in the selected half of village starts.
+   // Vanilla house pools, house selection and street layout remain untouched.
+   if(!V44VillagePlacement.selected(seed,source.getMinBlockX(),source.getMinBlockZ()))return;
+   StructurePoolElement entry=V38VillagePools.workshop(registry);
+   if(entry==null)return;
+   var pieces=new ArrayList<StructurePiece>(start.getPieces());
+   var workshop=xsx$roadside(pieces,entry,templates,generator,random,height,source);
+   if(workshop!=null){
+    pieces.add(workshop);
+    cir.setReturnValue(new StructureStart(start.getStructure(),start.getChunkPos(),start.getReferences(),new PiecesContainer(pieces)));
+   }
+  }
+ }
+ @Unique private static PoolElementStructurePiece xsx$roadside(ArrayList<StructurePiece> pieces,StructurePoolElement entry,
+   StructureTemplateManager templates,ChunkGenerator generator,RandomState random,LevelHeightAccessor height,ChunkPos source){
+  // Deterministic bounded search along both sides and ends of village roads.
+  // Collision first; then terrain noise. No world/chunk loading or retries
+  // after the generation pass. The front door faces the road in every rotation.
+  int budget=192;
+  for(StructurePiece piece:pieces){
+   if(!(piece instanceof PoolElementStructurePiece road))continue;
+   String key=road.getElement().toString();
+   if(!key.contains("/streets/")&&!key.contains("/town_centers/"))continue;
+   BoundingBox b=road.getBoundingBox();
+   for(boolean alongX:new boolean[]{true,false}){
+    int from=alongX?b.minX():b.minZ(),to=alongX?b.maxX():b.maxZ();
+    if(to-from<4)continue;
+    for(int a=from+2;a<=to-2;a+=3){
+     for(int side:new int[]{1,-1}){
+      if(--budget<0)return null;
+      Rotation rot=alongX?(side>0?Rotation.NONE:Rotation.CLOCKWISE_180)
+       :(side>0?Rotation.COUNTERCLOCKWISE_90:Rotation.CLOCKWISE_90);
+      BoundingBox local=entry.getBoundingBox(templates,BlockPos.ZERO,rot);
+      int w=local.maxX()-local.minX()+1,d=local.maxZ()-local.minZ()+1;
+      int minX=alongX?a-w/2:(side>0?b.maxX()+1:b.minX()-w);
+      int minZ=alongX?(side>0?b.maxZ()+1:b.minZ()-d):a-d/2;
+      int maxX=minX+w-1,maxZ=minZ+d-1;
+      if(Math.abs(minX-source.getMinBlockX())>96||Math.abs(maxX-source.getMinBlockX())>96||
+         Math.abs(minZ-source.getMinBlockZ())>96||Math.abs(maxZ-source.getMinBlockZ())>96)continue;
+      boolean collision=false;
+      for(StructurePiece other:pieces){
+       BoundingBox ob=other.getBoundingBox();
+       if(minX<=ob.maxX()&&maxX>=ob.minX()&&minZ<=ob.maxZ()&&maxZ>=ob.minZ()){collision=true;break;}
+      }
+      if(collision)continue;
+      int roadX=alongX?a:(side>0?b.maxX():b.minX());
+      int roadZ=alongX?(side>0?b.maxZ():b.minZ()):a;
+      int surface=generator.getBaseHeight(roadX,roadZ,Heightmap.Types.WORLD_SURFACE_WG,height,random);
+      // Place the foundation at the road's natural ground level.
+      int floor=surface-1;
+      BlockPos pos=new BlockPos(minX-local.minX(),floor-local.minY(),minZ-local.minZ());
+      BoundingBox box=entry.getBoundingBox(templates,pos,rot);
+      if(!xsx$fits(box,generator,random,height,2,2))continue;
+      return new PoolElementStructurePiece(templates,entry,pos,entry.getGroundLevelDelta(),rot,box,LiquidSettings.IGNORE_WATERLOGGING);
+     }
     }
    }
-   if(keep!=null)cir.setReturnValue(new StructureStart(start.getStructure(),start.getChunkPos(),start.getReferences(),new PiecesContainer(keep)));
   }
+  return null;
  }
  @Unique private static boolean xsx$fits(BoundingBox b,ChunkGenerator g,RandomState r,LevelHeightAccessor h,int tolerance,int step){
   int floor=b.minY();
@@ -85,6 +138,20 @@ public abstract class V43StructureTerrainMixin {
   if(Math.abs(surface-(floor+1))>tolerance)return false;
   int solid=g.getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,h,r);
   return solid==surface;
+ }
+}
+''',"utf8")
+p=J/"village/V44VillagePlacement.java"
+assert not p.exists()
+p.write_text(r'''package dev.obsidiannetwork.village;
+/** Stable, seed-dependent 50% selection independent of chunk order. */
+public final class V44VillagePlacement{
+ private V44VillagePlacement(){}
+ public static boolean selected(long seed,int x,int z){
+  long k=seed^((long)x*0x9E3779B97F4A7C15L)^((long)z*0xC2B2AE3D27D4EB4FL);
+  k=(k^(k>>>30))*0xBF58476D1CE4E5B9L;
+  k=(k^(k>>>27))*0x94D049BB133111EBL;
+  return ((k^(k>>>31))&1L)==0;
  }
 }
 ''',"utf8")
