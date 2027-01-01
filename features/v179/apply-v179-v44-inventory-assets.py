@@ -20,19 +20,17 @@ def verify_approved(read_bytes):
   if rel.endswith(".json"):data=json.dumps(json.loads(data),sort_keys=True,separators=(",",":")).encode()
   h.update(rel.encode()+b"\0"+data+b"\0")
  assert h.hexdigest()==APPROVED_SHA,(h.hexdigest(),APPROVED_SHA)
-# Ten high-contrast accent colors, 24 unique unordered pairs. Avoid nearly
-# identical hue variants and merely swapping primary and secondary.
-COLORS={"gold":(255,204,38),"white":(236,241,249),"cyan":(28,225,240),
- "red":(239,54,62),"lime":(154,237,39),"violet":(143,80,246),
- "blue":(48,114,245),"orange":(255,132,25),"pink":(250,65,174),
- "green":(30,190,104)}
-PAIRS=[("gold","white"),("cyan","red"),("lime","gold"),("violet","cyan"),
- ("orange","blue"),("pink","cyan"),("lime","violet"),("orange","white"),
- ("violet","gold"),("red","blue"),("pink","green"),("cyan","orange"),
- ("blue","lime"),("orange","violet"),("lime","red"),("violet","green"),
- ("green","orange"),("pink","blue"),("blue","white"),("gold","cyan"),
- ("red","green"),("white","violet"),("green","white"),("orange","lime")]
-assert len(PAIRS)==len({frozenset(p) for p in PAIRS})==24
+# Two visibly different shells, twelve distinct single accent colors per shell.
+# Both UV accent quadrants use identical pixels, including the status details.
+COLORS={"gold":(255,204,38),"white":(244,248,255),"cyan":(24,225,240),
+ "red":(239,48,58),"lime":(162,238,35),"violet":(142,72,240),
+ "blue":(40,104,250),"orange":(255,117,20),"pink":(249,60,174),
+ "green":(23,180,83),"brown":(168,93,48),"teal":(12,130,145)}
+ACCENTS=list(COLORS)
+SHELLS={"black":((32,34,40),(16,18,23),(62,66,76)),
+ "gray":((150,156,165),(124,130,140),(191,197,205))}
+PAIRS=[(shell,accent) for shell in SHELLS for accent in ACCENTS]
+assert len(PAIRS)==len(set(PAIRS))==24 and len(set(COLORS.values()))==12
 def model_geometry(m):
  return [(e["from"],e["to"],e.get("rotation"),sorted(e["faces"])) for e in m["elements"]]
 def main():
@@ -47,29 +45,30 @@ def main():
   else:
    p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(base64.b64decode(value))
  verify_approved(lambda r:(A/r).read_bytes())
- for tier,(primary,secondary) in enumerate(PAIRS,1):
+ for tier,(shell,accent) in enumerate(PAIRS,1):
   name="network_backpack_mk"+str(tier)
   tex=A/"textures/block"/(name+".png")
   assert Image.open(tex).size==(32,32)
-  # Approved black housing, matching its original 4-quadrant UV layout.
-  im=Image.new("RGBA",(32,32),(10,12,17,255));d=ImageDraw.Draw(im)
-  d.rectangle((0,0,15,15),fill=(22,24,30,255))
-  for x in (1,14):d.line((x,1,x,14),fill=(39,42,51,255))
+  body,shadow,edge=SHELLS[shell]
+  im=Image.new("RGBA",(32,32),shadow+(255,));d=ImageDraw.Draw(im)
+  d.rectangle((0,0,15,15),fill=body+(255,))
+  for x in (1,14):d.line((x,1,x,14),fill=edge+(255,))
+  col=COLORS[accent]
   for x in range(16,32):
-   for y in range(32):
-    col=COLORS[primary if y<16 else secondary]
+   for y in range(16):
     shade=((x*3+y*5)%7)-3
-    im.putpixel((x,y),tuple(max(0,min(255,int(v*.86)+shade)) for v in col)+(255,))
+    pixel=tuple(max(0,min(255,int(v*.86)+shade)) for v in col)+(255,)
+    im.putpixel((x,y),pixel);im.putpixel((x,y+16),pixel)
   im.save(tex)
   model=A/"models/block"/(name+".json");m=read(model);before=model_geometry(m)
   assert len(m["elements"])==29,(name,len(m["elements"]))
-  # Make the front pouch and both side-pocket trims visibly secondary.
-  # Their existing quads change UV only. Top band and main rails stay primary.
+  # Preserve the v44 model UV layout and geometry. Both sampled quadrants
+  # now have the same accent, so pouch, rails and indicators match.
   for i in (6,7,13,14):
    for face in m["elements"][i]["faces"].values():
     assert face["texture"]=="#accent"
     face["texture"]="#glow";face["uv"]=[8,8,16,16]
   assert model_geometry(m)==before
   put(model,m)
- print("V44_APPROVED_TEST04_104_ASSETS_24_DISTINCT_VISIBLE_BACKPACK_PAIRS_PASS")
+ print("V45_APPROVED_TEST04_12_BLACK_12_LIGHT_GRAY_SINGLE_ACCENTS_PASS")
 if __name__=="__main__":main()

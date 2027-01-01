@@ -14,14 +14,22 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   n="network_backpack_mk"+str(i)
   im=Image.open(io.BytesIO(z.read(a+"textures/block/"+n+".png"))).convert("RGBA")
   assert im.size==(32,32)
-  assert im.getpixel((0,0))==(22,24,30,255)
-  q=(im.getpixel((20,4)),im.getpixel((20,20)))
-  assert q[0]!=q[1];pairs.add(frozenset(q));colors.add(im.tobytes())
+  body=m["SHELLS"][p][0]
+  assert im.getpixel((0,0))==body+(255,)
+  assert im.crop((16,0,32,16)).tobytes()==im.crop((16,16,32,32)).tobytes(),n
+  q=im.getpixel((20,4))
+  expected=tuple(int(c*.86)+((20*3+4*5)%7)-3 for c in m["COLORS"][s])+(255,)
+  assert q==expected,(n,q,expected)
+  pairs.add((body,q));colors.add(im.tobytes())
   model=json.loads(z.read(a+"models/block/"+n+".json"))
   assert len(model["elements"])==29
   for k in (6,7,13,14):
    assert all(f["texture"]=="#glow" and f["uv"]==[8,8,16,16] for f in model["elements"][k]["faces"].values())
  assert len(pairs)==len(colors)==24
+ for shell in ("black","gray"):
+  assert len({q for body,q in pairs if body==m["SHELLS"][shell][0]})==12
+ assert all(g-b>=110 for g,b in zip(m["SHELLS"]["gray"][0],m["SHELLS"]["black"][0]))
+ print("V45_12_BLACK_12_LIGHT_GRAY_BACKPACKS_SINGLE_ACCENT_FINAL_JAR_PASS")
  assert "dev/obsidiannetwork/item/ArmorTrimCellItem.class" in z.namelist()
  for path,markers in (("core/EquipmentCellStore",(b"xsxIsArmorTrim",b"xsxSelectArmorTrim",b"trim_templates",b"netherite_upgrade_smithing_template")),("core/StorageNetwork",(b"xsxIsArmorTrim",b"xsxArmorTrim")),("item/EquipmentCellItem",(b"ArmorTrimCellItem",b"xsxSelectArmorTrim"))):
   data=z.read(j+path+".class");assert all(t in data for t in markers),path
