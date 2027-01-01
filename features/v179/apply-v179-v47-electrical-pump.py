@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """V47 pump: bounded 64x64x64 search, transient chunk tickets and one fluid.
 Preserve legacy block id, water saves, energy, speed upgrades and output port."""
-import os,json
+import os,json,re
 from pathlib import Path
 J=Path(os.environ["V1_SOURCE_ROOT"])/"dev/obsidiannetwork"
 R=Path(os.environ["V1_RESOURCE_ROOT"])
@@ -177,7 +177,9 @@ edit("pump/ElectricWaterPumpBlock.java",lambda s:once(s,"xSxLabs Water Pump @","
 edit("powerarmor/PowerArmorExitKeyClient.java",lambda s:once(s,"xSxLabs Water Pump @","xSxLabs Electrical Pump @"))
 def gui(s):
  s=once(s,"ELECTRIC WATER PUMP","ELECTRICAL PUMP")
- return once(s,'"WATER  "+pump.guiWater()','pump.guiFluid()+"  "+pump.guiWater()')
+ s,n=re.subn(r'"WATER\s*"\s*\+\s*pump\.guiWater\(\)', 'pump.guiFluid()+"  "+pump.guiWater()',s)
+ assert n==1,("pump GUI fluid label",n)
+ return s
 edit("client/V174MachineScreen.java",gui)
 for p in (R/"assets/obsidiannetwork/lang").glob("*.json"):
  v=json.loads(p.read_text("utf8"));changed=False
