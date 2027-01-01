@@ -18,7 +18,7 @@ def store(s):
  s=once(s," private boolean xsxMusicDisc;",r''' private boolean xsxMusicDisc;
  private boolean xsxArmorTrim;
  private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> XSX_TRIM_TEMPLATES=
-  net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,net.minecraft.resources.Identifier.parse("minecraft:trim_templates"));
+  net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,net.minecraft.resources.Identifier.parse("obsidiannetwork:armor_trim_templates"));
  public static boolean xsxIsArmorTrim(ItemKey key){
   String id=key.itemId();
   if(id.equals("minecraft:netherite_upgrade_smithing_template"))return false;
@@ -94,7 +94,11 @@ d.line((w//2,h*6//16,w//2,h*10//16),fill="#e9ce91")
 im.save(A/"textures/item"/(NAME+".png"))
 put(A/"models/item"/(NAME+".json"),{"parent":"minecraft:item/generated","textures":{"layer0":O+"item/"+NAME}})
 put(A/"items"/(NAME+".json"),{"model":{"type":"minecraft:model","model":O+"item/"+NAME}})
-put(D/"recipe"/(NAME+".json"),{"type":"minecraft:crafting_shaped","pattern":["DOD","RTR","DOD"],"key":{"D":"minecraft:diamond_block","O":"minecraft:obsidian","R":"minecraft:redstone_block","T":"#minecraft:trim_templates"},"result":{"id":O+NAME,"count":1}})
+# Define our own stable recipe tag: Vanilla no longer exposes trim_templates
+# in 26.1.2. Include optional convention tags for modded trim templates.
+trim_names=("sentry","dune","coast","wild","ward","eye","vex","tide","snout","rib","spire","wayfinder","shaper","silence","raiser","host","flow","bolt")
+put(D/"tags/item/armor_trim_templates.json",{"replace":False,"values":[{"id":"minecraft:"+n+"_armor_trim_smithing_template","required":False} for n in trim_names]+[{"id":"#c:armor_trim_templates","required":False},{"id":"#minecraft:trim_templates","required":False}]})
+put(D/"recipe"/(NAME+".json"),{"type":"minecraft:crafting_shaped","pattern":["DOD","RTR","DOD"],"key":{"D":"minecraft:diamond_block","O":"minecraft:obsidian","R":"minecraft:redstone_block","T":"#obsidiannetwork:armor_trim_templates"},"result":{"id":O+NAME,"count":1}})
 for loc in ("en_us","de_de"):
  p=A/"lang"/(loc+".json");v=json.loads(p.read_text("utf8"));v["item.obsidiannetwork."+NAME]="64K Armor Trim Storage Cell";put(p,v)
 def fixture(s):

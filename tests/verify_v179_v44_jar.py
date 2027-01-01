@@ -27,7 +27,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   data=z.read(j+path+".class");assert all(t in data for t in markers),path
  recipe=json.loads(z.read("data/obsidiannetwork/recipe/armor_trim_cell.json"))
  assert recipe["result"]=={"id":"obsidiannetwork:armor_trim_cell","count":1}
- assert recipe["key"]["T"]=="#minecraft:trim_templates"
+ assert recipe["key"]["T"]=="#obsidiannetwork:armor_trim_templates"
+ tag=json.loads(z.read("data/obsidiannetwork/tags/item/armor_trim_templates.json"))
+ assert len([e for e in tag["values"] if e["id"].endswith("_armor_trim_smithing_template")])==18
+ assert all("netherite_upgrade" not in e["id"] for e in tag["values"])
  assert "assets/obsidiannetwork/items/armor_trim_cell.json" in z.namelist()
  cfg=json.loads(z.read("obsidiannetwork.mixins.json"))
  for cls in ("V44FacadeInventoryMixin","V44FacadeStateAccessor","V44FacadeLayerAccessor"):

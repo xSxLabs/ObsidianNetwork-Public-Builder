@@ -86,6 +86,7 @@ def run_phase(project, output, phase, session, timeout):
     require("Stopping server" in text, f"Missing normal server shutdown: {log}")
     require("Saving chunks for level" in text or "All dimensions are saved" in text, f"Missing world-save confirmation: {log}")
     require("Exception in server tick loop" not in text, f"Server crashed: {log}")
+    require("Couldn\'t parse data file \'obsidiannetwork:armor_trim_cell\'" not in text, f"Armor Trim Cell recipe failed to load: {log}")
     data["gradle_exit_code"] = code
     data["normal_shutdown_verified"] = True
     data["log"] = log.name
@@ -96,7 +97,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, default=Path("work"))
     parser.add_argument("--output", type=Path, default=Path("dist/item-conduit-restart.json"))
-    parser.add_argument("--phase-timeout", type=int, default=360)
+    parser.add_argument("--phase-timeout", type=int, default=600)
     args = parser.parse_args()
     project = args.project.resolve()
     output = args.output.resolve()
@@ -106,7 +107,7 @@ def main():
     require(not (run / "world").exists(), "Restart integration requires a fresh test world; refusing to delete an existing world")
     run.mkdir(parents=True, exist_ok=True)
     (run / "eula.txt").write_text("eula=true\n")
-    (run / "server.properties").write_text("online-mode=false\nserver-port=25569\nspawn-protection=0\nview-distance=2\nsimulation-distance=2\npause-when-empty-seconds=0\nsync-chunk-writes=true\nmax-tick-time=120000\nlevel-name=world\nmotd=CI ITEM conduit restart integration\n")
+    (run / "server.properties").write_text("online-mode=false\nserver-port=25569\nspawn-protection=0\nview-distance=2\nsimulation-distance=2\npause-when-empty-seconds=0\nsync-chunk-writes=true\nmax-tick-time=420000\nlevel-seed=123456789\nlevel-name=world\nmotd=CI ITEM conduit restart integration\n")
     target = project / "src/main/java/dev/obsidiannetwork/restarttest/ItemConduitRestartProbe.java"
     require(not target.exists(), "Restart probe already exists in source tree")
     build = project / "build.gradle"

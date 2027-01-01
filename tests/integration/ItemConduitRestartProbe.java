@@ -265,6 +265,7 @@ public final class ItemConduitRestartProbe {
         var registry=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
         check(registry.get(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
             net.minecraft.resources.Identifier.parse("obsidiannetwork:reactor_facilities"))).isEmpty(),"Aggregate locate tag must not exist");
+        report.put("natural_worldgen_seed",level.getSeed());
         var origin=new BlockPos(4096,64,4096);
         for(String group:new String[]{"single","double","triple"}){
         var key=net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
