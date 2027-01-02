@@ -263,7 +263,8 @@ public final class StandaloneCrafterMenu extends AbstractContainerMenu {
   for(int i=0;i<28;i++){final int k=i;int x=i==27?222:8+(i%9)*18;int y=i==27?109:i<18?99+(i/9)*30:159;
    addSlot(new Slot(c,i,x,y){
     public boolean mayPlace(ItemStack s){return k<18?(be==null||be.canPlaceItem(k,s)):k==27&&V179RefineryMaterials.speed(s);}
-    public int getMaxStackSize(){return k==27?16:64;}
+    public int getMaxStackSize(){return 64;}
+    public int getMaxStackSize(ItemStack stack){return Math.min(64,stack.getMaxStackSize());}
     public void setChanged(){super.setChanged();if(be!=null)be.inventoryChanged();}
    });
   }
