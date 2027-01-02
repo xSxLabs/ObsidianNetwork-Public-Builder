@@ -99,21 +99,38 @@ def be(s):
  s=s[:a]+r''' private boolean compatible(FluidState f){
   return f.isSource()&&!f.isEmpty()&&(water==0||fluid==f.getType());
  }
+ // Only vanilla water is renewable. For all other fluids, require an actual
+ // removable liquid source, not a fluid held inside another solid block.
+ private boolean usableSource(ServerLevel w,BlockPos at,FluidState f){
+  if(!compatible(f))return false;
+  if(f.getType()==net.minecraft.world.level.material.Fluids.WATER)return true;
+  BlockState state=w.getBlockState(at);
+  return !state.hasBlockEntity()&&state.getBlock()==f.createLegacyBlock().getBlock();
+ }
+ private boolean drainSource(ServerLevel w){
+  if(source==null||!w.hasChunkAt(source))return false;
+  FluidState f=w.getFluidState(source);
+  if(!usableSource(w,source,f)||f.getType()!=fluid){source=null;return false;}
+  if(fluid==net.minecraft.world.level.material.Fluids.WATER)return true;
+  BlockPos at=source;
+  source=null;
+  // A successful world mutation is required before committing any FE or mB.
+  return w.setBlock(at,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),3);
+ }
  private boolean useSource(ServerLevel w,BlockPos here){
   if(source!=null){
    if(V47PumpTickets.ready(w,here,source)){
     FluidState f=w.getFluidState(source);
-    if(compatible(f)){fluid=f.getType();return true;}
+    if(usableSource(w,source,f)){fluid=f.getType();return true;}
     source=null;
    }else return false;
   }
-  // Immediate adjacent source detection. Preserve the existing infinite
-  // source behavior, not destructive world-fluid removal.
+  // Prefer adjacent sources. Water is renewable; other sources are drained.
   for(Direction side:Direction.values()){
    BlockPos at=here.relative(side);
    if(w.hasChunkAt(at)){
     FluidState f=w.getFluidState(at);
-    if(compatible(f)){source=at;fluid=f.getType();return true;}
+    if(usableSource(w,at,f)){source=at.immutable();fluid=f.getType();return true;}
    }
   }
   long now=w.getGameTime();
@@ -135,7 +152,7 @@ def be(s):
     int i=scanOffset++,xz=i%area;
     at.set(x0+xz%width,minY+i/area,z0+xz/width);
     FluidState f=w.getFluidState(at);
-    if(compatible(f)){source=at.immutable();fluid=f.getType();return true;}
+    if(usableSource(w,at,f)){source=at.immutable();fluid=f.getType();return true;}
    }
    if(scanOffset>=volume){scanChunk++;scanOffset=0;V47PumpTickets.release(w,here);}
   }
@@ -151,11 +168,16 @@ def be(s):
   int batches=Math.min(1+be.speedLevel(),(MAX_WATER-be.water)/1000);
   batches=(int)Math.min((long)batches,be.energy/200L);
   if(batches<=0){be.drawing=false;V47PumpTickets.release(world,pos);return;}
-  be.energy-=200L*batches;
-  be.water+=1000*batches;
-  be.drawing=true;
-  be.setChanged();
-  V47PumpTickets.release(world,pos);
+  int completed=0;
+  for(int i=0;i<batches;i++){
+   if(i>0&&!be.useSource(world,pos))break;
+   if(!be.drainSource(world))break;
+   be.energy-=200L;
+   be.water+=1000;
+   completed++;
+  }
+  be.drawing=completed>0;
+  if(completed>0){be.setChanged();V47PumpTickets.release(world,pos);}
  }
  @Override public void setRemoved(){
   if(level instanceof ServerLevel w)V47PumpTickets.release(w,worldPosition);
@@ -193,4 +215,10 @@ p=R/"data/obsidiannetwork/worldgen/structure_set/abandoned_reactor_facility.json
 v=json.loads(p.read_text("utf8"));assert v["placement"]["spacing"]==24,v
 v["placement"]["spacing"]=29
 p.write_text(json.dumps(v,indent=2)+"\n","utf8")
+source=(J/"pump/ElectricWaterPumpBlockEntity.java").read_text("utf8")
+assert "if(fluid==net.minecraft.world.level.material.Fluids.WATER)return true;" in source
+assert "if(!be.drainSource(world))break;" in source
+assert source.index("if(!be.drainSource(world))break;")<source.index("be.water+=1000;")
+assert "be.water+=1000*batches;" not in source
+print("V50_PUMP_WATER_RENEWABLE_OTHER_SOURCE_DRAIN_BEFORE_CREDIT_PASS")
 print("V47_ELECTRICAL_PUMP_TRANSIENT_CHUNKS_64_CUBED_STRUCTURE_SPACING_SOURCE_PASS")
