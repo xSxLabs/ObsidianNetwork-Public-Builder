@@ -6182,3 +6182,5 @@ jobs:
 # v14 rebuild: apply backpack yaw at final render submission, retaining existing scale.
 
 # Explicit test build: detailed MK25-48 materials and creative armor stand display; delivery numbering only.
+
+# Explicit build: reference gallery armor artwork, legacy asset SHA256 protection and all three exhibition commands.
