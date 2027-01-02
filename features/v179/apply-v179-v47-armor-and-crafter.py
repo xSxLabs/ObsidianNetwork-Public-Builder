@@ -511,21 +511,22 @@ import dev.obsidiannetwork.ObsidianNetwork;
 public final class V48ArmorDisplay {
  private V48ArmorDisplay(){}
  public static int spawn(ServerPlayer player,int group){
-  if(!player.isCreative()||(group!=1&&group!=2))return 0;
-  int first=group==1?1:25;
+  if(!player.isCreative()||group<0||group>2)return 0;
+  int first=group==2?25:1;
+  int count=group==0?48:24;
   var level=player.level();
   int dir=Math.floorMod(Math.round(player.getYRot()/90F),4);
   int[] dx={0,-1,0,1},dz={1,0,-1,0};
   int fx=dx[dir],fz=dz[dir],rx=-fz,rz=fx;
   double bx=Math.floor(player.getX())+.5+fx*4, bz=Math.floor(player.getZ())+.5+fz*4;
   double y=Math.floor(player.getY());
-  List<ArmorStand> stands=new ArrayList<>(24);
-  for(int i=0;i<24;i++){
+  List<ArmorStand> stands=new ArrayList<>(count);
+  for(int i=0;i<count;i++){
    int tier=i+first;
-   double x=bx+rx*(i*2-23),z=bz+rz*(i*2-23);
+   double x=bx+rx*(i*2-(count-1)),z=bz+rz*(i*2-(count-1));
    ArmorStand stand=new ArmorStand(level,x,y,z);
    if(!level.hasChunkAt(stand.blockPosition())||!level.noCollision(stand)){
-    player.sendSystemMessage(Component.literal("Armor display: need 48 blocks of clear, loaded space."));
+    player.sendSystemMessage(Component.literal("Armor display: need "+(count*2)+" blocks of clear, loaded space."));
     return 0;
    }
    stand.setYRot(dir*90F+180F);
@@ -534,7 +535,7 @@ public final class V48ArmorDisplay {
    stand.setNoGravity(true);
    stand.setShowArms(true);
    stand.setNoBasePlate(true);
-   stand.addTag(group==1?"xsxlabs_mk1_24_display":"xsxlabs_mk25_48_display");
+   stand.addTag(tier<=24?"xsxlabs_mk1_24_display":"xsxlabs_mk25_48_display");
    switch(tier){
 '''
 for tier in range(1,49):
@@ -547,7 +548,7 @@ display+=r'''    default -> throw new IllegalStateException("Invalid display tie
    }
    stands.add(stand);
   }
-  List<ArmorStand> added=new ArrayList<>(24);
+  List<ArmorStand> added=new ArrayList<>(count);
   for(ArmorStand stand:stands){
    if(!level.addFreshEntity(stand)){
     for(ArmorStand previous:added)previous.discard();
@@ -556,13 +557,15 @@ display+=r'''    default -> throw new IllegalStateException("Invalid display tie
    }
    added.add(stand);
   }
-  player.sendSystemMessage(Component.literal("Displayed 24 complete suits: MK"+first+" through MK"+(first+23)+"."));
-  return 24;
+  player.sendSystemMessage(Component.literal("Displayed "+count+" complete suits: MK"+first+" through MK"+(first+count-1)+"."));
+  return count;
  }
 }
 '''
 (J/"powerarmor/V48ArmorDisplay.java").write_text(display,"utf8")
-edit("powerarmor/PowerArmorCommands.java",lambda s:once(s,'Commands.literal("powerarmor")','Commands.literal("powerarmor").then(Commands.literal("display").requires(src->src.getEntity() instanceof net.minecraft.server.level.ServerPlayer p&&p.isCreative()).executes(c->V48ArmorDisplay.spawn(c.getSource().getPlayerOrException(),2)).then(Commands.literal("1").executes(c->V48ArmorDisplay.spawn(c.getSource().getPlayerOrException(),1))).then(Commands.literal("2").executes(c->V48ArmorDisplay.spawn(c.getSource().getPlayerOrException(),2))))'))
+edit("powerarmor/PowerArmorCommands.java",lambda s:once(s,'Commands.literal("powerarmor")','Commands.literal("powerarmor").then(Commands.literal("display").requires(src->src.getEntity() instanceof net.minecraft.server.level.ServerPlayer p&&p.isCreative()).executes(c->V48ArmorDisplay.spawn(c.getSource().getPlayerOrException(),0)).then(Commands.literal("1").executes(c->V48ArmorDisplay.spawn(c.getSource().getPlayerOrException(),1))).then(Commands.literal("2").executes(c->V48ArmorDisplay.spawn(c.getSource().getPlayerOrException(),2))))'))
 assert display.count("stand.setItemSlot(")==192
 assert display.count("case ")==48
-print("V49_ARMOR_DISPLAY_COMMAND_TWO_GROUPS_48_FULL_SUIT_MAPPINGS_PASS")
+assert "int count=group==0?48:24;" in display
+assert "i*2-(count-1)" in display
+print("V49_ARMOR_DISPLAY_COMMAND_ALL_48_AND_TWO_GROUPS_PASS")
