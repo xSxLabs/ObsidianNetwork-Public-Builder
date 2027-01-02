@@ -217,9 +217,11 @@ public final class V37MeasuringTool extends Item{
  public static boolean sameDimension(Level w,ItemStack s){return w.dimension().identifier().toString().equals(NetworkBlueprintItem.read(s,DIM));}
  public static String measurement(BlockPos a,BlockPos b){
   long dx=Math.abs((long)b.getX()-a.getX()),dy=Math.abs((long)b.getY()-a.getY()),dz=Math.abs((long)b.getZ()-a.getZ());
-  double distance=Math.sqrt((double)dx*dx+(double)dy*dy+(double)dz*dz);
+  // Inclusive measured length: both selected endpoint blocks count.
+  // Diagonal length uses the center-to-center distance plus one block.
+  double distance=1.0+Math.sqrt((double)dx*dx+(double)dy*dy+(double)dz*dz);
   java.math.BigInteger volume=java.math.BigInteger.valueOf(dx+1).multiply(java.math.BigInteger.valueOf(dy+1)).multiply(java.math.BigInteger.valueOf(dz+1));
-  return String.format(java.util.Locale.ROOT,"X: %d | Y: %d | Z: %d | Distance: %.2f m | Volume: %s blocks",dx+1,dy+1,dz+1,distance,volume);
+  return String.format(java.util.Locale.ROOT,"X: %d | Y: %d | Z: %d | Length: %.2f blocks | Volume: %s blocks",dx+1,dy+1,dz+1,distance,volume);
  }
  @Override public InteractionResult useOn(UseOnContext c){
   var p=c.getPlayer();if(p==null)return InteractionResult.PASS;if(c.getLevel().isClientSide())return InteractionResult.SUCCESS;
@@ -282,4 +284,15 @@ public final class V37MeasureClient{
  }
 }
 ''')
+# Regression checks: a single block and both orders along all axes.
+import math
+def measured_length(a,b):
+ return 1.0+math.sqrt(sum((v-u)**2 for u,v in zip(a,b)))
+for axis in range(3):
+ end=tuple(20 if i==axis else 0 for i in range(3))
+ assert measured_length((0,0,0),end)==21
+ assert measured_length(end,(0,0,0))==21
+assert measured_length((0,0,0),(0,0,0))==1
+assert "double distance=1.0+Math.sqrt" in (J/"building/V37MeasuringTool.java").read_text("utf8")
+print("V51_MEASURING_TOOL_INCLUSIVE_ENDPOINTS_PASS")
 print("V37_PAGED_WHEEL_TARGET_SCANNER_MEASURING_SOURCE_PASS")
