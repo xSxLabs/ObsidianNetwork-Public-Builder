@@ -42,181 +42,19 @@ designs=[
 ("Celestial","e8e7de","c3a35a","ffe69a","whiteeyes","star","wings"),
 ("Void Lord","22132f","0b0812","b63aff","triple","runes","horns")]
 parts=("helmet","chestplate","leggings","boots")
-protected={p:digest(p) for p in A.rglob("*") if p.is_file() and re.search(r'power_armor_(?:visual_|firstperson_)?mk(?:[1-9]|1[0-9]|2[0-4])(?:[_.]|$)',p.name)}
+def is_legacy_armor_asset(p):
+ if not p.is_file() or not p.name.startswith("power_armor"):return False
+ m=re.search(r'_mk(\d+)',p.name)
+ return not m or int(m.group(1))<=24
+protected={p:digest(p) for p in A.rglob("*") if is_legacy_armor_asset(p)}
+protected.update({p:digest(p) for p in D.glob("power_armor*") if is_legacy_armor_asset(p)})
 def rgb(h):return tuple(int(h[i:i+2],16) for i in (0,2,4))
 def shade(c,f):return tuple(max(0,min(255,round(x*f))) for x in c)+(255,)
-def flat_art(tier,style,legging=False):
- name,shell,secondary,accent,visor,mark,shape=style
- base,sub,lit=map(rgb,(shell,secondary,accent)); rng=random.Random(47500+tier)
- im=Image.new("RGBA",(64,32));d=ImageDraw.Draw(im)
- # Standard humanoid UVs, full panel faces, authored details, not a recolor.
- def panel(x,y,w,h,kind):
-  for yy in range(h):
-   for xx in range(w):
-    edge=xx==0 or yy==0 or xx==w-1 or yy==h-1
-    color=sub if edge else base
-    if shape in ("tactical","radio","hunter") and not edge:
-     color=(base,base,sub)[((xx//2+yy//3+tier+rng.randrange(3))%3)]
-    d.point((x+xx,y+yy),shade(color,(.78 if edge else 1.03)+rng.uniform(-.10,.10)))
-  if h>4:
-   d.line((x+1,y+1,x+w-2,y+1),fill=shade(base,1.28))
-   if kind!="helmet":d.line((x+1,y+h-2,x+w-2,y+h-2),fill=shade(sub,.7))
-  if kind in ("arm","leg") and h>=9:
-   d.rectangle((x+1,y+4,x+w-2,y+6),fill=shade(sub,1.15))
-   if shape in ("speed","reverse","flight","cyber","wings","horns","spikes","eldritch"):
-    d.line((x+1,y+2,x+1,y+h-3),fill=shade(lit,.95))
-   elif shape in ("heavy","mecha","halo","reactor"):
-    d.point((x+w-2,y+2),fill=shade(lit,1.1))
-    d.point((x+w-2,y+h-3),fill=shade(lit,.9))
- def cube(u,v,w,h,dep,kind):
-  panel(u+dep,v,w,dep,kind)
-  panel(u+dep+w,v,w,dep,kind)
-  for x,ww in ((u,dep),(u+dep,w),(u+dep+w,dep),(u+2*dep+w,w)):
-   panel(x,v+dep,ww,h,kind)
- cube(0,0,8,8,8,"helmet")
- cube(16,16,8,12,4,"body")
- cube(40,16,4,12,4,"arm")
- cube(0,16,4,12,4,"leg")
- # Distinct head face shapes (8x8 front).
- x,y=8,8
- def rect(a,b,c,e,color):d.rectangle((x+a,y+b,x+c,y+e),fill=shade(color,1))
- def line(coords,color):d.line([(x+a,y+b) for a,b in coords],fill=shade(color,1))
- dark=(9,12,17);white=(230,241,247)
- if visor in ("visor","wide","slit"):
-  rect(0,2,7,4 if visor!="slit" else 3,dark)
-  rect(1,3,6,3,lit)
-  if visor=="wide":rect(1,2,6,2,lit);rect(2,4,5,4,lit)
- elif visor in ("goggles","redlens","eyes","whiteeyes","triple"):
-  rect(0,2,7,4,dark)
-  rect(1,2,2,3,lit if visor!="whiteeyes" else white)
-  rect(5,2,6,3,lit if visor!="whiteeyes" else white)
-  if visor=="triple":rect(3,1,4,1,lit)
- elif visor=="face":
-  rect(1,1,6,7,(195,148,113));rect(1,0,6,2,sub)
-  rect(1,3,2,3,dark);rect(5,3,6,3,dark);rect(3,6,4,6,(116,64,56))
- elif visor=="alien":
-  line([(0,1),(2,2),(3,4)],lit);line([(7,1),(5,2),(4,4)],lit)
-  rect(2,5,5,6,dark);rect(3,6,4,6,lit)
- else:
-  rect(1,2,6,3,dark);rect(2,2,2,3,lit);rect(5,2,5,3,lit)
-  rect(2,5,5,7,sub)
- if visor!="face":
-  if shape in ("antenna","heavy","mecha","hunter"):rect(2,5,5,6,sub);line([(2,6),(5,6)],lit)
-  if shape in ("bat","fins"):rect(2,5,5,7,(154,113,90))
- # Accent material swatch for real geometry; no per-frame texture generation.
- d.rectangle((32,0,63,15),fill=shade(lit,.85))
- for yy in range(0,16,3):d.line((32,yy,63,yy),fill=shade(lit,1.15))
- # Individually drawn chest symbols.
- x,y=20,20
- rect(0,0,7,11,base);rect(0,0,7,1,sub);rect(0,10,7,11,sub)
- rect(0,2,0,9,sub);rect(7,2,7,9,sub)
- marks={
- "harness":["10000001","01000010","00100100","00011000","00011000"],
- "pouches":["01100110","01100110","01100110","00000000","01111110"],
- "bolt":["00011000","00110000","01111100","00011000","00110000"],
- "reverse":["00110000","00011000","00111110","00110000","01100000"],
- "segments":["01111110","00100100","01111110","00100100","01111110"],
- "bat":["10000001","11011011","11111111","01111110","00100100"],
- "bird":["11000011","01100110","00111100","00011000","00000000"],
- "diamond":["00111100","01100110","01111010","00101100","00011000"],
- "shield":["01111110","01011010","01011010","00100100","00011000"],
- "core":["00111100","01000010","01011010","01000010","00111100"],
- "star":["00011000","01011010","00111100","00111100","01000010"],
- "runes":["01000010","01100110","00111100","01011010","01000010"],
- "hazard":["11001100","10011001","00110011","01100110","11001100"],
- "circuit":["10011001","11011011","01011010","01111110","01000010"],
- "rib":["01111110","01011010","01111110","01011010","01111110"],
- "net":["01010101","10101010","01010101","10101010","01010101"],
- "eye":["00111100","01000010","01111110","01011010","00111100"]}
- for yy,row in enumerate(marks[mark]):
-  for xx,v in enumerate(row):
-   if v=="1":rect(xx,yy+3,xx,yy+3,lit)
- if legging:
-  # Legging plate and articulated knee details.
-  for yy in (23,27):d.line((4,yy,7,yy),fill=shade(sub,1.15))
- return im
-# V48: preserve the actual hand-authored MK1-24 material relief at native
-# resolution; add individual face plates, chest marks and segmented limbs.
-# Every pixel is resolved at build time, never during rendering.
-def art(tier,style,legging=False):
- name,shell,secondary,accent,visor,mark,shape=style
- base,sub,lit=map(rgb,(shell,secondary,accent))
- flat=flat_art(tier,style,legging)
- # Pair different established panel layouts with the requested silhouette.
- refs=(6,14,2,17,4,18,7,10,12,5,16,3,22,11,19,15,24,9,21,8,13,20,23,1)
- ref=refs[tier-25]
- folder="humanoid_leggings" if legging else "humanoid"
- key="power_armor"+(f"_mk{ref}" if ref>1 else "")
- legacy=Image.open(A/f"textures/entity/equipment/{folder}/{key}.png").convert("RGBA")
- assert legacy.size==(64,32)
- # Classify each reference pixel by luminance and local contrast, preserving
- # its mechanical seams, raised bevels, shadows, highlights and rivets.
- def luminance(p):return (.299*p[0]+.587*p[1]+.114*p[2])/255
- def mix(a,b,t):return tuple(round(x*(1-t)+y*t) for x,y in zip(a,b))
- def material(p,primary,secondary,highlight):
-  v=luminance(p);hi=max(p[:3])/255;lo=min(p[:3])/255
-  if hi<.24:return shade(secondary,.55+hi*1.4)
-  if lo>.72:return shade(highlight,.78+.32*v)
-  # Chromatic panels versus dark alloy: retain the texture's high-frequency relief.
-  c=primary if hi-lo>.20 or v>.42 else secondary
-  f=.52+.95*hi+.26*v
-  return shade(c,f)
- out=Image.new("RGBA",(64,32)); d=ImageDraw.Draw(out)
- for y in range(32):
-  for x in range(64):
-   p=legacy.getpixel((x,y));q=flat.getpixel((x,y))
-   if p[3]:
-    out.putpixel((x,y),material(p,base,sub,mix(base,lit,.48)))
-   elif q[3]:
-    out.putpixel((x,y),shade(q[:3],.85))
- # A fitted helmet face: use the reference helmet's real relief and overlay
- # only the eyes/visor, never replace the entire face with a flat rectangle.
- for y in range(8,16):
-  for x in range(8,16):
-   q=flat.getpixel((x,y));p=legacy.getpixel((x,y))
-   if not q[3]:continue
-   if q[:3] in (lit,(230,241,247),(9,12,17),(195,148,113),(154,113,90),(116,64,56)):
-    out.putpixel((x,y),shade(q[:3],.94+.12*luminance(p)))
- # Individual plate patterns, with directional lighting rather than noise.
- # The front chest remains the original shaded mechanical breastplate.
- # Draw each insignia as inlaid metal or a recessed circuit.
- for y in range(23,28):
-  for x in range(20,28):
-   if flat.getpixel((x,y))[:3]==lit:
-    old=out.getpixel((x,y))
-    out.putpixel((x,y),shade(mix(lit,old[:3],.16),1.12 if y<25 else .84))
- # Style-specific surface treatment on visible limb and torso faces.
- # These are one-pixel seams in the original atlas, not additional geometry.
- def pixel(x,y,c,f=1):
-  if out.getpixel((x,y))[3]:d.point((x,y),fill=shade(c,f))
- for u in (0,40):
-  for face in range(4):
-   x=u+face*4
-   if shape in ("tactical","radio","hunter"):
-    for j in range(3):
-     pixel(x+1,21+j*3,sub,.78);pixel(x+2,22+j*3,base,1.25)
-    pixel(x+2,29,lit,.72)
-   elif shape in ("speed","reverse","fins","cape","cloak","flight"):
-    for j in range(8):
-     pixel(x+1+(j//3)%2,22+j,lit,.85+(.25 if j<3 else 0))
-   elif shape in ("spikes","dome","eldritch","horns"):
-    for j in range(3):
-     pixel(x+1,22+j*3,lit,.68);pixel(x+2,23+j*3,base,1.18)
-   else:
-    for j in (21,25,29):
-     pixel(x+1,j,base,1.35);pixel(x+2,j+1,sub,.65)
-    pixel(x+2,24,lit,.9)
- # Fixed material palette for extra geometry: brushed shell, dark seams,
- # highlighted edges, accents. Existing UVs and cuboid count are unchanged.
- for y in range(16):
-  for x in range(32,64):
-   f=.72+.32*((x+y)%5)/4
-   c=sub if y in (0,7,15) or x in (32,63) else (lit if y in (2,8) else base)
-   d.point((x,y),fill=shade(c,f))
- return out
+# The reference-specific high-resolution art is isolated from registrations.
+exec(compile(Path(__file__).with_name("v49-armor-reference-art.py").read_text("utf8"),"v49-armor-reference-art.py","exec"))
 # Model extras, in humanoid coordinates. Each set has its own silhouette.
 # (parent,x,y,z,w,h,d,angle about Z). Head and torso are fitted, not entities.
-def extras(shape):
+def previous_extras(shape):
  def pair(parent,x,y,z,w,h,d,r=0):
   return [(parent,x,y,z,w,h,d,r),(parent,-x-w,y,z,w,h,d,-r)]
  if shape=="wings":
@@ -244,6 +82,37 @@ def extras(shape):
  if shape=="hunter":return [("head",3,-5,-2,2,3,5,0)]+pair("body",3,1,3,2,7,2)
  if shape=="eldritch":return pair("head",3,-10,-1,2,4,2,-.5)+pair("body",4,0,-2,3,4,5,-.2)
  raise AssertionError(shape)
+# Small static fitted plates, not animated meshes. Attach shoulder pads to
+# the existing arm parts so no new runtime pose update is needed.
+def extras(shape):
+ def pair(parent,x,y,z,w,h,d,r=0):
+  return [(parent,x,y,z,w,h,d,r),(parent,-x-w,y,z,w,h,d,-r)]
+ base=previous_extras(shape)
+ if shape=="wings":
+  # Five long tapered-looking feathers per side, following the reference.
+  base=sum((pair("body",3+i*.65,-1.5+i*2.15,3.1,10-i*1.2,1.25,.85,-.77+i*.21) for i in range(5)),[])
+ elif shape=="horns":
+  base=pair("head",3,-9.5,-.8,2,4,2,-.55)+pair("head",5.2,-12,-.8,1.5,3.2,1.5,-.9)+pair("body",4,-.8,-2.4,3,2.5,5,-.3)
+ elif shape=="dome":
+  base=[("head",-4,-8,1.8,8,4.75,6.5,0),("head",-3.6,-7.5,7,7.2,3.5,2.25,0),("body",-2,1,3,4,10,2,0)]
+ elif shape=="hunter":
+  base=pair("head",3.8,-5.5,1.8,1.25,6,1.5,-.18)+pair("head",3.9,-5.2,3.8,1.3,5.5,1.5,-.12)
+ elif shape=="spikes":
+  base=pair("head",3,-9.5,.8,1.8,4.5,1.8,-.52)+pair("body",4,-1.5,-1.5,2.5,4,3.5,-.6)
+ elif shape=="bat":
+  base=pair("head",3.1,-12.1,-.3,1.2,4.7,1.5,-.07)+[("body",-4,1,3,8,14,.65,0)]
+ elif shape=="hood":
+  base=[("head",-4.55,-9.0,-4.4,9.1,1.6,8.8,0),("body",-4,1,3,8,9,.8,0)]
+ elif shape=="heavy":
+  base=pair("body",3.7,0,-2.6,2.2,3.1,5.2,-.08)
+ elif shape=="mecha":
+  base=pair("body",2,2,3,3,8,3)+pair("body",4.1,.1,-2.7,2.5,3.1,5.4)
+ if shape not in ("speed","reverse","fins","cape","cloak","cyber","hood"):
+  w=4.8 if shape in ("heavy","mecha","halo","wings","guard") else 4.2
+  h=2.1 if shape in ("heavy","mecha","halo") else 1.65
+  base += [("left_arm",-1.1,-2.25,-2.35,w,h,4.7,0),("right_arm",1.1-w,-2.25,-2.35,w,h,4.7,0)]
+ assert len(base)<=12,(shape,len(base))
+ return base
 # Clone the existing registrations exactly, rather than change stats or IDs.
 def clone(s,pattern):
  found=list(re.finditer(pattern,s,re.M|re.S));assert found,pattern
@@ -324,9 +193,9 @@ for tier,style in enumerate(designs,25):
  body.save(A/f"textures/entity/equipment/humanoid/{key}.png")
  legs.save(A/f"textures/entity/equipment/humanoid_leggings/{key}.png")
  # First-person player texture uses the native 64x64 arm UV; keep same UV convention as MK24.
- fp=Image.new("RGBA",(64,64))
- arm=body.crop((40,16,56,32));fp.paste(arm,(40,16))
- fp.paste(arm.transpose(Image.Transpose.FLIP_LEFT_RIGHT),(32,48))
+ fp=Image.new("RGBA",(64*S,64*S))
+ arm=body.crop((40*S,16*S,56*S,32*S));fp.paste(arm,(40*S,16*S))
+ fp.paste(arm.transpose(Image.Transpose.FLIP_LEFT_RIGHT),(32*S,48*S))
  fp.save(A/f"textures/entity/power_armor_firstperson_mk{tier}.png")
  dump(A/f"equipment/{key}.json",{"layers":{"humanoid":[{"texture":"obsidiannetwork:"+key}],"humanoid_leggings":[{"texture":"obsidiannetwork:"+key}]}})
  for part in parts:
@@ -334,7 +203,7 @@ for tier,style in enumerate(designs,25):
   # Explicit icon mask from native armor item; match the bespoke body panel art.
   old=Image.open(A/f"textures/item/power_armor_mk24_{part}.png").convert("RGBA")
   icon=Image.new("RGBA",old.size);d=ImageDraw.Draw(icon)
-  base,sub,lit=map(rgb,style[1:4])
+  base,sub,lit=map(rgb,(LOOKS[tier-25][0],LOOKS[tier-25][1],LOOKS[tier-25][3]))
   for yy in range(old.height):
    for xx in range(old.width):
     q=old.getpixel((xx,yy))
@@ -347,7 +216,7 @@ for tier,style in enumerate(designs,25):
    for yy in range(5):
     for xx in range(6):
      if 0<=5+xx<old.width and 0<=4+yy<old.height and old.getpixel((5+xx,4+yy))[3]:
-      d.point((5+xx,4+yy),fill=body.getpixel((9+xx,9+yy)))
+      d.point((5+xx,4+yy),fill=body.getpixel(((9+xx)*S+S//2,(9+yy)*S+S//2)))
   icon.save(A/f"textures/item/{ident}.png")
   for folder in ("models/item","items"):
    oldp=A/f"{folder}/power_armor_mk24_{part}.json"
@@ -363,13 +232,14 @@ for tier,style in enumerate(designs,25):
   for xx in range(atlas.width):
    q=atlas.getpixel((xx,yy))
    if q[3]:
-    c=rgb(style[1]) if q[0]>q[2]+30 and q[1]>q[2]+20 else rgb(style[2])
-    if min(q[:3])>165:c=rgb(style[3])
+    c=rgb(LOOKS[tier-25][0]) if q[0]>q[2]+30 and q[1]>q[2]+20 else rgb(LOOKS[tier-25][1])
+    if min(q[:3])>165:c=rgb(LOOKS[tier-25][3])
     atlas.putpixel((xx,yy),shade(c,.65+.45*max(q[:3])/255))
- atlas.paste(body,(0,0))
- # Only replace mapped outer-leg texels; animation's inner hardware remains.
- atlas.paste(legs.crop((0,16,16,32)),(0,48))
- ImageDraw.Draw(atlas).rectangle((112,112,127,127),fill=shade(rgb(style[3]),1))
+ atlas=atlas.resize((256,256),Image.Resampling.NEAREST)
+ atlas.paste(body.resize((128,64),Image.Resampling.BOX),(0,0))
+ # Keep original normalized Gecko UV positions and inner hardware.
+ atlas.paste(legs.crop((0,16*S,16*S,32*S)).resize((32,32),Image.Resampling.BOX),(0,96))
+ ImageDraw.Draw(atlas).rectangle((224,224,255,255),fill=shade(rgb(LOOKS[tier-25][3]),1))
  atlas.save(A/f"textures/entity/{vkey}.png")
  model=read(A/"geckolib/models/entity/power_armor_visual_mk24.geo.json")
  geo=model["minecraft:geometry"][0];geo["description"]["identifier"]="geometry."+vkey
@@ -377,9 +247,14 @@ for tier,style in enumerate(designs,25):
  geo["description"]["visible_bounds_height"]=4.5
  idx={b["name"]:b for b in geo["bones"]}
  for i,(parent,x,y,z,ww,hh,dd,rot) in enumerate(extras(style[-1])):
-  py=25 if parent=="head" else 24
-  origin=[x,py-y-hh,z]
-  idx["helmet" if parent=="head" else "spine"].setdefault("cubes",[]).append({"origin":origin,"size":[ww,hh,dd],"pivot":[x+ww/2,py-y-hh/2,z+dd/2],"rotation":[0,0,-round(rot*57.29578,4)],"uv":{side:{"uv":[112,112],"uv_size":[1,1]} for side in ("north","south","east","west","up","down")},"inflate":0})
+  if parent in ("left_arm","right_arm"):
+   bone=idx[parent];px,py,pz=bone["pivot"]
+   origin=[px-x-ww,py-y-hh,pz+z]
+  else:
+   py=25 if parent=="head" else 24
+   bone=idx["helmet" if parent=="head" else "spine"]
+   origin=[x,py-y-hh,z]
+  bone.setdefault("cubes",[]).append({"origin":origin,"size":[ww,hh,dd],"pivot":[origin[0]+ww/2,origin[1]+hh/2,origin[2]+dd/2],"rotation":[0,0,-round(rot*57.29578,4)],"uv":{side:{"uv":[112,112],"uv_size":[1,1]} for side in ("north","south","east","west","up","down")},"inflate":0})
  dump(A/f"geckolib/models/entity/{vkey}.geo.json",model)
  # Same animation tracks and bone names, plus static child geometry.
  shutil.copyfile(A/"geckolib/animations/entity/power_armor_visual_mk24.animation.json",A/f"geckolib/animations/entity/{vkey}.animation.json")
@@ -466,8 +341,15 @@ assert len({digest(A/f"textures/entity/equipment/humanoid/power_armor_mk{t}.png"
 for t in range(1,49):
  p=A/f"textures/entity/power_armor_firstperson_mk{t}.png"
  assert p.is_file(),("missing first-person armor texture",t)
- with Image.open(p) as im: assert im.size==(64,64),(t,im.size)
+ with Image.open(p) as im: assert im.size==((64,64) if t<=24 else (64*S,64*S)),(t,im.size)
 print("V47_FIRSTPERSON_ARM_TEXTURE_CACHE_MK1_TO_MK48_PASS")
+for t in range(25,49):
+ for layer in ("humanoid","humanoid_leggings"):
+  with Image.open(A/f"textures/entity/equipment/{layer}/power_armor_mk{t}.png") as im:
+   assert im.size==(256,128),(t,layer,im.size)
+   assert len(im.getcolors(im.width*im.height))>32,(t,layer,"insufficient relief")
+ assert len(extras(designs[t-25][-1]))<=12
+print("V49_REFERENCE_ART_24_NATIVE_UV_SETS_LEGACY_SHA256_UNCHANGED_PASS")
 # Real standalone 16-program autocrafter. Preserve the existing 0..16 speed
 # scheduling and FE cost per craft at 16. At 64, four complete atomic crafts
 # per server tick, bounded by a dimension-wide time budget.
