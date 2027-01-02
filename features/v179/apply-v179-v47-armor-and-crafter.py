@@ -239,7 +239,14 @@ for tier,style in enumerate(designs,25):
  atlas.paste(body.resize((128,64),Image.Resampling.BOX),(0,0))
  # Keep original normalized Gecko UV positions and inner hardware.
  atlas.paste(legs.crop((0,16*S,16*S,32*S)).resize((32,32),Image.Resampling.BOX),(0,96))
- ImageDraw.Draw(atlas).rectangle((224,224,255,255),fill=shade(rgb(LOOKS[tier-25][3]),1))
+ # Four static material swatches for the extra geometry, in the existing
+ # 128-unit atlas UV grid. Match wings/horns/capes rather than tint everything.
+ detail_colors=[rgb(LOOKS[tier-25][3]),rgb(LOOKS[tier-25][0]),rgb(LOOKS[tier-25][2]),rgb(LOOKS[tier-25][1])]
+ if tier==33:detail_colors[1]=(139,19,29)
+ if tier==34:detail_colors[1]=(15,17,22)
+ for index,color in enumerate(detail_colors):
+  xx=224+index*8
+  ImageDraw.Draw(atlas).rectangle((xx,224,xx+7,231),fill=shade(color,1.02))
  atlas.save(A/f"textures/entity/{vkey}.png")
  model=read(A/"geckolib/models/entity/power_armor_visual_mk24.geo.json")
  geo=model["minecraft:geometry"][0];geo["description"]["identifier"]="geometry."+vkey
@@ -254,7 +261,11 @@ for tier,style in enumerate(designs,25):
    py=25 if parent=="head" else 24
    bone=idx["helmet" if parent=="head" else "spine"]
    origin=[x,py-y-hh,z]
-  bone.setdefault("cubes",[]).append({"origin":origin,"size":[ww,hh,dd],"pivot":[origin[0]+ww/2,origin[1]+hh/2,origin[2]+dd/2],"rotation":[0,0,-round(rot*57.29578,4)],"uv":{side:{"uv":[112,112],"uv_size":[1,1]} for side in ("north","south","east","west","up","down")},"inflate":0})
+  material=2 if parent in ("left_arm","right_arm") else 1
+  if style[-1] in ("wings","horns","spikes","eldritch") and parent not in ("left_arm","right_arm"):material=0
+  if style[-1] in ("bat","hood") and parent=="body":material=3
+  uvx=112+material*4
+  bone.setdefault("cubes",[]).append({"origin":origin,"size":[ww,hh,dd],"pivot":[origin[0]+ww/2,origin[1]+hh/2,origin[2]+dd/2],"rotation":[0,0,-round(rot*57.29578,4)],"uv":{side:{"uv":[uvx,112],"uv_size":[1,1]} for side in ("north","south","east","west","up","down")},"inflate":0})
  dump(A/f"geckolib/models/entity/{vkey}.geo.json",model)
  # Same animation tracks and bone names, plus static child geometry.
  shutil.copyfile(A/"geckolib/animations/entity/power_armor_visual_mk24.animation.json",A/f"geckolib/animations/entity/{vkey}.animation.json")
