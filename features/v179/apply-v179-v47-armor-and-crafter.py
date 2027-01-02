@@ -45,7 +45,7 @@ parts=("helmet","chestplate","leggings","boots")
 protected={p:digest(p) for p in A.rglob("*") if p.is_file() and re.search(r'power_armor_(?:visual_|firstperson_)?mk(?:[1-9]|1[0-9]|2[0-4])(?:[_.]|$)',p.name)}
 def rgb(h):return tuple(int(h[i:i+2],16) for i in (0,2,4))
 def shade(c,f):return tuple(max(0,min(255,round(x*f))) for x in c)+(255,)
-def art(tier,style,legging=False):
+def flat_art(tier,style,legging=False):
  name,shell,secondary,accent,visor,mark,shape=style
  base,sub,lit=map(rgb,(shell,secondary,accent)); rng=random.Random(47500+tier)
  im=Image.new("RGBA",(64,32));d=ImageDraw.Draw(im)
@@ -135,6 +135,85 @@ def art(tier,style,legging=False):
   # Legging plate and articulated knee details.
   for yy in (23,27):d.line((4,yy,7,yy),fill=shade(sub,1.15))
  return im
+# V48: preserve the actual hand-authored MK1-24 material relief at native
+# resolution; add individual face plates, chest marks and segmented limbs.
+# Every pixel is resolved at build time, never during rendering.
+def art(tier,style,legging=False):
+ name,shell,secondary,accent,visor,mark,shape=style
+ base,sub,lit=map(rgb,(shell,secondary,accent))
+ flat=flat_art(tier,style,legging)
+ # Pair different established panel layouts with the requested silhouette.
+ refs=(6,14,2,17,4,18,7,10,12,5,16,3,22,11,19,15,24,9,21,8,13,20,23,1)
+ ref=refs[tier-25]
+ folder="humanoid_leggings" if legging else "humanoid"
+ key="power_armor"+(f"_mk{ref}" if ref>1 else "")
+ legacy=Image.open(A/f"textures/entity/equipment/{folder}/{key}.png").convert("RGBA")
+ assert legacy.size==(64,32)
+ # Classify each reference pixel by luminance and local contrast, preserving
+ # its mechanical seams, raised bevels, shadows, highlights and rivets.
+ def luminance(p):return (.299*p[0]+.587*p[1]+.114*p[2])/255
+ def mix(a,b,t):return tuple(round(x*(1-t)+y*t) for x,y in zip(a,b))
+ def material(p,primary,secondary,highlight):
+  v=luminance(p);hi=max(p[:3])/255;lo=min(p[:3])/255
+  if hi<.24:return shade(secondary,.55+hi*1.4)
+  if lo>.72:return shade(highlight,.78+.32*v)
+  # Chromatic panels versus dark alloy: retain the texture's high-frequency relief.
+  c=primary if hi-lo>.20 or v>.42 else secondary
+  f=.52+.95*hi+.26*v
+  return shade(c,f)
+ out=Image.new("RGBA",(64,32)); d=ImageDraw.Draw(out)
+ for y in range(32):
+  for x in range(64):
+   p=legacy.getpixel((x,y));q=flat.getpixel((x,y))
+   if p[3]:
+    out.putpixel((x,y),material(p,base,sub,mix(base,lit,.48)))
+   elif q[3]:
+    out.putpixel((x,y),shade(q[:3],.85))
+ # A fitted helmet face: use the reference helmet's real relief and overlay
+ # only the eyes/visor, never replace the entire face with a flat rectangle.
+ for y in range(8,16):
+  for x in range(8,16):
+   q=flat.getpixel((x,y));p=legacy.getpixel((x,y))
+   if not q[3]:continue
+   if q[:3] in (lit,(230,241,247),(9,12,17),(195,148,113),(154,113,90),(116,64,56)):
+    out.putpixel((x,y),shade(q[:3],.94+.12*luminance(p)))
+ # Individual plate patterns, with directional lighting rather than noise.
+ # The front chest remains the original shaded mechanical breastplate.
+ # Draw each insignia as inlaid metal or a recessed circuit.
+ for y in range(23,28):
+  for x in range(20,28):
+   if flat.getpixel((x,y))[:3]==lit:
+    old=out.getpixel((x,y))
+    out.putpixel((x,y),shade(mix(lit,old[:3],.16),1.12 if y<25 else .84))
+ # Style-specific surface treatment on visible limb and torso faces.
+ # These are one-pixel seams in the original atlas, not additional geometry.
+ def pixel(x,y,c,f=1):
+  if out.getpixel((x,y))[3]:d.point((x,y),fill=shade(c,f))
+ for u in (0,40):
+  for face in range(4):
+   x=u+face*4
+   if shape in ("tactical","radio","hunter"):
+    for j in range(3):
+     pixel(x+1,21+j*3,sub,.78);pixel(x+2,22+j*3,base,1.25)
+    pixel(x+2,29,lit,.72)
+   elif shape in ("speed","reverse","fins","cape","cloak","flight"):
+    for j in range(8):
+     pixel(x+1+(j//3)%2,22+j,lit,.85+(.25 if j<3 else 0))
+   elif shape in ("spikes","dome","eldritch","horns"):
+    for j in range(3):
+     pixel(x+1,22+j*3,lit,.68);pixel(x+2,23+j*3,base,1.18)
+   else:
+    for j in (21,25,29):
+     pixel(x+1,j,base,1.35);pixel(x+2,j+1,sub,.65)
+    pixel(x+2,24,lit,.9)
+ # Fixed material palette for extra geometry: brushed shell, dark seams,
+ # highlighted edges, accents. Existing UVs and cuboid count are unchanged.
+ for y in range(16):
+  for x in range(32,64):
+   f=.72+.32*((x+y)%5)/4
+   c=sub if y in (0,7,15) or x in (32,63) else (lit if y in (2,8) else base)
+   d.point((x,y),fill=shade(c,f))
+ return out
 # Model extras, in humanoid coordinates. Each set has its own silhouette.
 # (parent,x,y,z,w,h,d,angle about Z). Head and torso are fitted, not entities.
 def extras(shape):
@@ -245,8 +324,9 @@ for tier,style in enumerate(designs,25):
  body.save(A/f"textures/entity/equipment/humanoid/{key}.png")
  legs.save(A/f"textures/entity/equipment/humanoid_leggings/{key}.png")
  # First-person player texture uses the native 64x64 arm UV; keep same UV convention as MK24.
- fp=Image.new("RGBA",(64,64));fp.paste(body,(0,0))
- fp.paste(body.crop((40,16,56,32)),(32,48))
+ fp=Image.new("RGBA",(64,64))
+ arm=body.crop((40,16,56,32));fp.paste(arm,(40,16))
+ fp.paste(arm.transpose(Image.Transpose.FLIP_LEFT_RIGHT),(32,48))
  fp.save(A/f"textures/entity/power_armor_firstperson_mk{tier}.png")
  dump(A/f"equipment/{key}.json",{"layers":{"humanoid":[{"texture":"obsidiannetwork:"+key}],"humanoid_leggings":[{"texture":"obsidiannetwork:"+key}]}})
  for part in parts:
@@ -259,9 +339,9 @@ for tier,style in enumerate(designs,25):
    for xx in range(old.width):
     q=old.getpixel((xx,yy))
     if q[3]:
-     c=base if (q[0]+q[1])>140 else sub
-     if (xx+yy+tier)%7==0:c=lit
-     d.point((xx,yy),fill=shade(c,.8+.4*max(q[:3])/255))
+     hi=max(q[:3])/255;lo=min(q[:3])/255
+     c=lit if lo>.72 else (base if hi>.35 else sub)
+     d.point((xx,yy),fill=shade(c,.55+.70*hi))
   if part=="helmet":
    # Project the actual front face onto the icon, preserving silhouette.
    for yy in range(5):
@@ -415,3 +495,71 @@ def crafter(s):
  return once(s,old,new)
 edit("standalone/StandaloneCrafterBE.java",crafter)
 print("V47_MK25_48_96_ITEMS_INDEPENDENT_TEXTURES_WINGS_HORNS_STANDALONE_CRAFTER_SOURCE_PASS")
+
+# Creative-only exhibition command. Existing suit lifecycle is intentionally
+# not used: these are normal armor stands with the actual registered items.
+display=r'''package dev.obsidiannetwork.powerarmor;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import dev.obsidiannetwork.ObsidianNetwork;
+
+public final class V48ArmorDisplay {
+ private V48ArmorDisplay(){}
+ public static int spawn(ServerPlayer player){
+  if(!player.isCreative())return 0;
+  var level=player.level();
+  int dir=Math.floorMod(Math.round(player.getYRot()/90F),4);
+  int[] dx={0,-1,0,1},dz={1,0,-1,0};
+  int fx=dx[dir],fz=dz[dir],rx=-fz,rz=fx;
+  double bx=Math.floor(player.getX())+.5+fx*4, bz=Math.floor(player.getZ())+.5+fz*4;
+  double y=Math.floor(player.getY());
+  List<ArmorStand> stands=new ArrayList<>(24);
+  for(int i=0;i<24;i++){
+   int tier=i+25;
+   double x=bx+rx*(i*2-23),z=bz+rz*(i*2-23);
+   ArmorStand stand=new ArmorStand(level,x,y,z);
+   if(!level.hasChunkAt(stand.blockPosition())||!level.noCollision(stand)){
+    player.sendSystemMessage(Component.literal("Armor display: need 48 blocks of clear, loaded space."));
+    return 0;
+   }
+   stand.setYRot(dir*90F+180F);
+   stand.setYBodyRot(dir*90F+180F);
+   stand.setYHeadRot(dir*90F+180F);
+   stand.setNoGravity(true);
+   stand.setShowArms(true);
+   stand.setNoBasePlate(true);
+   stand.addTag("xsxlabs_mk25_48_display");
+   switch(tier){
+'''
+for tier in range(25,49):
+ display+=f"    case {tier} -> {{\n"
+ for slot,part in (("HEAD","HELMET"),("CHEST","CHESTPLATE"),("LEGS","LEGGINGS"),("FEET","BOOTS")):
+  display+=f"     stand.setItemSlot(EquipmentSlot.{slot},new ItemStack(ObsidianNetwork.POWER_ARMOR_MK{tier}_{part}.get()));\n"
+ display+="    }\n"
+display+=r'''    default -> throw new IllegalStateException("Invalid display tier");
+   }
+   stands.add(stand);
+  }
+  List<ArmorStand> added=new ArrayList<>(24);
+  for(ArmorStand stand:stands){
+   if(!level.addFreshEntity(stand)){
+    for(ArmorStand previous:added)previous.discard();
+    player.sendSystemMessage(Component.literal("Armor display: spawning failed, row rolled back."));
+    return 0;
+   }
+   added.add(stand);
+  }
+  player.sendSystemMessage(Component.literal("Displayed 24 complete suits: MK25 through MK48."));
+  return 24;
+ }
+}
+'''
+(J/"powerarmor/V48ArmorDisplay.java").write_text(display,"utf8")
+edit("powerarmor/PowerArmorCommands.java",lambda s:once(s,'Commands.literal("powerarmor")','Commands.literal("powerarmor").then(Commands.literal("display").requires(src->src.getEntity() instanceof net.minecraft.server.level.ServerPlayer p&&p.isCreative()).executes(c->V48ArmorDisplay.spawn(c.getSource().getPlayerOrException())))'))
+assert display.count("stand.setItemSlot(")==96
+print("V48_ARMOR_DISPLAY_COMMAND_24_FULL_VANILLA_STANDS_PASS")
