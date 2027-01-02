@@ -510,8 +510,9 @@ import dev.obsidiannetwork.ObsidianNetwork;
 
 public final class V48ArmorDisplay {
  private V48ArmorDisplay(){}
- public static int spawn(ServerPlayer player){
-  if(!player.isCreative())return 0;
+ public static int spawn(ServerPlayer player,int group){
+  if(!player.isCreative()||(group!=1&&group!=2))return 0;
+  int first=group==1?1:25;
   var level=player.level();
   int dir=Math.floorMod(Math.round(player.getYRot()/90F),4);
   int[] dx={0,-1,0,1},dz={1,0,-1,0};
@@ -520,7 +521,7 @@ public final class V48ArmorDisplay {
   double y=Math.floor(player.getY());
   List<ArmorStand> stands=new ArrayList<>(24);
   for(int i=0;i<24;i++){
-   int tier=i+25;
+   int tier=i+first;
    double x=bx+rx*(i*2-23),z=bz+rz*(i*2-23);
    ArmorStand stand=new ArmorStand(level,x,y,z);
    if(!level.hasChunkAt(stand.blockPosition())||!level.noCollision(stand)){
@@ -533,13 +534,14 @@ public final class V48ArmorDisplay {
    stand.setNoGravity(true);
    stand.setShowArms(true);
    stand.setNoBasePlate(true);
-   stand.addTag("xsxlabs_mk25_48_display");
+   stand.addTag(group==1?"xsxlabs_mk1_24_display":"xsxlabs_mk25_48_display");
    switch(tier){
 '''
-for tier in range(25,49):
+for tier in range(1,49):
+ prefix="POWER_ARMOR" if tier==1 else f"POWER_ARMOR_MK{tier}"
  display+=f"    case {tier} -> {{\n"
  for slot,part in (("HEAD","HELMET"),("CHEST","CHESTPLATE"),("LEGS","LEGGINGS"),("FEET","BOOTS")):
-  display+=f"     stand.setItemSlot(EquipmentSlot.{slot},new ItemStack(ObsidianNetwork.POWER_ARMOR_MK{tier}_{part}.get()));\n"
+  display+=f"     stand.setItemSlot(EquipmentSlot.{slot},new ItemStack(ObsidianNetwork.{prefix}_{part}.get()));\n"
  display+="    }\n"
 display+=r'''    default -> throw new IllegalStateException("Invalid display tier");
    }
@@ -554,12 +556,13 @@ display+=r'''    default -> throw new IllegalStateException("Invalid display tie
    }
    added.add(stand);
   }
-  player.sendSystemMessage(Component.literal("Displayed 24 complete suits: MK25 through MK48."));
+  player.sendSystemMessage(Component.literal("Displayed 24 complete suits: MK"+first+" through MK"+(first+23)+"."));
   return 24;
  }
 }
 '''
 (J/"powerarmor/V48ArmorDisplay.java").write_text(display,"utf8")
-edit("powerarmor/PowerArmorCommands.java",lambda s:once(s,'Commands.literal("powerarmor")','Commands.literal("powerarmor").then(Commands.literal("display").requires(src->src.getEntity() instanceof net.minecraft.server.level.ServerPlayer p&&p.isCreative()).executes(c->V48ArmorDisplay.spawn(c.getSource().getPlayerOrException())))'))
-assert display.count("stand.setItemSlot(")==96
-print("V48_ARMOR_DISPLAY_COMMAND_24_FULL_VANILLA_STANDS_PASS")
+edit("powerarmor/PowerArmorCommands.java",lambda s:once(s,'Commands.literal("powerarmor")','Commands.literal("powerarmor").then(Commands.literal("display").requires(src->src.getEntity() instanceof net.minecraft.server.level.ServerPlayer p&&p.isCreative()).executes(c->V48ArmorDisplay.spawn(c.getSource().getPlayerOrException(),2)).then(Commands.literal("1").executes(c->V48ArmorDisplay.spawn(c.getSource().getPlayerOrException(),1))).then(Commands.literal("2").executes(c->V48ArmorDisplay.spawn(c.getSource().getPlayerOrException(),2))))'))
+assert display.count("stand.setItemSlot(")==192
+assert display.count("case ")==48
+print("V49_ARMOR_DISPLAY_COMMAND_TWO_GROUPS_48_FULL_SUIT_MAPPINGS_PASS")
