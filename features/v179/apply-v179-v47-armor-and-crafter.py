@@ -221,6 +221,15 @@ for folder in ("client","powerarmor","compat"):
   s=p.read_text("utf8")
   n=re.sub(r'(\b(?:tier|suitTier|mk)\s*(?:<=|>)\s*)24\b',r'\g<1>48',s)
   if n!=s:p.write_text(n,"utf8")
+# V46 crash: PowerArmorFirstPersonArms used the V25 cached 25-entry
+# identifier array even after the supported tier guard became 48.
+def firstperson(s):
+ s=once(s,"new net.minecraft.resources.Identifier[25]","new net.minecraft.resources.Identifier[49]")
+ s=once(s,"for(int i=1;i<=24;i++)ids[i]=","for(int i=1;i<ids.length;i++)ids[i]=")
+ s=once(s,"if(tier<1||tier>48)return;","if(tier<1||tier>=V25_ARM_TEXTURES.length)return;")
+ assert "V25_ARM_TEXTURES[tier]" in s
+ return s
+edit("client/PowerArmorFirstPersonArms.java",firstperson)
 # 24 distinct expensive recipes: original MK24 pattern with unused dye pairs.
 used=set()
 for p in D.glob("power_armor*helmet.json"):
@@ -373,6 +382,12 @@ java+=r'''   default -> {}
 (J/"client/V47ArmorAppearance.java").write_text(java,"utf8")
 assert all(digest(p)==h for p,h in protected.items()),"legacy armor asset modified"
 assert len({digest(A/f"textures/entity/equipment/humanoid/power_armor_mk{t}.png") for t in range(25,49)})==24
+# Verify the full cached index domain has an actual first-person texture.
+for t in range(1,49):
+ p=A/f"textures/entity/power_armor_firstperson_mk{t}.png"
+ assert p.is_file(),("missing first-person armor texture",t)
+ with Image.open(p) as im: assert im.size==(64,64),(t,im.size)
+print("V47_FIRSTPERSON_ARM_TEXTURE_CACHE_MK1_TO_MK48_PASS")
 # Real standalone 16-program autocrafter. Preserve the existing 0..16 speed
 # scheduling and FE cost per craft at 16. At 64, four complete atomic crafts
 # per server tick, bounded by a dimension-wide time budget.
