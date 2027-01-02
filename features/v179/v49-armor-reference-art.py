@@ -42,6 +42,20 @@ def art(tier,style,legging=False):
   k=min(cut,w/3,h/3)
   poly([(x+k,y),(x+w-k,y),(x+w,y+k),(x+w,y+h-k),(x+w-k,y+h),(x+k,y+h),(x,y+h-k),(x,y+k)],D,.6)
   poly([(x+k,y+.25),(x+w-k,y+.25),(x+w-.25,y+k),(x+w-.25,y+h-k),(x+w-k,y+h-.25),(x+k,y+h-.25),(x+.25,y+h-k),(x+.25,y+k)],c,.96)
+  # Baked directional metal relief: use the exact interior mask, not random
+  # noise. Broad plate gradients retain a readable bevel at gameplay distance.
+  x0,y0=round((x+.25)*S),round((y+.25)*S)
+  x1,y1=round((x+w-.25)*S),round((y+h-.25)*S)
+  interior=col(c,.96)
+  for yy in range(y0,y1):
+   t=(yy-y0)/max(1,y1-y0-1)
+   for xx in range(x0,x1):
+    if 0<=xx<out.width and 0<=yy<out.height and out.getpixel((xx,yy))==interior:
+     u=(xx-x0)/max(1,x1-x0-1)
+     f=1.22-.46*t+.13*(1-u)
+     if yy-y0==1:f+=.10
+     if y1-yy==2:f-=.08
+     out.putpixel((xx,yy),col(c,f))
   line([(x+.25,y+k),(x+k,y+.25),(x+w-k,y+.25)],c,1.34)
   line([(x+w-.25,y+k),(x+w-.25,y+h-k),(x+w-k,y+h-.25),(x+k,y+h-.25)],c,.58)
   if w>=2 and h>=2:
