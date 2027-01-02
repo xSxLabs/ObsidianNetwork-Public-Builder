@@ -6180,3 +6180,5 @@ jobs:
 # Explicit v14 build: worn backpack yaw, Tesseract receiver relay and powered-network drain, idle cable performance.
 
 # v14 rebuild: apply backpack yaw at final render submission, retaining existing scale.
+
+# Explicit test build: detailed MK25-48 materials and creative armor stand display; delivery numbering only.
