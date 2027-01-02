@@ -12,7 +12,7 @@ p=J/"building/V179BuildingTool.java";s=p.read_text("utf8")
 s=once(s,"facePlan(world,p,tool,hit,face,sample,replacement,pos->","facePlan(world,p,tool,hit,face,sample,replacement,c.getClickLocation().subtract(net.minecraft.world.phys.Vec3.atLowerCornerOf(c.getClickedPos())),pos->")
 s=once(s,"BlockState sample,BlockState replacement,Predicate<BlockPos> allowed){","BlockState sample,BlockState replacement,net.minecraft.world.phys.Vec3 hitOffset,Predicate<BlockPos> allowed){")
 s=once(s,"  BlockState offhand=kind==Kind.WAND?xsxWandOffhand(p.getOffhandItem()):null;","  ItemStack offStack=p.getOffhandItem();\n  BlockState offhand=kind==Kind.WAND?xsxWandOffhand(offStack):null;")
-s=once(s,"   BlockState placed=kind==Kind.WAND?(offhand==null?V179BuildingStates.placement(local):offhand):replacement;\n   if(offhand!=null&&!V179BuilderJobs.supported(world,dest,placed))continue;",r'''   BlockState placed=kind==Kind.WAND?(offhand==null?V179BuildingStates.placement(local):xsxNativeWandPlacement(world,p,offStack,at,dest,face,hitOffset)):replacement;
+s=once(s,"   BlockState placed=kind==Kind.WAND?(offhand==null?V179BuildingStates.placement(local):offhand):replacement;\n   if(offhand!=null&&!V179BuilderJobs.supported(world,dest,placed))continue;",r'''   BlockState placed=kind==Kind.WAND?(offhand==null||offhand.getBlock()==local.getBlock()&&V179BuildingStates.xsxMacawRailing(local)?V179BuildingStates.xsxWandPlacement(local):xsxNativeWandPlacement(world,p,offStack,at,dest,face,hitOffset)):replacement;
    if(placed==null||offhand!=null&&!V179BuilderJobs.supported(world,dest,placed))continue;''')
 s=once(s," public static BlockState xsxWandOffhand(ItemStack off){",r''' private static BlockState xsxNativeWandPlacement(Level world,Player player,ItemStack material,BlockPos support,BlockPos dest,Direction face,net.minecraft.world.phys.Vec3 hitOffset){
   if(!(material.getItem() instanceof net.minecraft.world.item.BlockItem item))return null;
@@ -25,7 +25,7 @@ s=once(s," public static BlockState xsxWandOffhand(ItemStack off){",r''' private
   if(!context.getClickedPos().equals(dest)||!context.canPlace())return null;
   BlockState state=item.getBlock().getStateForPlacement(context);
   if(state==null||V179BuildingStates.secondary(state))return null;
-  return V179BuildingStates.placement(state);
+  return V179BuildingStates.xsxWandPlacement(state);
  }
  public static BlockState xsxWandOffhand(ItemStack off){''')
 s=once(s,"public List<V179BuilderJobs.Change> preview(Level world,Player p,ItemStack tool,BlockPos hit,Direction face){",r'''public List<V179BuilderJobs.Change> preview(Level world,Player p,ItemStack tool,BlockPos hit,Direction face){
@@ -51,4 +51,27 @@ s=s[:pos]+r'''
  }
 '''+s[pos:]
 p.write_text(s,"utf8")
+# Macaw's stair railing stores the side of the actual model in the
+# BooleanProperty "toggle", independent of "facing". Preserve it, plus the
+# shears-selected style, only on that mod's railing blocks. No mod dependency.
+p=J/"building/V179BuildingStates.java";s=p.read_text("utf8")
+s=once(s," public static int units(BlockState s){",r''' public static boolean xsxMacawRailing(BlockState state){
+  var id=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
+  if(!id.getNamespace().equals("mcwstairs"))return false;
+  return state.getProperties().stream().anyMatch(prop->prop.getName().equals("toggle"))
+      ||id.getPath().contains("railing")||id.getPath().contains("balcony");
+ }
+ public static BlockState xsxWandPlacement(BlockState source){
+  BlockState result=placement(source);
+  if(!xsxMacawRailing(source))return result;
+  for(Property<?> prop:source.getProperties()){
+   if(prop.getName().equals("toggle")||prop.getName().equals("style"))
+    result=copyProperty(result,source,prop);
+  }
+  return result;
+ }
+ public static int units(BlockState s){''')
+p.write_text(s,"utf8")
+assert 'prop.getName().equals("toggle")||prop.getName().equals("style")' in s
+print("V50_MACAW_RAILING_SIDE_TOGGLE_STYLE_PRESERVED_PASS")
 print("V50_WAND_NATIVE_SIX_FACE_HIT_CONTEXT_SHARED_PREVIEW_PASS")
